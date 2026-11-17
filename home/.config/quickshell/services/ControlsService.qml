@@ -496,7 +496,7 @@ Singleton {
     //   sizes  columns × rows it has a face for, smallest first
     //
     // Cells are wider than tall, so 1×2 and 2×4 are the square sizes.
-    readonly property var catalogue: [
+    readonly property var builtIn: [
         { id: "toggles",       name: "Toggles",       icon: "󰨚", sizes: ["2x2", "2x3", "2x4", "3x2", "3x3", "4x2", "4x3"] },
         { id: "volume",        name: "Volume",        icon: "󰕾", sizes: ["2x1", "3x1", "4x1"] },
         { id: "brightness",    name: "Brightness",    icon: "󰃠", sizes: ["2x1", "3x1", "4x1"] },
@@ -514,6 +514,9 @@ Singleton {
         { id: "session",       name: "Session",       icon: "󰐥", sizes: ["1x1", "2x1", "3x1", "1x2", "2x2", "4x1"] },
         { id: "shortcuts",     name: "Shortcuts",     icon: "󰕰", sizes: ["1x1", "2x1", "3x1", "1x2", "2x2", "4x1", "6x1"] }
     ]
+
+    // The user's own blocks follow the built-in ones (`CustomService`).
+    readonly property var catalogue: root.builtIn.concat(CustomService.blockRows)
 
     // Toggles, sliders, appearance and the session on the left; media,
     // weather, calendar and the shortcuts in the middle; notifications on the
@@ -628,12 +631,17 @@ Singleton {
     //
     // Rows are keyed by `key`, not by block id, so a block can appear twice.
     // Rows without a key get their id.
+    //
+    // A row whose id is in no catalogue is kept: a custom block that is still
+    // loading, broken or renamed is absent only for now, and dropping its row
+    // here would erase it from the settings on the next write. `blocks`, which
+    // everything draws and edits, leaves such rows out.
     function normalise(list: var): var {
         const rows = []
         const length = list && typeof list.length === "number" ? list.length : 0
         for (let index = 0; index < length; index++) {
             const kept = list[index]
-            if (!kept || root.entry(kept.id) === null)
+            if (!kept || !kept.id)
                 continue
             const row = Object.assign({}, kept)
             if (!row.key)
@@ -648,7 +656,12 @@ Singleton {
         return root.normalise(root.stored(kept) ? kept : root.defaultBlocks)
     }
 
-    property var blocks: root.read()
+    // Every saved row, the ones nothing offers included; what is persisted.
+    property var saved: root.read()
+
+    // The rows that can be drawn now. Derived, so a block registered after the
+    // settings loaded appears without a restart.
+    readonly property var blocks: root.saved.filter(block => root.entry(block.id) !== null)
 
     Connections {
         target: SettingsService
@@ -656,13 +669,13 @@ Singleton {
         function onCentreBlocksChanged(): void {
             if (saver.running)
                 return
-            root.blocks = root.read()
+            root.saved = root.read()
         }
     }
 
     readonly property Timer saver: Timer {
         interval: 120
-        onTriggered: SettingsService.set("centreBlocks", root.blocks)
+        onTriggered: SettingsService.set("centreBlocks", root.saved)
     }
 
     // Block keys, reassigned only when the set changes. The panel's Repeater
@@ -766,8 +779,9 @@ Singleton {
     // Always assign a new array: JsonAdapter only notices the property being
     // set, not in-place mutation.
 
+    // `next` is the drawn list as edited; the rows nothing offers ride along.
     function write(next: var): void {
-        root.blocks = next
+        root.saved = next.concat(root.saved.filter(row => root.entry(row.id) === null))
         saver.restart()
     }
 

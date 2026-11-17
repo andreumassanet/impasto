@@ -28,7 +28,7 @@ Item {
     readonly property string key: DesktopService.selected
     readonly property var row: DesktopService.entryOf(root.key)
     readonly property string moduleId: root.row ? root.row.id : ""
-    readonly property var entry: ModuleService.entry(root.moduleId)
+    readonly property var entry: ModuleService.entry(root.moduleId) ?? CustomService.widgets[root.moduleId]
     readonly property var box: DesktopService.geometry(
         root.row ?? ({}), root.board.width, root.board.height)
 

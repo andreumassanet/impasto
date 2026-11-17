@@ -15,6 +15,7 @@
 //@ pragma IconTheme WhiteSur-dark
 
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -761,20 +762,54 @@ ShellRoot {
         }
     }
 
-    // The user's own panels: user/Main.qml, when it exists, is loaded and
-    // registers them (`UserPanels`). `setup` never writes to user/, so an
-    // update keeps it.
-    FileView {
-        id: userEntry
+    // The user's own modules: each folder of custom/ is one module, and its
+    // Main.qml, when it has one, registers what the module gives
+    // (`CustomService`). One Loader per module, so a module with an error is
+    // the only one that fails. `setup` never writes to custom/, so an update
+    // keeps it.
+    FolderListModel {
+        id: customModules
 
-        path: Quickshell.shellPath("user/Main.qml")
-        // Most installs have no user folder: that is not worth a log line.
-        printErrors: false
+        folder: Qt.resolvedUrl("custom")
+        showFiles: false
     }
 
-    Loader {
-        active: userEntry.loaded
-        source: Qt.resolvedUrl("user/Main.qml")
+    // Where a module's components say they came from (`Component.url`): the
+    // shell's own URL scheme, not the folder's file URL.
+    Binding {
+        target: CustomService
+        property: "folder"
+        value: String(Qt.resolvedUrl("custom/Main.qml")).slice(0, -"/Main.qml".length)
+    }
+
+    Instantiator {
+        model: customModules
+
+        delegate: Scope {
+            id: customModule
+
+            required property string filePath
+            required property string fileName
+
+            // The folder is gone: take back what it registered.
+            Component.onDestruction: CustomService.dropOwner(customModule.fileName)
+
+            // A folder without a Main.qml is not worth a log line.
+            FileView {
+                id: moduleEntry
+
+                path: `${customModule.filePath}/Main.qml`
+                printErrors: false
+            }
+
+            Loader {
+                active: moduleEntry.loaded
+                // Through the shell's URL scheme rather than the folder's file
+                // URL: only there does `import "../../services"` give the
+                // singletons, the shell's own instances.
+                source: Qt.resolvedUrl(`custom/${customModule.fileName}/Main.qml`)
+            }
+        }
     }
 
     // ── IPC ─────────────────────────────────────────────────────────────────

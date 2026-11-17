@@ -38,7 +38,7 @@ Singleton {
     //
     // The chip look is global (`SettingsService.chipShape`, `chipFigure`);
     // desktop faces are listed per theme in `DesktopService.faces`.
-    readonly property var catalogue: [
+    readonly property var builtIn: [
         { id: "media",         name: "Media",         bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, Theme.cardRowGap + 34) },
         { id: "timer",         name: "Timer",         bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
         { id: "claude",        name: "Claude",        bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(3, 0) },
@@ -70,8 +70,13 @@ Singleton {
           width: SettingsService.clockShowsDate ? 240 : 150, height: Theme.capsuleHeight }
     ]
 
+    // The user's own modules follow the built-in ones (`CustomService`).
+    readonly property var catalogue: root.builtIn.concat(CustomService.moduleRows)
+
+    // Null for an id that is in no row, such as one left in a saved layout by
+    // a module that has since gone.
     function entry(id: string): var {
-        return root.catalogue.find(item => item.id === id) ?? root.catalogue[0]
+        return root.catalogue.find(item => item.id === id) ?? null
     }
 
     // ── BUTTONS ─────────────────────────────────────────────────────────────
@@ -180,7 +185,7 @@ Singleton {
     // A state or a count (the network, the bell, the date, the pending
     // updates) has nothing to fill, so it keeps its symbol in either shape.
     readonly property var ringed: ["media", "timer", "claude", "codex", "battery", "volume",
-        "brightness", "stats", "pet"]
+        "brightness", "stats", "pet"].concat(CustomService.ringedModuleIds)
 
     // A piece's own shape when it has one, the bar's when it does not. A
     // device measures too, but only a chip for a device has a ring
@@ -240,7 +245,7 @@ Singleton {
         case "codex":
             return "\uf489"
         }
-        return ""
+        return CustomService.modules[id]?.glyph?.() ?? ""
     }
 
     // Never empty, so "always show the figure" applies to every module: a
@@ -290,7 +295,7 @@ Singleton {
         case "calendar":
             return Tr.date(root.today.date, "ddd d")
         }
-        return ""
+        return CustomService.modules[id]?.value?.() ?? ""
     }
 
     // For the calendar's figure, which only changes at midnight.
@@ -512,6 +517,8 @@ Singleton {
         if (id === "network" || id === "bluetooth")
             return { width: 420, height: 500 }
         const item = root.entry(id)
+        if (item === null)
+            return { width: 0, height: 0 }
         if (id === "keyboard")
             return { width: item.width, height: Theme.cardHeight(Math.max(1, KeyboardService.layoutList.length), 0) }
         if (id === "notifications")
@@ -674,6 +681,7 @@ Singleton {
             // With nothing playing it says so, as the player does.
             return true
         }
-        return false
+        const custom = CustomService.modules[id]
+        return custom !== undefined && (custom.available?.() ?? true)
     }
 }

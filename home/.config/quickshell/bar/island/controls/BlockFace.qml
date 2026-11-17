@@ -15,7 +15,10 @@ import "../../../components"
 
 // Registry of control centre blocks: an id in, a card out. The card is told
 // its cell count so blocks with several faces can pick one. A new block needs
-// a row in `ControlsService.catalogue` and one here.
+// a row in `ControlsService.catalogue` and one here. A block the user
+// registered (`CustomService.blocks`) is built from its own component, which
+// declares `blockId`, `size` and `shape` to get them and may emit
+// `panelRequested(panel)`.
 Item {
     id: root
 
@@ -53,10 +56,22 @@ Item {
         shortcuts: shortcutsBlock
     })
 
-    Loader {
+    CustomLoader {
+        id: face
         anchors.fill: parent
         active: root.active
-        sourceComponent: root.components[root.blockId] ?? null
+        sourceComponent: root.components[root.blockId] ?? CustomService.blocks[root.blockId]?.component ?? null
+        inputs: root.components[root.blockId] ? ({})
+            : ({ blockId: root.blockId, size: root.size, shape: root.shape })
+    }
+
+    Connections {
+        target: root.components[root.blockId] ? null : face.item
+        ignoreUnknownSignals: true
+
+        function onPanelRequested(panel: string): void {
+            root.panelRequested(panel)
+        }
     }
 
     Component {

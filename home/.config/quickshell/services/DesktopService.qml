@@ -157,8 +157,11 @@ Singleton {
         }
     })
 
-    // `theme` defaults to the desktop's.
+    // `theme` defaults to the desktop's. A widget the user registered has one
+    // list for every theme.
     function familiesFor(id: string, theme = ""): var {
+        if (CustomService.widgets[id])
+            return CustomService.widgets[id].families ?? ["4x2"]
         if (id === "lyrics")
             return root.faces.lyrics.lyrics
         const table = root.faces[theme !== "" ? theme : SettingsService.desktopTheme]
@@ -190,9 +193,13 @@ Singleton {
     }
 
     // After a theme change, store each row's family as actually drawn. Only
-    // ever shrinks, so no re-placement is needed.
+    // ever shrinks, so no re-placement is needed. A row whose id nothing offers
+    // (a custom widget not registered yet) keeps its family: `familiesFor`
+    // would answer 4x2 for it and the saved one would be lost.
     function conform(): void {
         for (const widget of root.squares) {
+            if (!ModuleService.entry(widget.id) && !CustomService.widgets[widget.id])
+                continue
             const kept = widget.family ?? "4x2"
             const drawn = root.drawnFamily(widget.id, kept, root.themeOf(widget))
             if (drawn !== kept)
@@ -542,9 +549,12 @@ Singleton {
     }
 
     // Every module not marked `desk: false`, including the clock (which the
-    // bar doesn't offer). Not filtered by `ModuleService.has`.
+    // bar doesn't offer), then the widgets the user registered
+    // (`CustomService`), unless a module of that id is already offered. Not
+    // filtered by `ModuleService.has`.
     readonly property var offerable: ModuleService.catalogue
         .filter(entry => entry.desk !== false)
+        .concat(CustomService.widgetRows.filter(row => !ModuleService.entry(row.id)))
 
     function entryOf(key: string): var {
         return root.widgets.find(widget => widget.key === key) ?? null
@@ -748,7 +758,7 @@ Singleton {
     // at the first free one. Returns "" if there is no room. `fields` are
     // extra row fields (e.g. which note), so pinning is a single write.
     function add(id: string, name: string, col = -1, row = -1, fields = null): string {
-        if (!ModuleService.entry(id))
+        if (!ModuleService.entry(id) && !CustomService.widgets[id])
             return ""
         const familyId = root.familiesFor(id)[0] ?? "4x2"
         const spot = col >= 0

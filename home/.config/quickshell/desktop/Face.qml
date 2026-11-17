@@ -10,6 +10,7 @@
 import QtQuick
 
 import "../services"
+import "../components"
 import "./faces"
 import "./faces/analogue"
 import "./faces/sticker"
@@ -19,7 +20,10 @@ import "./faces/sticker"
 // row; Analogue and Sticker each have a single registry whose faces lay
 // themselves out at any size. Notes always use NoteFace, the spectrum is its
 // bars, the lyrics are LyricsFace and the devices are DevicesFace in every
-// theme. Faces read their colours from the widget's resolved `ink`.
+// theme. Faces read their colours from the widget's resolved `ink`. A widget
+// the user registered (`CustomService.widgets`) is built from its own
+// component in every theme, which declares `family`, `ink` and `row` to get
+// them.
 Item {
     id: root
 
@@ -37,9 +41,13 @@ Item {
     readonly property bool analogue: root.theme === "analogue" && !root.shared
     readonly property bool sticker: root.theme === "sticker" && !root.shared
 
-    Loader {
+    CustomLoader {
         anchors.fill: parent
+        inputs: CustomService.widgets[root.moduleId]
+            ? ({ family: root.family, ink: root.ink, row: root.row }) : ({})
         sourceComponent: {
+            if (CustomService.widgets[root.moduleId])
+                return CustomService.widgets[root.moduleId].component
             if (root.moduleId === "lyrics")
                 return lyrics
             if (root.moduleId === "devices")

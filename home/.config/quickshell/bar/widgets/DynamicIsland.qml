@@ -152,7 +152,7 @@ Rectangle {
 
     readonly property var panelSize:
         root.panelSizes[islandState.openPanel]
-        ?? UserPanels.entries[islandState.openPanel]?.size
+        ?? CustomService.panels[islandState.openPanel]?.size
         ?? root.panelSizes.controls
 
     // The bar's limit: the whole bar, or a spread bar's room between its
@@ -517,7 +517,7 @@ Rectangle {
             anchors.bottomMargin: root.panelPad
             active: islandState.expanded
             sourceComponent: root.panelComponents[islandState.openPanel]
-                ?? UserPanels.entries[islandState.openPanel]?.component
+                ?? CustomService.panels[islandState.openPanel]?.component
                 ?? controlsPanel
             opacity: islandState.expanded ? 1 : 0
 

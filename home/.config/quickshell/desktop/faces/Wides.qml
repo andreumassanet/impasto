@@ -81,8 +81,8 @@ Item {
         Item {
             readonly property var entry: ModuleService.entry(root.moduleId)
 
-            implicitWidth: entry.width
-            implicitHeight: entry.height
+            implicitWidth: entry?.width ?? 0
+            implicitHeight: entry?.height ?? 0
             width: implicitWidth
             height: implicitHeight
 
