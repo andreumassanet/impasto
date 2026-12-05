@@ -30,6 +30,37 @@ APPLICATION_DIRS = [
 ]
 
 
+def locale_keys():
+    """Return the locale suffixes to try, most specific first (Desktop Entry spec, "Localized values for keys")."""
+    value = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    value, _, modifier = value.partition("@")
+    value = value.split(".", 1)[0]
+    lang, _, country = value.partition("_")
+    if not lang or lang in ("C", "POSIX"):
+        return []
+    keys = []
+    if country and modifier:
+        keys.append(f"{lang}_{country}@{modifier}")
+    if country:
+        keys.append(f"{lang}_{country}")
+    if modifier:
+        keys.append(f"{lang}@{modifier}")
+    keys.append(lang)
+    return keys
+
+
+LOCALE_KEYS = locale_keys()
+
+
+def localized(section, key, fallback=""):
+    """Return the value of key in the user's language, or the untranslated one."""
+    for suffix in LOCALE_KEYS:
+        value = section.get(f"{key}[{suffix}]", "").strip()
+        if value:
+            return value
+    return section.get(key, fallback).strip()
+
+
 def read_entry(path):
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
@@ -45,16 +76,18 @@ def read_entry(path):
     if section.getboolean("Hidden", fallback=False):
         return None
 
-    name = section.get("Name", "").strip()
+    name = localized(section, "Name")
     if not name:
         return None
 
-    keywords = " ".join([name, section.get("Keywords", ""), section.get("GenericName", "")])
+    # the untranslated name and keywords stay searchable: "firefox" or "terminal" still finds the app
+    keywords = " ".join([name, section.get("Name", ""), localized(section, "Keywords"), section.get("Keywords", ""),
+                         localized(section, "GenericName")])
     return {
         "kind": "app",
         "id": os.path.basename(path),
         "name": name,
-        "subtitle": section.get("Comment", "").strip() or section.get("GenericName", "Application"),
+        "subtitle": localized(section, "Comment") or localized(section, "GenericName", "Application"),
         "keywords": keywords.lower(),
         # The desktop entry's own icon name, resolved against the icon theme by
         # the shell. Empty is fine: the launcher falls back to a glyph.
