@@ -11,13 +11,16 @@ import QtQuick
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
 // Maps a module id to its component, so the bar, the island and the services
 // pass ids around as strings.
 //
 // `compact` is the ring face for modules that have one
 // (`ModuleService.ringed`); otherwise the detail is built. A new module needs a
-// row here and one in the catalogue.
+// row here and one in the catalogue. A module the user registered
+// (`CustomService.modules`) is built from its own component, which declares
+// `compact` to get it.
 Item {
     id: root
 
@@ -55,11 +58,12 @@ Item {
     implicitWidth: holder.implicitWidth
     implicitHeight: holder.implicitHeight
 
-    Loader {
+    CustomLoader {
         id: holder
         anchors.fill: parent
         active: root.moduleId !== ""
-        sourceComponent: root.components[root.moduleId] ?? null
+        sourceComponent: root.components[root.moduleId] ?? CustomService.modules[root.moduleId]?.component ?? null
+        inputs: root.components[root.moduleId] ? ({}) : ({ compact: root.compact })
     }
 
     Component { id: clockModule;   ClockModule {} }

@@ -32,8 +32,9 @@ Item {
     id: root
 
     // `{ id, shape, figure }` per piece (`SettingsService.barItems`), less
-    // any piece no longer in the catalogue and the split it leaves loose, so
-    // the next write drops both.
+    // any piece not in the catalogue right now (a custom module still loading,
+    // or broken) and the split it leaves loose. Those pieces stay in the saved
+    // list (`write`), so they come back when the module does.
     readonly property var leftItems: SettingsService.tidy(SettingsService.barItems("left")
         .filter(item => ModuleService.placeable(item.id)))
     readonly property var rightItems: SettingsService.tidy(SettingsService.barItems("right")
@@ -111,16 +112,15 @@ Item {
         root.pickedIndex = -1
     }
 
-    // On the list as drawn: a saved piece that has left the catalogue would
-    // otherwise shift the look onto its neighbour. The write drops it, as
-    // every write from here does. An empty value reverts that field to the
-    // bar-wide setting.
+    // On the list as drawn: a saved piece that is not in the catalogue would
+    // otherwise shift the look onto its neighbour. An empty value reverts that
+    // field to the bar-wide setting.
     function setLook(changes: var): void {
         const items = root.listOf(root.pickedSide).slice()
         if (root.pickedIndex < 0 || root.pickedIndex >= items.length)
             return
         items[root.pickedIndex] = Object.assign({}, items[root.pickedIndex], changes)
-        SettingsService.setBarZone(root.pickedSide, items)
+        root.write(root.pickedSide, items)
     }
 
     function removePicked(): void {
@@ -128,7 +128,14 @@ Item {
         items.splice(root.pickedIndex, 1)
         const side = root.pickedSide
         root.unpick()
-        SettingsService.setBarZone(side, items)
+        root.write(side, items)
+    }
+
+    // Every write from here goes through this: the pieces the editor does not
+    // show are put back after the ones it does, in their saved order.
+    function write(side: string, items: var): void {
+        const hidden = SettingsService.barItems(side).filter(item => !ModuleService.placeable(item.id))
+        SettingsService.setBarZone(side, SettingsService.tidy(items).concat(hidden))
     }
 
     function listOf(side: string): var {
@@ -185,7 +192,7 @@ Item {
             return Tr.t("Split")
         if (ModuleService.isButton(id))
             return Tr.t(ModuleService.buttons[id].name)
-        return Tr.t(ModuleService.entry(id).name)
+        return Tr.t(ModuleService.entry(id)?.name ?? id)
     }
 
     // Every tile in the editor. Repeater delegates are children of their Row,
@@ -259,8 +266,8 @@ Item {
         if (root.overSide === "right")
             right.splice(root.overIndex, 0, root.heldItem)
 
-        SettingsService.setBarZone("left", left)
-        SettingsService.setBarZone("right", right)
+        root.write("left", left)
+        root.write("right", right)
     }
 
     implicitHeight: column.implicitHeight
@@ -638,7 +645,7 @@ Item {
                 root.unpick()
                 root.commit()
             } else if (root.heldFrom === "tray") {
-                SettingsService.setBarZone("right", root.rightItems.concat([root.heldItem]))
+                root.write("right", root.rightItems.concat([root.heldItem]))
             } else {
                 root.pick(root.heldFrom, root.heldIndex)
             }

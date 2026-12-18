@@ -205,9 +205,9 @@ Options:
   --skip-plugins      install, update: do not build the plugins
   --skip-extras       install, update: leave the extras above alone
   --shell-only        install, update, sync: only the shell (~/.config/quickshell)
-                      and Hyprland (~/.config/hypr, never its custom/ folder),
-                      with the shell's data, the wallpapers and the impasto
-                      command: no /, no plugins, no extras and no other
+                      and Hyprland (~/.config/hypr), never the custom/ folder
+                      of either, with the shell's data, the wallpapers and the
+                      impasto command: no /, no plugins, no extras and no other
                       program's config. The packages are the full list; add
                       --skip-packages to install none. Remembered, so update,
                       sync and Settings keep to it
@@ -315,13 +315,14 @@ files_in() {
 }
 
 # What a shell-only install copies out of home/: the shell, Hyprland's files
-# but never custom/ (the user's own, which no install writes), the data the
-# shell reads and the wallpapers its palette comes from, its font and
+# but never a custom/ folder (the user's own, which no install writes), the
+# data the shell reads and the wallpapers its palette comes from, its font and
 # file-manager icon, and the command that talks to it with its completion.
 # The other programs' configuration is not.
 shell_part() {
     case $1 in
         .config/hypr/custom|.config/hypr/custom/*) return 1 ;;
+        .config/quickshell/custom|.config/quickshell/custom/*) return 1 ;;
         .config/quickshell/*|.config/hypr/*|.local/share/impasto/*|.local/bin/impasto) return 0 ;;
         .local/share/wallpapers/*) return 0 ;;
         .local/share/fonts/GrapeNuts-*|.local/share/icons/hicolor/scalable/apps/impasto-files.svg) return 0 ;;
@@ -1070,6 +1071,7 @@ skipped_groups() {
         if shell_part "$rel"; then continue; fi
         case $rel in
             .config/hypr/custom|.config/hypr/custom/*) continue ;;
+            .config/quickshell/custom|.config/quickshell/custom/*) continue ;;
         esac
         group=$(printf '%s' "$rel" | awk -F/ '{ n = ($1 == ".local") ? 3 : (($1 == ".config") ? 2 : 1); out = $1; for (i = 2; i <= n && i <= NF; i++) out = out "/" $i; print out }')
         count[$group]=$(( ${count[$group]:-0} + 1 ))
@@ -1110,7 +1112,7 @@ verb_report() {
     if (( ${#names[@]} )); then
         say "left     the extras: ${names[*]} — ./setup <name> for each"
     fi
-    say "kept     ~/.config/hypr/custom, which no install touches"
+    say "kept     ~/.config/hypr/custom and ~/.config/quickshell/custom, which no install touches"
 }
 
 verb_install() {

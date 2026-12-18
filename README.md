@@ -121,6 +121,95 @@ games, screen time, virtual machines, the servers you have running, your
 packages and effects for the webcam in any call. A pet lives on the bar, and
 <kbd>SUPER</kbd> <kbd>H</kbd> lists the key for each.
 
+### Custom modules
+
+A module of your own is a folder in `~/.config/quickshell/custom/`, which the
+installer never writes to, so an update leaves it alone. Each folder is loaded
+on its own at boot: one with an error is the only one that fails.
+
+```
+~/.config/quickshell/custom/
+└── mine/
+    ├── Main.qml        # registers what the module gives
+    └── MyPanel.qml     # anything else it needs, loaded from Main.qml
+```
+
+`Main.qml` registers its pieces with `CustomService`. A module can give any of
+the four, each from one call. Imports from inside a module are one level
+deeper than the shell's own: `"../../services"`, `"../../theme"`,
+`"../../components"`. Shell types that are not in those folders, such as
+`DetailHeading`, come from `import "../.."`; `"../../bar/island"` does not
+provide them.
+
+An island **panel**, opened by `qs ipc call panel open mine` or a key bound to
+that command. It may declare `signal back()` to return to the control centre:
+
+```qml
+import QtQuick
+import "../../services"
+
+Item {
+    Component { id: minePanel; MyPanel {} }
+
+    Component.onCompleted: CustomService.panel("mine", minePanel, { width: 420, height: 300 })
+}
+```
+
+A desktop **widget**, offered in the desktop's tray and drawn in every theme.
+`families` are the sizes it has a face for, smallest first. The component may
+declare `family`, `ink` (the widget's colours) and `row` to receive them:
+
+```qml
+Component { id: mineWidget; MyWidget {} }
+
+Component.onCompleted: CustomService.widget("mine", {
+    name: "Mine", families: ["2x2", "4x2"], component: mineWidget })
+```
+
+A control-centre **block**, offered in its tray. `sizes` are columns by rows,
+smallest first. The component may declare `blockId`, `size` and `shape`
+(`{ cols, rows }`) to receive them, and `signal panelRequested(string panel)`
+to open a panel:
+
+```qml
+Component { id: mineBlock; MyBlock {} }
+
+Component.onCompleted: CustomService.block("mine", {
+    name: "Mine", icon: "󰋋", sizes: ["2x1", "2x2"], component: mineBlock })
+```
+
+A bar **module**, the same as the built-in ones: it appears in Settings › Bar
+layout, takes every chip shape and figure, shows its component as the detail
+under the island at `width` × `height`, and as a widget on the desktop (unless
+`desk: false`). `ring: true` gives it a ring chip, drawn by the component with
+`compact: true`, which it declares to receive it. `glyph` and `value` are
+functions returning the chip's symbol and figure, `available` one returning
+whether the module shows at all:
+
+```qml
+Component { id: mineModule; MyModule {} }  // declares `property bool compact`
+
+Component.onCompleted: CustomService.module("mine", {
+    name: "Mine", component: mineModule, width: 380, height: 200,
+    ring: false, glyph: () => "󰋋", value: () => "80%", available: () => true })
+```
+
+Every kind has an `unregister` twin (`CustomService.unregisterPanel(name)`,
+`unregisterWidget(id)`, `unregisterBlock(id)`, `unregisterModule(id)`). A module
+can use the island's own components and the live theme.
+
+A component sees its declared defaults in its own `Component.onCompleted` and
+receives the injected properties (`compact`, `family`, `size`...) right after,
+so bind to them instead of reading them once. Removing a module's folder takes
+its pieces back, and an id a built-in or another module already has is refused
+with one warning in the log.
+
+#### Todo: no-code customisation
+
+- Create widgets and bar elements from Settings, without writing QML.
+- A manifest file per module, instead of registering from `Main.qml`.
+- Enable and disable a module from Settings.
+
 ## Lock and login
 
 <p align="center">
