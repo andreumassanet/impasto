@@ -51,9 +51,11 @@ PanelWindow {
     // What has to be seen rises over a full-screen window, which covers the top
     // layer: a readout, a panel (it takes the keyboard), a request for root, a
     // critical notification. The bar goes back down once the island has slid
-    // away again. An ordinary notification stays under the window.
+    // away again. An ordinary notification stays under the window, and so does
+    // everything while the capture surface or the lock is up.
     readonly property bool risen: island.state.openPanel === "auth" && island.expanded
         || root.covered && (root.pressing || root.leaving)
+            && !CaptureService.active && !LockService.locked
     WlrLayershell.layer: root.risen ? WlrLayer.Overlay : WlrLayer.Top
 
     readonly property bool pressing: island.state.layer === island.state.layerOsd
