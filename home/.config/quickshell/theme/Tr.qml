@@ -1544,6 +1544,7 @@ QtObject {
             "Battery almost empty: %1 %": "Batería casi agotada: %1 %",
             "Plug in now, or save your work.": "Enchúfalo ya, o guarda tu trabajo.",
             "%1: battery low": "%1: batería baja",
+            "Copy %1": "Copiar %1",
             "Going in": "Carga",
             "Coming out": "Consumo",
             "Energy": "Energía",
