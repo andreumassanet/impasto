@@ -356,6 +356,10 @@ QtObject {
             "Photo": "Foto",
 
             // ── BAR & ISLAND · WHAT A MODULE KNOWS ──────────────────────────
+            "Connected, no internet": "Conectado, sin internet",
+            "This network asks you to sign in": "Esta red pide iniciar sesión",
+            "Sign in to reach the internet": "Inicia sesión para llegar a internet",
+            "Sign in": "Iniciar sesión",
             "Could not connect": "No se pudo conectar",
             "Seconds make the clock repaint sixty times as often.":
                 "Los segundos hacen que el reloj se repinte sesenta veces más a menudo.",

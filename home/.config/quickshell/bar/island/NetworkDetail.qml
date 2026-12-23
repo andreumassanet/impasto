@@ -153,6 +153,14 @@ ColumnLayout {
         }
     }
 
+    PillButton {
+        Layout.fillWidth: true
+        visible: NetworkService.portal
+        active: true
+        text: Tr.t("Sign in to reach the internet")
+        onClicked: NetworkService.signIn()
+    }
+
     Text {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -244,7 +252,8 @@ ColumnLayout {
                             Layout.fillWidth: true
                             text: {
                                 if (entry.busy) return Tr.t("Working…")
-                                if (entry.modelData.active) return Tr.t("Connected")
+                                if (entry.modelData.active)
+                                    return Tr.t(NetworkService.offline ? "Connected, no internet" : "Connected")
                                 if (NetworkService.failedSsid === entry.modelData.ssid)
                                     return NetworkService.failure === 2
                                         ? Tr.t("Wrong password") : Tr.t("Could not connect")

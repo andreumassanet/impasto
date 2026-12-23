@@ -71,6 +71,8 @@ ShellRoot {
         void SystemService.powerAvailable
         // Restores the night light.
         void SunsetService.available
+        // Says when a network wants a login before it lets anything through.
+        void NetworkService.portal
         // Arms the idle monitors.
         void IdleService.lockAfter
         // Locks again if the shell died while locked.
