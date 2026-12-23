@@ -563,6 +563,22 @@ Scope {
     }
 
     IpcHandler {
+        target: "privacy"
+
+        function get(): string {
+            return root.ok({ microphone: PrivacyService.microphone, camera: PrivacyService.cameraOn,
+                             screen: PrivacyService.screen, by: PrivacyService.who })
+        }
+
+        function stopSharing(): string {
+            if (!PrivacyService.screen)
+                return root.fail("the screen is not shared")
+            PrivacyService.stopSharing()
+            return root.ok()
+        }
+    }
+
+    IpcHandler {
         target: "shell"
 
         function reload(): void {
