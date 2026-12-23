@@ -59,7 +59,11 @@ Singleton {
             // Tracking keeps the object alive past this handler; without it
             // the notification is destroyed as soon as the signal returns.
             notification.tracked = true
-            root.present(notification)
+            // Kept over a reload: it has been shown and recorded.
+            if (notification.lastGeneration)
+                root.expireLater(notification)
+            else
+                root.present(notification)
         }
     }
 
@@ -78,38 +82,70 @@ Singleton {
     }
 
     function expireLater(notification: var): void {
-        const timeout = root.timeoutFor(notification)
-        if (timeout <= 0)
-            return
-        const timer = root.lifetime.createObject(root, { interval: timeout })
-        const done = () => {
-            if (timer)
-                timer.destroy()
+        let timer = null
+        const stop = () => {
+            timer?.destroy()
+            timer = null
         }
-        timer.triggered.connect(() => {
-            if (notification) {
-                if (root.isListed(notification)) {
-                    // Only the popup ends. The application keeps the
-                    // notification as open, so a click in the history can still
-                    // reach it (a browser takes the user to the tab); the
-                    // history closes it when it drops the entry.
-                    if (root.current === notification)
-                        root.dismiss()
-                } else {
+        const start = () => {
+            stop()
+            const timeout = root.timeoutFor(notification)
+            if (timeout <= 0)
+                return
+            timer = root.lifetime.createObject(root, { interval: timeout })
+            timer.triggered.connect(() => {
+                stop()
+                if (!root.isListed(notification)) {
                     notification.expire()
+                    return
                 }
-            }
-            done()
-        })
-        notification.closed.connect(done)
+                // Only the popup ends. The application keeps the
+                // notification as open, so a click in the history can still
+                // reach it (a browser takes the user to the tab); the
+                // history closes it when it drops the entry.
+                if (root.current === notification)
+                    root.dismiss()
+            })
+        }
+        start()
+        notification.closed.connect(stop)
         // An application that updates its notification in place (a progress
-        // bar, a volume) starts its clock again.
+        // bar, the next message of a chat) is telling something new: the
+        // summary and the body change one after the other, told once.
+        let changed = false
         const again = () => {
-            if (timer)
-                timer.restart()
+            if (changed)
+                return
+            changed = true
+            Qt.callLater(() => {
+                changed = false
+                if (!root.server.trackedNotifications.values.includes(notification))
+                    return
+                start()
+                root.revise(notification)
+            })
         }
         notification.summaryChanged.connect(again)
         notification.bodyChanged.connect(again)
+    }
+
+    // Its entry in the history is written anew, at the top, and it is shown
+    // again unless it still is. A progress under way (the `value` hint) is
+    // neither, once its popup is over: it would come back at every step.
+    function revise(notification: var): void {
+        const progress = notification.hints?.value
+        if (progress !== undefined && progress < 100)
+            return
+        const old = root.history.find(entry => entry.live && entry.id === notification.id)
+        if (old) {
+            const entry = root.record(notification)
+            old.lock?.destroy()
+            root.forgetPictures(old)
+            root.history = [entry].concat(root.history.filter(other => other !== old))
+            root.save()
+        }
+        if (root.current !== notification)
+            root.show(notification)
     }
 
     // An application can close its own notification while the island is
@@ -428,7 +464,11 @@ Singleton {
                 .slice(0, root.historyLimit), false)
         }
         root.expireLater(notification)
+        root.show(notification)
+    }
 
+    function show(notification: var): void {
+        const rule = root.ruleFor(notification.appName ?? "")
         // Critical notifications ignore do-not-disturb.
         const isCritical = notification.urgency === NotificationUrgency.Critical
         if (rule === "silent" || (root.doNotDisturb && !isCritical))
