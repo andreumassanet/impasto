@@ -498,6 +498,17 @@ Singleton {
         // change. Coalescing also means one write per turn (`adopt()`).
         onAdapterUpdated: saver.restart()
         onLoaded: {
+            // A file that is not JSON loads as the defaults. Taken as read, the
+            // next change would write them over what can still be mended.
+            try {
+                JSON.parse(file.text())
+            } catch (error) {
+                root.arrived = false
+                console.warn("settings.json cannot be read; nothing is saved until it is mended:", error)
+                Quickshell.execDetached(["notify-send", "--app-name=Impasto", "--urgency=critical",
+                    "settings.json cannot be read", "Nothing is saved until it is mended."])
+                return
+            }
             root.arrived = true
             root.welcomeActivities()
             // A ground named "frosted" is read as glass, and an empty one,
