@@ -48,25 +48,39 @@ PanelWindow {
     // Named for the blur behind it (`windowrules.lua`), which shows only
     // through a ground that is not solid.
     WlrLayershell.namespace: "impasto-bar"
-    // A request for root rises over a full-screen window, which covers the
-    // top layer; the bar goes back down once it is answered. So does a
-    // volume or brightness readout on a covered screen, held up until the
-    // island has slid away again.
-    WlrLayershell.layer: island.state.openPanel === "auth" && island.expanded
-        || root.covered && (root.readout || root.readoutLeaving)
-        ? WlrLayer.Overlay : WlrLayer.Top
+    // What has to be seen rises over a full-screen window, which covers the top
+    // layer: a readout, a panel (it takes the keyboard), a request for root, a
+    // critical notification. The bar goes back down once the island has slid
+    // away again. An ordinary notification stays under the window.
+    readonly property bool risen: island.state.openPanel === "auth" && island.expanded
+        || root.covered && (root.pressing || root.leaving)
+    WlrLayershell.layer: root.risen ? WlrLayer.Overlay : WlrLayer.Top
 
-    // A readout, and the island sliding away after one; a notification or a
-    // panel on a covered screen stays under the window.
-    readonly property bool readout: island.state.layer === island.state.layerOsd
-    property bool readoutLeaving: false
-    onReadoutChanged: if (root.readout) root.readoutLeaving = true
-    readonly property Connections readoutWatch: Connections {
+    readonly property bool pressing: island.state.layer === island.state.layerOsd
+        || island.expanded
+        || island.state.layer === island.state.layerNotification && NotificationService.critical
+    property bool leaving: false
+    // Straight down again when an ordinary notification is what is left.
+    onPressingChanged: root.leaving = root.pressing
+        || island.state.layer !== island.state.layerNotification
+    readonly property Connections leavingWatch: Connections {
         target: face
         function onYChanged(): void {
-            if (!root.readout && face.y <= -2 * root.collapsedHeight)
-                root.readoutLeaving = false
+            if (!root.pressing && face.y <= -2 * root.collapsedHeight)
+                root.leaving = false
         }
+    }
+
+    // A change of layer is sent with the next frame, and a surface under a
+    // full-screen window is never asked for one, so to rise it is mapped anew
+    // with its layer already set. Nobody sees it go: it was covered.
+    property bool remapping: false
+    visible: !root.remapping
+    onRisenChanged: {
+        if (!root.risen || !root.covered)
+            return
+        root.remapping = true
+        Qt.callLater(() => root.remapping = false)
     }
     // What is drawn here takes the island's glass (`Theme.surfaceIn`).
     readonly property bool glassy: true
