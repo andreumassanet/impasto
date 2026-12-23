@@ -565,8 +565,11 @@ Scope {
     IpcHandler {
         target: "shell"
 
-        function reload(): void {
+        function reload(): string {
+            if (LockService.locked || LockService.pendingCapture)
+                return root.fail("the screen is locked")
             Quickshell.reload(false)
+            return root.ok()
         }
     }
 }
