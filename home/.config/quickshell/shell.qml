@@ -297,6 +297,16 @@ ShellRoot {
     // ext-session-lock. The bar is not on screen while it is up.
     LockScreen {}
 
+    // A file changed under the shell reloads it, which would open a locked
+    // session without a password. What changed meanwhile is loaded once
+    // unlocked, on the next change or by hand.
+    Binding {
+        target: Quickshell
+        property: "watchFiles"
+        value: false
+        when: LockService.locked || LockService.pendingCapture
+    }
+
     // The lock screenshots the desktop before covering it, so it waits until
     // the island is collapsed and settled.
     Binding {
