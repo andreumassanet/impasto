@@ -62,10 +62,12 @@ QtObject {
             return root.layerModules
         if (root.openPanel !== "")
             return root.layerPanel
-        if (NotificationService.active)
-            return root.layerNotification
+        // Over a notification, which comes back after: a key pressed wants its
+        // answer now, and a notification left open would keep it for good.
         if (root.transientActive)
             return root.layerOsd
+        if (NotificationService.active)
+            return root.layerNotification
         if (root.summary)
             return root.layerSummary
         return root.layerModules
