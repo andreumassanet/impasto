@@ -1351,6 +1351,8 @@ QtObject {
                 "Tu cuenta, la pantalla de bloqueo, el desbloqueo facial y la inactividad.",
 
             // ── THE ISLAND ──────────────────────────────────────────────────
+            "%1 is full": "%1 está lleno",
+            "%1 is almost full": "%1 está casi lleno",
             "Scanning…": "Buscando…",
             "Looking for devices…": "Buscando dispositivos…",
             "Adapter off": "Adaptador apagado",

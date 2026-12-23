@@ -65,6 +65,8 @@ ShellRoot {
         // Probes the monitor source, so the first take is not silent, and
         // picks up a take left running by a previous shell.
         void RecorderService.available
+        // Looks for a disk about to fill up.
+        void DiskSpaceService.told
         // Restores the night light.
         void SunsetService.available
         // Arms the idle monitors.
