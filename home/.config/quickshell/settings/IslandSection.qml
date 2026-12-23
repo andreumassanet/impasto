@@ -236,6 +236,16 @@ SettingsSection {
         }
 
         SettingRow {
+            label: Tr.t("Hold them while you share or watch")
+            reading: Tr.t("With the screen shared or a window full screen; told in one line after")
+
+            ToggleSwitch {
+                checked: SettingsService.holdNotifications
+                onToggled: checked => SettingsService.set("holdNotifications", checked)
+            }
+        }
+
+        SettingRow {
             label: Tr.t("Kept")
             reading: NotificationService.history.length > 0
                 ? `${NotificationService.history.length} ${Tr.t("in this session")}`

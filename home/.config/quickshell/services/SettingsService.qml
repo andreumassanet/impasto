@@ -105,6 +105,7 @@ Singleton {
     readonly property alias userName: config.userName
     readonly property alias userAvatar: config.userAvatar
     readonly property alias doNotDisturb: config.doNotDisturb
+    readonly property alias holdNotifications: config.holdNotifications
     readonly property alias osdStyle: config.osdStyle
     readonly property alias recorderAudio: config.recorderAudio
     readonly property alias captureNames: config.captureNames
@@ -714,6 +715,10 @@ Singleton {
 
         // Persisted so silent mode survives a restart.
         property bool doNotDisturb: false
+
+        // Popups wait in the history while the screen is shared or the window
+        // in front is full screen, and are summed up after.
+        property bool holdNotifications: false
 
         // Where a change of state is announced: "island" (the island's
         // readout), "notification" (a notification, with levels such as the
