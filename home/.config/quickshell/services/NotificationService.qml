@@ -504,8 +504,10 @@ Singleton {
         if (rule === "silent" || (root.doNotDisturb && !isCritical))
             return
         if (root.holding && !isCritical) {
-            if (!notification.transient)
-                root.held = root.held.concat([notification.appName || notification.summary])
+            // Updated in place, it still counts once.
+            if (!notification.transient && !root.held.some(entry => entry.id === notification.id))
+                root.held = root.held.concat([{ id: notification.id,
+                    sender: notification.appName || notification.summary }])
             return
         }
 
@@ -525,7 +527,7 @@ Singleton {
     // is told as one line; do-not-disturb keeps that back too.
     property bool holding: false
 
-    // Who sent what waits, one entry per notification.
+    // What waits, { id, sender }, one entry per notification.
     property var held: []
 
     signal released(int count, var senders)
@@ -539,7 +541,7 @@ Singleton {
         const waited = root.held
         root.held = []
         if (waited.length > 0)
-            root.released(waited.length, Array.from(new Set(waited)))
+            root.released(waited.length, Array.from(new Set(waited.map(entry => entry.sender))))
     }
 
     // Takes it off the island without telling the application it was acted on.
