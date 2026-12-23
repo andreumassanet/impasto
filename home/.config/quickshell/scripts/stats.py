@@ -32,6 +32,7 @@ import sys
 import time
 
 SAMPLE_WINDOW = 0.25
+NET_CLASS = "/sys/class/net"
 
 # While watching, disks and sensors are re-read only every SLOW_EVERY
 # intervals: they cost about 16 ms and 4 ms, against 0.1 ms for all the rates
@@ -68,8 +69,9 @@ def network_bytes():
     for line in read("/proc/net/dev").splitlines()[2:]:
         name, _, rest = line.partition(":")
         name = name.strip()
-        # Loopback traffic never leaves the machine.
-        if name == "lo":
+        # Only hardware: a VPN or a bridge carries traffic a real interface
+        # already counts, and loopback never leaves the machine.
+        if not os.path.exists(os.path.join(NET_CLASS, name, "device")):
             continue
         fields = rest.split()
         if len(fields) >= 9:
