@@ -131,6 +131,19 @@ Singleton {
         return root.defaultTimeout
     }
 
+    // A body as it may be drawn. StyledText loads whatever an <img> names, so
+    // a forwarded message could make the shell fetch an address of its
+    // choosing. Repeated, since taking one tag out can join up another.
+    function withoutImages(body: var): string {
+        let text = body ?? ""
+        let before
+        do {
+            before = text
+            text = text.replace(/<[\s\u0085]*img\b[^>]*>?/gi, "")
+        } while (text !== before)
+        return text
+    }
+
     // Closing a notification destroys the object, so the history keeps a copy
     // of what the list draws rather than the notification itself. Pixels sent
     // in a hint are served by that object, so an entry carrying them keeps it
@@ -147,7 +160,7 @@ Singleton {
             live: true,
             time: time,
             summary: notification.summary,
-            body: notification.body,
+            body: root.withoutImages(notification.body),
             appName: notification.appName,
             desktopEntry: notification.desktopEntry ?? "",
             icon: root.keepPicture(notification.appIcon || notification.desktopEntry || "", `${time}-icon`),
@@ -464,7 +477,7 @@ Singleton {
                 const kept = JSON.parse(text()).history ?? []
                 // Anything already recorded this session goes first.
                 root.history = root.history.concat(kept.map(entry => Object.assign({}, entry, {
-                    live: false, lock: null
+                    live: false, lock: null, body: root.withoutImages(entry.body)
                 }))).slice(0, root.historyLimit)
             } catch (error) {
                 console.warn("Cannot read the notification history:", error)

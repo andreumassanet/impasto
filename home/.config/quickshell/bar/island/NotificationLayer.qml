@@ -184,7 +184,7 @@ Item {
             Text {
                 width: parent.width
                 visible: text !== ""
-                text: root.notification ? (root.notification.body ?? "") : ""
+                text: NotificationService.withoutImages(root.notification?.body)
                 // Applications send Pango markup and the server advertises
                 // support for it, so it is rendered rather than shown as tags.
                 textFormat: Text.StyledText
