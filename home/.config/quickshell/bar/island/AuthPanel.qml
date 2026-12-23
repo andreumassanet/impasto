@@ -96,6 +96,7 @@ Item {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.flow?.message ?? ""
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -195,6 +196,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: field.text === ""
+                textFormat: Text.PlainText
                 text: PolkitService.failed ? Tr.t("That password didn't work")
                     : root.flow?.supplementaryIsError && root.flow?.supplementaryMessage
                         ? root.flow.supplementaryMessage
@@ -245,6 +247,7 @@ Item {
         anchors.verticalCenter: buttons.verticalCenter
         // Caps Lock takes the line while it is on: it is the likeliest reason
         // for a refused password.
+        textFormat: Text.PlainText
         text: root.capsLock ? `󰪛  ${Tr.t("Caps Lock is on")}` : (root.flow?.actionId ?? "")
         elide: Text.ElideMiddle
         font.family: root.capsLock ? Theme.fontFamily : Theme.fontMono
