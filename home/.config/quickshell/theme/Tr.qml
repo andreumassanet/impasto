@@ -178,6 +178,7 @@ QtObject {
             "Profiles": "Perfiles",
 
             // ── BAR & ISLAND ────────────────────────────────────────────────
+            "On a card": "En una tarjeta",
             "The island": "La isla",
             "Island": "Isla",
             "Grouped": "Agrupada",
@@ -511,8 +512,8 @@ QtObject {
             "Changes of state": "Cambios de estado",
             "Say what changed when the microphone, a radio, a lock key or the like is switched.":
                 "Avisa de lo que ha cambiado al cambiar el micrófono, una radio, una tecla de bloqueo o similar.",
-            "On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
-                "En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
+            "On a card shows a switch as an icon low on the screen, filled for on, plain for off and red for muted, and the island keeps its clock; the volume and brightness stay on the island. On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
+                "En una tarjeta muestra un interruptor como un icono en la parte baja de la pantalla, relleno si está activo, liso si no y rojo si está silenciado, y la isla conserva su reloj; el volumen y el brillo siguen en la isla. En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
             "On the island": "En la isla",
             "As a notification": "Como notificación",
             "Microphone muted": "Micrófono silenciado",

@@ -549,6 +549,14 @@ Scope {
             OsdService.requested(icon || "󰍡", text, -1)
             return root.ok()
         }
+
+        // A switch: `state` is on, off or bad (muted).
+        function flip(icon: string, text: string, state: string): string {
+            if (["on", "off", "bad"].indexOf(state) < 0)
+                return root.fail("on, off or bad")
+            OsdService.flip(icon, text, state)
+            return root.ok()
+        }
     }
 
     // ── SESSION ─────────────────────────────────────────────────────────────

@@ -188,6 +188,18 @@ ShellRoot {
         }
     }
 
+    // The readouts' own surface, on the live screen, mapped only while one shows.
+    Variants {
+        model: SettingsService.osdStyle === "card" ? Quickshell.screens : []
+
+        OsdCard {
+            required property var modelData
+
+            screen: modelData
+            live: modelData.name === root.liveScreenName
+        }
+    }
+
     // Widgets under the windows, on every screen: a row carries the screen it
     // is on, and every board has a grid of its own.
     Variants {
@@ -445,8 +457,9 @@ ShellRoot {
                     const main = keyboards.find(keyboard => keyboard.main) ?? keyboards[0]
                     if (!main)
                         return
-                    OsdService.requested(main.capsLock ? "󰪛" : "󰬶",
-                        main.capsLock ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"), -1)
+                    OsdService.flip(main.capsLock ? "󰪛" : "󰬶",
+                        main.capsLock ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"),
+                        main.capsLock ? "on" : "off")
                 } catch (error) {
                     console.warn("Cannot read the keyboards:", error)
                 }
@@ -647,7 +660,7 @@ ShellRoot {
         onPressed: {
             const on = !SettingsService.gameMode
             SettingsService.set("gameMode", on)
-            OsdService.requested("󰺵", Tr.t(on ? "Game mode on" : "Game mode off"), -1)
+            OsdService.flip("󰺵", Tr.t(on ? "Game mode on" : "Game mode off"), on ? "on" : "off")
         }
     }
 

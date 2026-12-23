@@ -724,7 +724,8 @@ Singleton {
         // in front is full screen, and are summed up after.
         property bool holdNotifications: false
 
-        // Where a change of state is announced: "island" (the island's
+        // Where a change of state is announced: "card" (switches as an icon
+        // low on the screen, levels on the island), "island" (the island's
         // readout), "notification" (a notification, with levels such as the
         // volume staying on the island) or "off".
         property string osdStyle: "island"

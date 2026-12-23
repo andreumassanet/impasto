@@ -25,14 +25,30 @@ Singleton {
 
     signal requested(string icon, string label, real progress)
 
-    // Where changes are announced (`SettingsService.osdStyle`). The island
-    // draws every event under "island", only the ones with a level under
-    // "notification" (a held volume key would flood the notifications), and
-    // nothing under "off".
+    // For the card (`OsdCard`); `tone` is "on", "off" or "bad" (muted).
+    signal flipped(string icon, string tone)
+
+    // A switch thrown. The card says it with the icon alone; the island and a
+    // notification, which have no room for a large one, with the words.
+    function flip(icon: string, label: string, tone: string): void {
+        if (!root.armed || root.style === "off")
+            return
+        if (root.style === "card")
+            root.flipped(icon, tone)
+        else
+            root.requested(icon, label, -1)
+    }
+
+    // Where changes are announced (`SettingsService.osdStyle`). Under "card"
+    // the switches have a card of their own and the island keeps the levels
+    // and the messages. The island draws every event under "island", only the
+    // ones with a level under "notification" (a held volume key would flood
+    // the notifications), and nothing under "off".
     readonly property string style: SettingsService.osdStyle
 
     function showsOnIsland(progress: real): bool {
-        return root.style === "island" || (root.style === "notification" && progress >= 0)
+        return root.style === "island" || root.style === "card"
+            || (root.style === "notification" && progress >= 0)
     }
 
     // A transient notification is not kept in the history. It rides over a
@@ -69,6 +85,7 @@ Singleton {
             root.wasWifi = NetworkService.wifiEnabled
             root.wasBluetooth = BluetoothService.enabled
             root.micSource = AudioService.source
+            root.muteSink = AudioService.sink
             root.armed = true
         }
     }
@@ -111,7 +128,16 @@ Singleton {
         target: AudioService
         enabled: root.armed && !root.audioSuppressed
         function onVolumeChanged(): void { root.volumeTimer.restart() }
-        function onMutedChanged(): void { root.volumeTimer.restart() }
+        // On the card muting is a switch; elsewhere it is read off the level.
+        // Another output has its own mute state: that is not the user muting.
+        function onMutedChanged(): void {
+            if (root.style !== "card" || root.muteSink !== AudioService.sink) {
+                root.volumeTimer.restart()
+                return
+            }
+            // Later, once the icon has followed.
+            Qt.callLater(() => root.flip(AudioService.icon, "", AudioService.muted ? "bad" : "on"))
+        }
     }
 
     // Not on the reading: that also changes when the focus moves to another
@@ -149,6 +175,7 @@ Singleton {
     // Another default input has its own mute state; that is a switch of
     // device, announced below, and not the user muting.
     property var micSource: null
+    property var muteSink: null
 
     readonly property Connections microphone: Connections {
         target: AudioService
@@ -158,8 +185,9 @@ Singleton {
                 root.micSource = AudioService.source
                 return
             }
-            root.announce(AudioService.sourceIcon,
-                          AudioService.sourceMuted ? Tr.t("Microphone muted") : Tr.t("Microphone live"))
+            root.flip(AudioService.sourceIcon,
+                      AudioService.sourceMuted ? Tr.t("Microphone muted") : Tr.t("Microphone live"),
+                      AudioService.sourceMuted ? "bad" : "on")
         }
     }
 
@@ -178,6 +206,7 @@ Singleton {
         target: AudioService
         enabled: root.armed && !root.audioSuppressed
         function onSinkChanged(): void {
+            Qt.callLater(() => root.muteSink = AudioService.sink)
             if (!AudioService.sink)
                 return
             root.deviceIcon = "󰓃"
@@ -209,14 +238,14 @@ Singleton {
             const wifiMoved = wifi !== root.wasWifi
             const bluetoothMoved = bluetooth !== root.wasBluetooth
             if (wifiMoved && bluetoothMoved && wifi === bluetooth)
-                root.announce(wifi ? "󰀞" : "󰀝",
-                              wifi ? Tr.t("Airplane mode off") : Tr.t("Airplane mode on"))
+                root.flip(wifi ? "󰀞" : "󰀝",
+                          wifi ? Tr.t("Airplane mode off") : Tr.t("Airplane mode on"), wifi ? "off" : "on")
             else if (wifiMoved)
-                root.announce(wifi ? "󰖩" : "󰖪",
-                              wifi ? Tr.t("Wi-Fi on") : Tr.t("Wi-Fi off"))
+                root.flip(wifi ? "󰖩" : "󰖪",
+                          wifi ? Tr.t("Wi-Fi on") : Tr.t("Wi-Fi off"), wifi ? "on" : "off")
             else if (bluetoothMoved)
-                root.announce(bluetooth ? "󰂯" : "󰂲",
-                              bluetooth ? Tr.t("Bluetooth on") : Tr.t("Bluetooth off"))
+                root.flip(bluetooth ? "󰂯" : "󰂲",
+                          bluetooth ? Tr.t("Bluetooth on") : Tr.t("Bluetooth off"), bluetooth ? "on" : "off")
             root.wasWifi = wifi
             root.wasBluetooth = bluetooth
         }
@@ -235,24 +264,27 @@ Singleton {
     readonly property Connections idle: Connections {
         target: IdleService
         function onKeepAwakeChanged(): void {
-            root.announce(IdleService.keepAwake ? "󰅶" : "󰾪",
-                          IdleService.keepAwake ? Tr.t("Keep awake on") : Tr.t("Keep awake off"))
+            root.flip(IdleService.keepAwake ? "󰅶" : "󰾪",
+                      IdleService.keepAwake ? Tr.t("Keep awake on") : Tr.t("Keep awake off"),
+                      IdleService.keepAwake ? "on" : "off")
         }
     }
 
     readonly property Connections focus: Connections {
         target: NotificationService
         function onDoNotDisturbChanged(): void {
-            root.announce(NotificationService.doNotDisturb ? "󰂛" : "󰂚",
-                          NotificationService.doNotDisturb ? Tr.t("Do not disturb on") : Tr.t("Do not disturb off"))
+            root.flip(NotificationService.doNotDisturb ? "󰂛" : "󰂚",
+                      NotificationService.doNotDisturb ? Tr.t("Do not disturb on") : Tr.t("Do not disturb off"),
+                      NotificationService.doNotDisturb ? "on" : "off")
         }
     }
 
     readonly property Connections nightLight: Connections {
         target: SettingsService
         function onNightLightChanged(): void {
-            root.announce(SunsetService.icon,
-                          SettingsService.nightLight ? Tr.t("Night light on") : Tr.t("Night light off"))
+            root.flip(SunsetService.icon,
+                      SettingsService.nightLight ? Tr.t("Night light on") : Tr.t("Night light off"),
+                      SettingsService.nightLight ? "on" : "off")
         }
     }
 
