@@ -108,6 +108,7 @@ Item {
                 glyph: AudioService.sourceIcon
                 name: Tr.t("Microphone")
                 value: AudioService.sourceVolume
+                to: AudioService.ceiling
                 dimmed: AudioService.sourceMuted
                 available: AudioService.sourceReady
                 onMoved: value => AudioService.setSourceVolume(value)
@@ -131,6 +132,7 @@ Item {
                     glyph: "󰝚"
                     name: AudioService.streamName(app.modelData)
                     value: app.modelData.audio ? Math.round(app.modelData.audio.volume * 100) : 0
+                    to: AudioService.ceiling
                     dimmed: app.modelData.audio ? app.modelData.audio.muted : false
                     onMoved: value => AudioService.setStreamVolume(app.modelData, value)
                     onMarkClicked: AudioService.toggleStreamMute(app.modelData)
