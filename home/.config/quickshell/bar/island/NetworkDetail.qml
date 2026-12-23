@@ -146,6 +146,14 @@ ColumnLayout {
         }
     }
 
+    PillButton {
+        Layout.fillWidth: true
+        visible: NetworkService.portal
+        active: true
+        text: Tr.t("Sign in to reach the internet")
+        onClicked: NetworkService.signIn()
+    }
+
     Text {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -228,7 +236,8 @@ ColumnLayout {
                             Layout.fillWidth: true
                             text: {
                                 if (entry.busy) return Tr.t("Working…")
-                                if (entry.modelData.active) return Tr.t("Connected")
+                                if (entry.modelData.active)
+                                    return Tr.t(NetworkService.offline ? "Connected, no internet" : "Connected")
                                 const bits = [`${entry.modelData.signal}%`]
                                 if (entry.modelData.secure) bits.push(Tr.t("secured"))
                                 if (entry.modelData.known) bits.push(Tr.t("saved"))

@@ -29,13 +29,44 @@ Singleton {
     readonly property NetworkDevice wifiDevice:
         root.devices.find(device => device.type === DeviceType.Wifi) ?? null
     readonly property NetworkDevice wiredDevice:
-        root.devices.find(device => device.type === DeviceType.Ethernet) ?? null
+        root.devices.find(device => device.type === DeviceType.Wired) ?? null
 
     readonly property bool wifiEnabled: root.radioOn
     readonly property bool wifiConnected: root.wifiDevice !== null && root.wifiDevice.connected
     readonly property bool wiredConnected: root.wiredDevice !== null && root.wiredDevice.connected
 
     readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
+
+    // Connected to something that does not reach the internet: a login page in
+    // the way (hotels, trains), or nothing behind the router. Unknown, where
+    // NetworkManager does not check, is no fault.
+    readonly property bool linked: root.wiredConnected || root.wifiConnected
+    readonly property bool portal: root.linked && Networking.connectivity === NetworkConnectivity.Portal
+    readonly property bool offline: root.linked && !root.portal
+        && (Networking.connectivity === NetworkConnectivity.None
+            || Networking.connectivity === NetworkConnectivity.Limited)
+
+    // Any page over plain HTTP brings the login page up in its place; this one
+    // is a line of text once signed in. Opened by a click alone.
+    readonly property string portalPage: "http://ping.archlinux.org/nm-check.txt"
+
+    function signIn(): void {
+        Quickshell.execDetached(["xdg-open", root.portalPage])
+    }
+
+    onPortalChanged: {
+        if (!root.portal) {
+            NoticeService.retract("portal")
+            return
+        }
+        NoticeService.say("portal", {
+            summary: Tr.t("This network asks you to sign in"),
+            body: root.connectionName,
+            icon: "network-wireless",
+            actions: [{ id: "default", label: Tr.t("Sign in"), run: () => root.signIn() },
+                      { id: "sign-in", label: Tr.t("Sign in"), run: () => root.signIn() }]
+        })
+    }
 
     // The name of whatever is actually carrying traffic. A cable outranks
     // wifi, which is the order NetworkManager routes them in anyway.
@@ -66,6 +97,8 @@ Singleton {
     // Link type and state, shown under `connectionName`, so it never repeats
     // it. Shared by the bar detail and the desktop widget.
     readonly property string stateLine: {
+        if (root.portal)
+            return Tr.t("Sign in to reach the internet")
         if (root.wiredConnected)
             return root.online ? Tr.t("Ethernet · online") : Tr.t("Ethernet · no internet")
         if (root.wifiConnected)
@@ -78,9 +111,9 @@ Singleton {
     readonly property string icon: {
         if (root.wiredConnected)
             return "󰈁"
-        if (!root.radioOn)
-            return "󰤮"
-        return root.wifiConnected ? "󰤨" : "󰤯"
+        if (root.wifiConnected)
+            return root.portal || root.offline ? "󰤩" : root.strengthIcon(root.strength * 100)
+        return root.radioOn ? "󰤯" : "󰤮"
     }
 
     property bool radioOn: false

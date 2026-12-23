@@ -67,6 +67,8 @@ ShellRoot {
         void RecorderService.available
         // Restores the night light.
         void SunsetService.available
+        // Says when a network wants a login before it lets anything through.
+        void NetworkService.portal
         // Arms the idle monitors.
         void IdleService.lockAfter
         // Holds every sleep until the lock is up.
