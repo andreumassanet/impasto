@@ -1726,6 +1726,8 @@ QtObject {
             "week": "semana",
 
             // ── THE LOCK SCREEN ─────────────────────────────────────────────
+            "The machine slept unlocked": "El equipo se suspendió sin bloquear",
+            "The lock did not come up in time.": "El bloqueo no llegó a tiempo.",
             "Face unlock or password": "Desbloqueo facial o contraseña",
             "Enter your password": "Escribe tu contraseña",
             "Not ready — press Enter again": "Aún no está listo: pulsa Intro otra vez",

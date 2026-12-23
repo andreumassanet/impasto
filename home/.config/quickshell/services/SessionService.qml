@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
+import "../theme"
+
 // Session actions as data, rendered from one list. `destructive` marks the
 // ones that end the session; the session block (`ButtonsBlock`) and the top
 // row (`TopButtons`) ask for confirmation, not this service.
@@ -101,6 +103,15 @@ Singleton {
 
     function sleeping(going: bool): void {
         if (!going) {
+            // The lock was asked for and had not come up when logind stopped
+            // waiting.
+            if (root.sleepPending)
+                NoticeService.say("unlocked-sleep", {
+                    summary: Tr.t("The machine slept unlocked"),
+                    body: Tr.t("The lock did not come up in time."),
+                    icon: "dialog-warning",
+                    critical: true
+                })
             root.sleepPending = false
             root.sleepHold.running = true
             return

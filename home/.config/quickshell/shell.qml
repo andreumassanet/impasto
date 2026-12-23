@@ -73,6 +73,8 @@ ShellRoot {
         void SunsetService.available
         // Arms the idle monitors.
         void IdleService.lockAfter
+        // Locks again if the shell died while locked.
+        void LockService.session
         // Holds every sleep until the lock is up.
         void SessionService.sleepPending
         // Seeds the example profiles on a first install.
