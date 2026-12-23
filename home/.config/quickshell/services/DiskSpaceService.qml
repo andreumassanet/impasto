@@ -73,7 +73,8 @@ Singleton {
         stdout: SplitParser {
             onRead: line => {
                 const found = /^\s*(\d+)\s+(\d+)\s+(\/.*)$/.exec(line)
-                if (found && Number(found[1]) > 0)
+                // An AppImage mounts itself, always full.
+                if (found && Number(found[1]) > 0 && !found[3].startsWith("/tmp/.mount_"))
                     root.judge(found[3], Number(found[1]), Number(found[2]))
             }
         }
