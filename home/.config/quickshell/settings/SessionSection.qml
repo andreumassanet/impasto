@@ -58,6 +58,11 @@ SettingsSection {
             : Tr.t(count === 1 ? "%1 face" : "%1 faces").arg(count)
     }
 
+    function batteryReading(minutes: int): string {
+        return minutes < 0 ? Tr.t("As on the charger")
+            : minutes === 0 ? Tr.t("Never") : `${minutes} min`
+    }
+
     FileDialog {
         id: picker
 
@@ -730,7 +735,7 @@ SettingsSection {
     SettingGroup {
         visible: root.tab === "idle"
         title: Tr.t("When you leave it alone")
-        note: Tr.t("All three are off by default.")
+        note: Tr.t("All three are off by default. The screens dim 30 s before the first of them.")
         hint: Tr.t("The shell uses the compositor's idle notifications, and media that inhibits idle (mpv, browsers) holds all three off. Set screen off after the lock, since the lock captures the screen as it starts; suspend always locks first and is skipped if the lock does not come up.")
 
         SettingSlider {
@@ -773,6 +778,42 @@ SettingsSection {
             reading: SettingsService.idleSuspend === 0
                 ? Tr.t("Never") : `${SettingsService.idleSuspend} min`
             onMoved: value => SettingsService.set("idleSuspend", Math.round(value))
+        }
+    }
+
+    SettingGroup {
+        visible: root.tab === "idle" && BatteryService.available
+        title: Tr.t("On battery")
+        note: Tr.t("All the way left is the same as on the charger.")
+
+        SettingSlider {
+            label: Tr.t("Lock after")
+            value: SettingsService.idleLockBattery
+            from: -1
+            to: 60
+            unit: " min"
+            reading: root.batteryReading(SettingsService.idleLockBattery)
+            onMoved: value => SettingsService.set("idleLockBattery", Math.round(value))
+        }
+
+        SettingSlider {
+            label: Tr.t("Screen off after")
+            value: SettingsService.idleScreenBattery
+            from: -1
+            to: 60
+            unit: " min"
+            reading: root.batteryReading(SettingsService.idleScreenBattery)
+            onMoved: value => SettingsService.set("idleScreenBattery", Math.round(value))
+        }
+
+        SettingSlider {
+            label: Tr.t("Suspend after")
+            value: SettingsService.idleSuspendBattery
+            from: -1
+            to: 60
+            unit: " min"
+            reading: root.batteryReading(SettingsService.idleSuspendBattery)
+            onMoved: value => SettingsService.set("idleSuspendBattery", Math.round(value))
         }
     }
 }

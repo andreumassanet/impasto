@@ -154,6 +154,9 @@ Singleton {
     readonly property alias idleLock: config.idleLock
     readonly property alias idleScreen: config.idleScreen
     readonly property alias idleSuspend: config.idleSuspend
+    readonly property alias idleLockBattery: config.idleLockBattery
+    readonly property alias idleScreenBattery: config.idleScreenBattery
+    readonly property alias idleSuspendBattery: config.idleSuspendBattery
     readonly property alias language: config.language
 
     // ── LAUNCHER PREFIXES ───────────────────────────────────────────────────
@@ -976,6 +979,11 @@ Singleton {
         property int idleLock: 0
         property int idleScreen: 0
         property int idleSuspend: 0
+
+        // The same three while on battery; -1 is as on the charger.
+        property int idleLockBattery: -1
+        property int idleScreenBattery: -1
+        property int idleSuspendBattery: -1
 
         // Kelvin. Persisted, unlike keep-awake, so a restart comes back
         // warm. `SunsetService` drives hyprsunset.
