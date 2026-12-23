@@ -257,10 +257,11 @@ def plan():
     return PLANS.get(tier, "")
 
 
-def curl(*arguments):
+def curl(token, *arguments):
+    # The token goes in on stdin: every user can read a command line.
     return subprocess.run(
-        ["curl", "-sS", "--max-time", str(LIMITS_TIMEOUT), *arguments],
-        capture_output=True, text=True,
+        ["curl", "-sS", "--max-time", str(LIMITS_TIMEOUT), "-H", "@-", *arguments],
+        input=f"authorization: Bearer {token}\n", capture_output=True, text=True,
     )
 
 
@@ -271,8 +272,8 @@ def from_usage(token):
     model where the plan has one, named by the model.
     """
     result = curl(
+        token,
         USAGE_ENDPOINT,
-        "-H", f"authorization: Bearer {token}",
         "-H", "anthropic-beta: oauth-2025-04-20",
     )
     if result.returncode != 0:
@@ -318,9 +319,9 @@ def from_usage(token):
 def from_headers(token):
     """The session and the week, from the headers of a minimal request."""
     result = curl(
+        token,
         "-o", os.devnull, "-D", "-",
         LIMITS_ENDPOINT,
-        "-H", f"authorization: Bearer {token}",
         "-H", "anthropic-version: 2023-06-01",
         "-H", "anthropic-beta: oauth-2025-04-20",
         "-H", "content-type: application/json",

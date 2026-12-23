@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parents[1] / "home/.config/quickshell/scripts"))
@@ -51,6 +52,20 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(entry["buckets"], {})
         self.append(line[-20:])
         self.assertEqual(totals(claude_usage.scan(self.transcript, entry)), [15, 1])
+
+
+class TokenTest(unittest.TestCase):
+    def test_the_token_is_never_on_a_command_line(self) -> None:
+        refused = mock.Mock(returncode=1, stdout="")
+        with mock.patch.object(claude_usage.subprocess, "run", return_value=refused) as run:
+            claude_usage.from_usage("made-up-token")
+            claude_usage.from_headers("made-up-token")
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            command = call.args[0]
+            self.assertNotIn("made-up-token", " ".join(command))
+            self.assertEqual(command[command.index("@-") - 1], "-H")
+            self.assertEqual(call.kwargs["input"], "authorization: Bearer made-up-token\n")
 
 
 if __name__ == "__main__":
