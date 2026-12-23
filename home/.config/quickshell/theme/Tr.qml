@@ -958,6 +958,9 @@ QtObject {
             "Reading installed fonts…": "Leyendo las tipografías instaladas…",
 
             // ── DISPLAYS ────────────────────────────────────────────────────
+            "Keep these display settings?": "¿Conservar esta configuración de pantalla?",
+            "They go back in %1 s.": "Se deshacen en %1 s.",
+            "Undo": "Deshacer",
             "The screens": "Las pantallas",
             "Drag one to move it, click one to change it.":
                 "Arrastra una para moverla, haz clic para cambiarla.",
