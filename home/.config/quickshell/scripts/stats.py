@@ -21,6 +21,7 @@ here either way, not by however often the caller happens to ask.
 """
 
 import fcntl
+import functools
 import glob
 import json
 import os
@@ -33,6 +34,9 @@ import time
 
 SAMPLE_WINDOW = 0.25
 NET_CLASS = "/sys/class/net"
+HWMON = "/sys/class/hwmon/hwmon*"
+# The drivers that report the processor itself.
+CPU_SENSORS = {"coretemp", "k10temp", "zenpower", "cpu_thermal"}
 
 # While watching, disks and sensors are re-read only every SLOW_EVERY
 # intervals: they cost about 16 ms and 4 ms, against 0.1 ms for all the rates
@@ -150,21 +154,35 @@ def disks():
 
 
 def temperature():
-    """The hottest sensor that reports a plausible CPU temperature."""
+    """The hottest sensor that reports a plausible CPU temperature.
+
+    Only the processor's own driver is read where there is one, since some of
+    the others take tens of milliseconds to answer; else every sensor.
+    """
+    chips = {path: read(os.path.join(path, "name")).strip() for path in glob.glob(HWMON)}
+    processor = [path for path, name in chips.items() if name in CPU_SENSORS]
     best = None
-    for path in glob.glob("/sys/class/hwmon/hwmon*/temp*_input"):
-        raw = read(path).strip()
-        if not raw.isdigit():
-            continue
-        celsius = int(raw) / 1000
-        if not 5 < celsius < 125:
-            continue
-        label = read(os.path.join(os.path.dirname(path),
-                                  os.path.basename(path).replace("_input", "_label"))).strip()
-        name = read(os.path.join(os.path.dirname(path), "name")).strip()
-        if best is None or celsius > best["celsius"]:
-            best = {"celsius": round(celsius, 1), "label": label or name}
+    for chip in processor or chips:
+        for path in glob.glob(os.path.join(chip, "temp*_input")):
+            raw = read(path).strip()
+            if not raw.isdigit():
+                continue
+            celsius = int(raw) / 1000
+            if not 5 < celsius < 125:
+                continue
+            label = read(path.replace("_input", "_label")).strip()
+            if best is None or celsius > best["celsius"]:
+                best = {"celsius": round(celsius, 1), "label": label or chips[chip]}
     return best
+
+
+@functools.cache
+def cpu_model() -> str:
+    """The processor's name, read once: it cannot change while running."""
+    for line in read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name"):
+            return line.partition(":")[2].strip()
+    return ""
 
 
 def counters():
@@ -193,17 +211,11 @@ def report(before, after, slow=None):
 
     load = read("/proc/loadavg").split()[:3]
     uptime = read("/proc/uptime").split()
-    model = ""
-    for line in read("/proc/cpuinfo").splitlines():
-        if line.startswith("model name"):
-            model = line.partition(":")[2].strip()
-            break
-
     return {
         "cpu": {
             "total": usages[0] if usages else 0.0,
             "cores": usages[1:],
-            "model": model,
+            "model": cpu_model(),
             "load": [float(value) for value in load] if len(load) == 3 else [0, 0, 0],
         },
         "memory": memory(),
