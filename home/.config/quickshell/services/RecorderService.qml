@@ -45,7 +45,7 @@ Singleton {
     // Whether system audio is recorded; also the take's own value.
     property bool sound: false
 
-    // Bytes on disk; polled only while the detail is open.
+    // Bytes on disk, read every few seconds while recording.
     property real size: 0
 
     // The current file, or the last one written.
@@ -186,6 +186,14 @@ Singleton {
     }
 
     // File size; the detail calls this only while it is on screen.
+    // An encoder can end by itself: a full disk, a screen unplugged.
+    readonly property Timer pulse: Timer {
+        interval: 5000
+        repeat: true
+        running: root.recording
+        onTriggered: root.measure()
+    }
+
     function measure(): void {
         if (!root.recording || root.ask.running || root.action.running)
             return
@@ -233,6 +241,8 @@ Singleton {
         if (was && report.seconds !== undefined) {
             root.seconds = report.seconds
             OsdService.requested("󰕧", Tr.t("Recorded %1").arg(root.display), -1)
+        } else if (was) {
+            OsdService.requested("󰀦", Tr.t("The recording ended by itself"), -1)
         }
     }
 }

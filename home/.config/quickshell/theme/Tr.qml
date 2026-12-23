@@ -1725,6 +1725,7 @@ QtObject {
             "Authentication is unavailable": "La autenticación no está disponible",
 
             // ── THE CAPTURE SURFACE ─────────────────────────────────────────
+            "The recording ended by itself": "La grabación terminó sola",
             "Video": "Vídeo",
             "Save": "Guardar",
             "Copy": "Copiar",
