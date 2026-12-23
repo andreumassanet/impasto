@@ -62,9 +62,11 @@ PanelWindow {
         || island.expanded
         || island.state.layer === island.state.layerNotification && NotificationService.critical
     property bool leaving: false
-    // Straight down again when an ordinary notification is what is left.
+    // Straight down again when an ordinary notification is what is left, or
+    // when the island had not come down yet.
     onPressingChanged: root.leaving = root.pressing
         || island.state.layer !== island.state.layerNotification
+            && face.y > -2 * root.collapsedHeight
     readonly property Connections leavingWatch: Connections {
         target: face
         function onYChanged(): void {
@@ -82,8 +84,13 @@ PanelWindow {
         if (!root.risen || !root.covered)
             return
         root.remapping = true
+        root.mapped.restart()
         Qt.callLater(() => root.remapping = false)
     }
+
+    // The focus grab waits for the new surface: one held by the old is cleared
+    // with it, which closes the panel that asked for it.
+    readonly property Timer mapped: Timer { interval: 60 }
     // What is drawn here takes the island's glass (`Theme.surfaceIn`).
     readonly property bool glassy: true
     readonly property string groundStyle: Theme.surfaceStyle
@@ -385,7 +392,7 @@ PanelWindow {
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     HyprlandFocusGrab {
-        active: root.holdsKeyboard
+        active: root.holdsKeyboard && !root.mapped.running
         windows: [root]
         onCleared: root.dismiss()
     }
