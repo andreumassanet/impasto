@@ -613,7 +613,11 @@ reload_shell() {
             [[ $answer == *'Not ready'* ]] || break
             sleep 0.25
         done
-        if [[ -n $answer ]]; then touch "$HOME/.config/quickshell/shell.qml"; fi
+        if [[ $answer == *'"error"'* ]]; then
+            say "the shell did not reload: $answer"
+            return 0
+        fi
+        if [[ -n $answer && $answer != *'"ok"'* ]]; then touch "$HOME/.config/quickshell/shell.qml"; fi
         say 'reloaded the shell'
         return 0
     done
@@ -634,12 +638,13 @@ note_shell() {
 # running shell, and the shell dies on the reload the copy asks for. Nothing
 # else starts it again before the next session. Only a desk this run took
 # down is put back, and it is started through Hyprland the way autostart
-# does, so it takes the session's environment rather than this terminal's.
+# does, so it takes the session's environment rather than this terminal's, and
+# under its user service where there is one.
 restore_shell() {
     if (( DRY )) || (( ! SHELL_WAS_UP )) || shell_up; then return 0; fi
     [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null || return 0
     # The dispatcher is read as Lua, the language the configuration is in.
-    act hyprctl dispatch 'hl.dsp.exec_cmd("qs -d")' >/dev/null
+    act hyprctl dispatch 'hl.dsp.exec_cmd("systemctl --user start impasto.service || qs -d")' >/dev/null
     say 'started  the shell'
 }
 
