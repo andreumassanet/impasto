@@ -230,11 +230,13 @@ Singleton {
         return source.replace(file, copy)
     }
 
-    // Removes the copies an entry owns once it leaves the history.
+    // Removes the copies an entry owns once it leaves the history. A sender
+    // names these paths, so only what sits directly in the folder counts.
     function forgetPictures(entry: var): void {
+        const folder = `${root.pictureDirectory}/`
         const copies = [entry.icon ?? "", entry.image ?? ""]
             .map(source => root.pictureFile(source))
-            .filter(file => file.startsWith(`${root.pictureDirectory}/`))
+            .filter(file => file.startsWith(folder) && !file.slice(folder.length).includes("/"))
         if (copies.length > 0)
             Quickshell.execDetached(["rm", "-f", ...copies])
     }
