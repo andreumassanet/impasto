@@ -1114,6 +1114,9 @@ QtObject {
             "Both would fire.": "Dispararían las dos.",
 
             // ── SESSION ─────────────────────────────────────────────────────
+            "All the way left is the same as on the charger.":
+                "Del todo a la izquierda es igual que con el cargador.",
+            "As on the charger": "Como con el cargador",
             "You": "Tú",
             "Picture": "Foto",
             "Click it, or drop an image here": "Haz clic, o suelta una imagen aquí",
@@ -1134,8 +1137,8 @@ QtObject {
             "Type to unlock": "Escribe para desbloquear",
 
             "When you leave it alone": "Cuando lo dejas quieto",
-            "All three are off by default.":
-                "Los tres están desactivados por defecto.",
+            "All three are off by default. The screens dim 30 s before the first of them.":
+                "Los tres están desactivados por defecto. Las pantallas se atenúan 30 s antes del primero.",
             "The shell uses the compositor's idle notifications, and media that inhibits idle (mpv, browsers) holds all three off. Set screen off after the lock, since the lock captures the screen as it starts; suspend always locks first and is skipped if the lock does not come up.":
                 "El shell usa las notificaciones de inactividad del compositor, y lo que impide la inactividad (mpv, navegadores) frena los tres. Pon el apagado de pantalla después del bloqueo, porque el bloqueo captura la pantalla al activarse; suspender siempre bloquea antes, y no suspende si el bloqueo no llega a activarse.",
             "Never": "Nunca",
