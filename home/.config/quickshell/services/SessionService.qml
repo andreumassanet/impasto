@@ -90,6 +90,13 @@ Singleton {
                     root.sleeping(found[1] === "true")
             }
         }
+        onExited: root.sleepWatchRevive.start()
+    }
+
+    // Without the watcher no sleep locks.
+    readonly property Timer sleepWatchRevive: Timer {
+        interval: 5000
+        onTriggered: root.sleepWatch.running = true
     }
 
     function sleeping(going: bool): void {
