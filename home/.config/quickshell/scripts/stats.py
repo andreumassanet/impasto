@@ -131,10 +131,11 @@ def disks():
     skip = {"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs"}
     entries = []
     for line in result.stdout.splitlines()[1:]:
-        fields = line.split()
+        # From the right: the mount point comes first and may hold spaces.
+        fields = line.rsplit(None, 3)
         if len(fields) < 4:
             continue
-        target, size, used, fstype = fields[0], fields[1], fields[2], fields[3]
+        target, size, used, fstype = fields
         if fstype in skip or not size.isdigit() or int(size) == 0:
             continue
         entries.append({
