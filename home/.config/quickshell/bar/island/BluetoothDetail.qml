@@ -111,6 +111,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: BluetoothService.enabled
                     ? (BluetoothService.discovering ? Tr.t("Looking for devices…") : BluetoothService.summary)
                     : Tr.t("Adapter off")
@@ -190,6 +191,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         // The address rather than BlueZ's Alias, which for a
                         // device with no name is the address with dashes.
+                        textFormat: Text.PlainText
                         text: BluetoothService.isNamed(entry.modelData)
                             ? entry.modelData.name : entry.modelData.address
                         elide: Text.ElideRight

@@ -60,6 +60,7 @@ Card {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.title
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -70,6 +71,7 @@ Card {
             Item { Layout.fillWidth: true }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.reading
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLarge
@@ -80,6 +82,7 @@ Card {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.detail
             elide: Text.ElideRight
             font.family: Theme.fontFamily

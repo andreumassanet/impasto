@@ -105,6 +105,7 @@ Singleton {
     readonly property alias userName: config.userName
     readonly property alias userAvatar: config.userAvatar
     readonly property alias doNotDisturb: config.doNotDisturb
+    readonly property alias holdNotifications: config.holdNotifications
     readonly property alias osdStyle: config.osdStyle
     readonly property alias recorderAudio: config.recorderAudio
     readonly property alias captureNames: config.captureNames
@@ -148,12 +149,21 @@ Singleton {
     readonly property alias shakeToFind: config.shakeToFind
     readonly property alias nightLight: config.nightLight
     readonly property alias nightTemperature: config.nightTemperature
+    readonly property alias nightSchedule: config.nightSchedule
+    readonly property alias nightFrom: config.nightFrom
+    readonly property alias nightTo: config.nightTo
     readonly property alias powerTileProfile: config.powerTileProfile
+    readonly property alias powerFollowsCharger: config.powerFollowsCharger
+    readonly property alias powerOnMains: config.powerOnMains
+    readonly property alias powerOnBattery: config.powerOnBattery
     readonly property alias brightnessBelowFloor: config.brightnessBelowFloor
     readonly property alias lidPolicy: config.lidPolicy
     readonly property alias idleLock: config.idleLock
     readonly property alias idleScreen: config.idleScreen
     readonly property alias idleSuspend: config.idleSuspend
+    readonly property alias idleLockBattery: config.idleLockBattery
+    readonly property alias idleScreenBattery: config.idleScreenBattery
+    readonly property alias idleSuspendBattery: config.idleSuspendBattery
     readonly property alias language: config.language
 
     // ── LAUNCHER PREFIXES ───────────────────────────────────────────────────
@@ -375,8 +385,9 @@ Singleton {
         "displays", "lidPolicy", "workspaceMode", "workspaceNumbers",
         "userName", "userAvatar", "language", "keyboard", "weatherPlace", "githubUser", "markets",
         "emojiTone",
-        "doNotDisturb", "nightLight", "nightTemperature", "barHidden", "desktopHidden",
-        "gameMode", "powerTileProfile", "brightnessBelowFloor", "themeTargets", "calendarLinks",
+        "doNotDisturb", "nightLight", "nightTemperature", "nightSchedule", "nightFrom", "nightTo", "barHidden", "desktopHidden",
+        "gameMode", "powerTileProfile", "powerFollowsCharger", "powerOnMains", "powerOnBattery",
+        "brightnessBelowFloor", "themeTargets", "calendarLinks",
         "cameraEnabled", "cameraEffect", "cameraReactions", "wallpaperFavourites",
         "recorderAudio", "captureShape", "captureKind"
     ]
@@ -498,6 +509,17 @@ Singleton {
         // change. Coalescing also means one write per turn (`adopt()`).
         onAdapterUpdated: saver.restart()
         onLoaded: {
+            // A file that is not JSON loads as the defaults. Taken as read, the
+            // next change would write them over what can still be mended.
+            try {
+                JSON.parse(file.text())
+            } catch (error) {
+                root.arrived = false
+                console.warn("settings.json cannot be read; nothing is saved until it is mended:", error)
+                Quickshell.execDetached(["notify-send", "--app-name=Impasto", "--urgency=critical",
+                    "settings.json cannot be read", "Nothing is saved until it is mended."])
+                return
+            }
             root.arrived = true
             root.welcomeActivities()
             // A ground named "frosted" is read as glass, and an empty one,
@@ -698,7 +720,12 @@ Singleton {
         // Persisted so silent mode survives a restart.
         property bool doNotDisturb: false
 
-        // Where a change of state is announced: "island" (the island's
+        // Popups wait in the history while the screen is shared or the window
+        // in front is full screen, and are summed up after.
+        property bool holdNotifications: false
+
+        // Where a change of state is announced: "card" (switches as an icon
+        // low on the screen, levels on the island), "island" (the island's
         // readout), "notification" (a notification, with levels such as the
         // volume staying on the island) or "off".
         property string osdStyle: "island"
@@ -977,15 +1004,31 @@ Singleton {
         property int idleScreen: 0
         property int idleSuspend: 0
 
+        // The same three while on battery; -1 is as on the charger.
+        property int idleLockBattery: -1
+        property int idleScreenBattery: -1
+        property int idleSuspendBattery: -1
+
         // Kelvin. Persisted, unlike keep-awake, so a restart comes back
         // warm. `SunsetService` drives hyprsunset.
         property bool nightLight: false
         property int nightTemperature: 4000
+        // On and off by itself at these hours.
+        property bool nightSchedule: false
+        property int nightFrom: 20
+        property int nightTo: 7
 
         // The profile the power tile's press goes to from balanced: the last
         // one picked that is not balanced. Saver first, the one a laptop
         // leaves the house in.
         property string powerTileProfile: "power-saver"
+
+        // A profile for the charger and one for the battery, changed as the
+        // cable comes and goes. Picking a profile by hand keeps it for the
+        // source in use, so the shell never puts back one that was changed.
+        property bool powerFollowsCharger: false
+        property string powerOnMains: "balanced"
+        property string powerOnBattery: "power-saver"
 
         // Past the backlight's floor the picture dims further, through the
         // gamma (`BrightnessService`, `SunsetService`).

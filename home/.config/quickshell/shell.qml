@@ -18,6 +18,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 
 import "./bar"
 import "./capture"
@@ -65,10 +66,20 @@ ShellRoot {
         // Probes the monitor source, so the first take is not silent, and
         // picks up a take left running by a previous shell.
         void RecorderService.available
+        // Watches the charge, to say when it runs low.
+        void LowBatteryService.told
+        // Changes the power profile with the charger.
+        void SystemService.powerAvailable
+        // Looks for a disk about to fill up.
+        void DiskSpaceService.told
         // Restores the night light.
         void SunsetService.available
+        // Says when a network wants a login before it lets anything through.
+        void NetworkService.portal
         // Arms the idle monitors.
         void IdleService.lockAfter
+        // Locks again if the shell died while locked.
+        void LockService.session
         // Holds every sleep until the lock is up.
         void SessionService.sleepPending
         // Seeds the example profiles on a first install.
@@ -177,6 +188,18 @@ ShellRoot {
         }
     }
 
+    // The readouts' own surface, on the live screen, mapped only while one shows.
+    Variants {
+        model: SettingsService.osdStyle === "card" ? Quickshell.screens : []
+
+        OsdCard {
+            required property var modelData
+
+            screen: modelData
+            live: modelData.name === root.liveScreenName
+        }
+    }
+
     // Widgets under the windows, on every screen: a row carries the screen it
     // is on, and every board has a grid of its own.
     Variants {
@@ -267,6 +290,37 @@ ShellRoot {
         }
     }
 
+    // Popups wait while someone else is looking at the screen, or a film or a
+    // talk fills it. Judged by the window in front: work on a second screen
+    // goes on hearing its notifications. A moment's grace either way, so
+    // moving between two full screen windows does not let them through.
+    readonly property bool sharesOrFills: SettingsService.holdNotifications
+        && (PrivacyService.sharing || (ToplevelManager.activeToplevel?.fullscreen ?? false))
+
+    onSharesOrFillsChanged: root.sharesOrFills ? holdLater.triggered() : holdLater.restart()
+
+    Timer {
+        id: holdLater
+
+        interval: 1500
+        onTriggered: NotificationService.holding = root.sharesOrFills
+    }
+
+    Connections {
+        target: NotificationService
+
+        function onReleased(count, senders): void {
+            const open = () => root.island?.open("controls")
+            NoticeService.say("held", {
+                summary: count === 1 ? Tr.t("1 notification while you were busy")
+                    : Tr.t("%1 notifications while you were busy").arg(count),
+                body: senders.slice(0, 4).join(", "),
+                transient: true,
+                actions: [{ id: "default", label: Tr.t("Show"), run: open }]
+            })
+        }
+    }
+
     // A program asking for root opens the island on its request, and the
     // island closes once it is answered.
     Connections {
@@ -296,6 +350,16 @@ ShellRoot {
 
     // ext-session-lock. The bar is not on screen while it is up.
     LockScreen {}
+
+    // A file changed under the shell reloads it, which would open a locked
+    // session without a password. What changed meanwhile is loaded once
+    // unlocked, on the next change or by hand.
+    Binding {
+        target: Quickshell
+        property: "watchFiles"
+        value: false
+        when: LockService.locked || LockService.pendingCapture
+    }
 
     // The lock screenshots the desktop before covering it, so it waits until
     // the island is collapsed and settled.
@@ -393,8 +457,9 @@ ShellRoot {
                     const main = keyboards.find(keyboard => keyboard.main) ?? keyboards[0]
                     if (!main)
                         return
-                    OsdService.requested(main.capsLock ? "󰪛" : "󰬶",
-                        main.capsLock ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"), -1)
+                    OsdService.flip(main.capsLock ? "󰪛" : "󰬶",
+                        main.capsLock ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"),
+                        main.capsLock ? "on" : "off")
                 } catch (error) {
                     console.warn("Cannot read the keyboards:", error)
                 }
@@ -595,7 +660,7 @@ ShellRoot {
         onPressed: {
             const on = !SettingsService.gameMode
             SettingsService.set("gameMode", on)
-            OsdService.requested("󰺵", Tr.t(on ? "Game mode on" : "Game mode off"), -1)
+            OsdService.flip("󰺵", Tr.t(on ? "Game mode on" : "Game mode off"), on ? "on" : "off")
         }
     }
 

@@ -515,7 +515,16 @@ Singleton {
         watchChanges: true
 
         onFileChanged: reload()
-        onLoaded: root.arrive(store.profiles ? Array.from(store.profiles) : [], store.active)
+        onLoaded: {
+            // As the settings: not taken for an empty list, and written over.
+            try {
+                JSON.parse(text())
+            } catch (error) {
+                console.warn("profiles.json cannot be read; nothing is saved until it is mended:", error)
+                return
+            }
+            root.arrive(store.profiles ? Array.from(store.profiles) : [], store.active)
+        }
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound)
                 root.arrive([], "")

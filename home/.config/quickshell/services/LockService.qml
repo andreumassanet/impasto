@@ -149,9 +149,42 @@ Singleton {
     // The screen is covered and the password is asked for.
     function engage(): void {
         root.locked = true
+        root.marker.setText(root.session)
+        // A password is typed in the first layout, whichever was in use.
+        Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "0"])
         root.faceMisses = 0
         root.faceQuietUntil = 0
         root.begin()
+    }
+
+    // The compositor took the lock away; nobody has unlocked.
+    function lost(): void {
+        console.warn("The compositor ended the lock; the screen is not covered.")
+        root.locked = false
+        root.rest()
+        root.forget()
+    }
+
+    // ── AFTER A CRASH ───────────────────────────────────────────────────────
+    //
+    // The compositor keeps the screens covered when the shell dies while
+    // locked, with nothing to type in. A shell started again finds its mark
+    // here and locks at once, which the compositor allows with
+    // `misc:allow_session_lock_restore`. Without a screenshot: there is only
+    // the covered screen to take. The mark names the compositor's session,
+    // since the directory can outlive it.
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
+
+    readonly property FileView marker: FileView {
+        path: `${root.shotDirectory}/locked`
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    Component.onCompleted: {
+        if (root.marker.text() === root.session)
+            root.engage()
     }
 
     function attemptCapture(): void {
@@ -220,6 +253,7 @@ Singleton {
         root.typed = ""
         root.shotReady = false
         root.wallpaperSource = ""
+        root.marker.setText("")
         root.eraser.running = true
     }
 
@@ -235,7 +269,20 @@ Singleton {
         if (pam.active)
             pam.abort()
         root.authenticating = false
+        root.asked = false
+        root.said = ""
         pam.start()
+    }
+
+    property bool asked: false
+    property string said: ""
+
+    readonly property Timer askAgain: Timer {
+        interval: 3000
+        onTriggered: {
+            if (root.locked && !root.leaving)
+                root.begin()
+        }
     }
 
     function submit(password: string): void {
@@ -275,10 +322,24 @@ Singleton {
             if (root.leaving || root.faceMatched)
                 return
             root.failed = true
-            root.message = result === PamResult.MaxTries
-                ? Tr.t("Too many attempts")
-                : Tr.t("Wrong password")
-            root.begin()
+            root.message = [!root.asked ? Tr.t("Authentication is unavailable")
+                : result === PamResult.MaxTries ? Tr.t("Too many attempts")
+                : Tr.t("Wrong password"), root.said].filter(part => part !== "").join(" · ")
+            // Refused before it asked anything (logins closed by a pending
+            // shutdown): asking again at once would go round without end.
+            if (root.asked)
+                root.begin()
+            else
+                root.askAgain.restart()
+        }
+
+        // What PAM says besides asking: that the account is locked for ten
+        // minutes, say, when "Wrong password" alone would mislead.
+        onPamMessage: {
+            if (pam.responseRequired)
+                root.asked = true
+            else if (pam.message !== "")
+                root.said = pam.message
         }
 
         onError: error => {
@@ -292,7 +353,7 @@ Singleton {
     // ── KEYBOARD ────────────────────────────────────────────────────────────
     //
     // Caps Lock and the layout, from the main keyboard, read every second
-    // while locked: a password typed on the wrong layout or with Caps Lock on
+    // while somebody is at the lock: a password typed on the wrong layout or with Caps Lock on
     // is the usual reason for a refusal. Hyprland sends no event for Caps
     // Lock, so it is asked.
     property bool capsLock: false
@@ -322,7 +383,7 @@ Singleton {
         interval: 1000
         repeat: true
         triggeredOnStart: true
-        running: root.locked
+        running: root.locked && root.awake
         onTriggered: root.keyboardReader.running = true
     }
 

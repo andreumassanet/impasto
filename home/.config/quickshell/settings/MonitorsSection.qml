@@ -20,8 +20,8 @@ import "../components"
 // fallback and is never written.
 //
 // One group for the selected screen rather than one per screen. Changes apply
-// on release with no confirmation; Forget hands the set back to Hyprland's
-// `auto` placement. Rows for a disabled screen are locked, not hidden.
+// on release and undo themselves unless kept (`MonitorService.tryOut`); Forget
+// hands the set back to Hyprland's `auto` placement. Rows for a disabled screen are locked, not hidden.
 SettingsSection {
     id: root
 
@@ -51,7 +51,7 @@ SettingsSection {
     // Merges fields into the selected screen's stored rule.
     function change(fields: var): void {
         if (root.current)
-            MonitorService.remember(root.current.description, fields)
+            MonitorService.tryOut(() => MonitorService.remember(root.current.description, fields))
     }
 
     readonly property var screenOptions: root.monitors.map(m => ({
@@ -181,7 +181,7 @@ SettingsSection {
                         { id: "mirror", label: Tr.t("Mirror") }
                     ]
                     current: root.mirrored ? "mirror" : "extend"
-                    onSelected: id => MonitorService.rememberMirror(id === "mirror")
+                    onSelected: id => MonitorService.tryOut(() => MonitorService.rememberMirror(id === "mirror"))
                 }
             }
 

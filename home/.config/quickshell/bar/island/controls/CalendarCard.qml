@@ -149,6 +149,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: `${modelData.title}  ·  ${Tr.t("All day")}`
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -301,6 +302,7 @@ Card {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: block.modelData.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -312,6 +314,7 @@ Card {
                         Text {
                             width: parent.width
                             visible: block.height > 26
+                            textFormat: Text.PlainText
                             text: block.modelData.location !== ""
                                 ? `${block.modelData.time}–${block.modelData.endTime}  ·  ${block.modelData.location}`
                                 : `${block.modelData.time}–${block.modelData.endTime}`
@@ -448,13 +451,20 @@ Card {
             rowSpacing: 2
             columnSpacing: 2
 
-            // Wheel pages the month. A WheelHandler, not a MouseArea: a
-            // GridLayout would give an Item child a cell and shift every day by
-            // one.
+            // Wheel pages the month, one per 120 since touchpads send many small
+            // deltas. A WheelHandler, not a MouseArea: a GridLayout would give an
+            // Item child a cell and shift every day by one.
             WheelHandler {
+                id: scroller
+
+                property real turned: 0
+
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: event => {
-                    root.offsetMonths += event.angleDelta.y < 0 ? 1 : -1
+                    scroller.turned += event.angleDelta.y
+                    const steps = Math.trunc(scroller.turned / 120)
+                    scroller.turned -= steps * 120
+                    root.offsetMonths -= steps
                 }
             }
 

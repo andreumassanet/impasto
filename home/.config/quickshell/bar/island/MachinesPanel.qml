@@ -346,6 +346,7 @@ ColumnLayout {
                         spacing: 6
 
                         Text {
+                            textFormat: Text.PlainText
                             text: VmService.fetching?.title ?? ""
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeMedium
@@ -435,6 +436,7 @@ ColumnLayout {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: machine.modelData.title
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeMedium
@@ -709,6 +711,7 @@ ColumnLayout {
                     Text {
                         width: parent.width
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: system.modelData.name
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeRegular
@@ -719,6 +722,7 @@ ColumnLayout {
                     Text {
                         width: parent.width
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: system.modelData.releases.slice().reverse().slice(0, 3)
                             .map(entry => entry.release).join(" · ")
                         font.family: Theme.fontFamily
@@ -786,6 +790,7 @@ ColumnLayout {
                         spacing: 2
 
                         Text {
+                            textFormat: Text.PlainText
                             text: chosen.system?.name ?? ""
                             font.family: Theme.fontFamily
                             font.pixelSize: 20
@@ -794,6 +799,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: [chosen.release?.release ?? "", chosen.edition].filter(part => part !== "").join(" · ")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -903,6 +909,7 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: VmService.error
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -931,6 +938,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: root.view === "new" ? Tr.t("Systems from quickget")
             : VmService.error !== "" ? VmService.error : Tr.t("Close a machine's window and it keeps running")
         elide: Text.ElideRight

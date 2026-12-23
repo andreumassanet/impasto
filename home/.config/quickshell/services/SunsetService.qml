@@ -19,8 +19,9 @@ import "../theme"
 // shader, that stays out of screenshots and survives `hyprctl reload`.
 //
 // The same process darkens the picture past the backlight's floor
-// (`BrightnessService.dim`), as a gamma below 100 %, so it runs while either
-// is wanted, at the identity when only the dim is. The compositor restores
+// (`BrightnessService.dim`) and warns before the idle lock
+// (`IdleService.dimmed`), as a gamma below 100 %, so it runs while any of them
+// is wanted, at the identity when only a dim is. The compositor restores
 // the ramp when the client disconnects. Changes go through `hyprctl
 // hyprsunset` rather than a restart, which would flash daylight, coalesced
 // to 120 ms while a slider is dragged.
@@ -40,7 +41,8 @@ Singleton {
 
     readonly property bool on: SettingsService.nightLight && root.filter.running
 
-    readonly property int gamma: Math.round(100 * (1 - BrightnessService.dim))
+    // The idle warning halves the light; a screen already darker stays so.
+    readonly property int gamma: Math.round(100 * (1 - Math.max(BrightnessService.dim, IdleService.dimmed ? 0.5 : 0)))
 
     readonly property string detail: {
         if (!root.available)
@@ -65,6 +67,39 @@ Singleton {
     readonly property int panelWidth: 440
     readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
         + Theme.detailSection(1) + Theme.detailSection(root.presets.length)
+        + Theme.detailSection(2)
+
+    // ── SCHEDULE ────────────────────────────────────────────────────────────
+    //
+    // The switch is thrown as the hour comes, not held: turned off by hand at
+    // night it stays off until the next evening. By the minute, which also
+    // catches up within one after a sleep.
+    readonly property SystemClock clock: SystemClock {
+        precision: SystemClock.Minutes
+        enabled: SettingsService.nightSchedule
+    }
+
+    readonly property int hour: root.clock.hours
+
+    // A night that crosses midnight, or a span within the day.
+    function isNight(hour: int, from: int, to: int): bool {
+        return from <= to ? hour >= from && hour < to : hour >= from || hour < to
+    }
+
+    readonly property bool night: SettingsService.nightSchedule
+        && root.isNight(root.hour, SettingsService.nightFrom, SettingsService.nightTo)
+
+    onNightChanged: root.follow()
+
+    // Once at the start as well: the hour may have come with the shell off.
+    readonly property bool scheduled: SettingsService.arrived && SettingsService.nightSchedule
+    onScheduledChanged: root.follow()
+    Component.onCompleted: root.follow()
+
+    function follow(): void {
+        if (root.scheduled && SettingsService.nightLight !== root.night)
+            SettingsService.set("nightLight", root.night)
+    }
 
     readonly property Process probe: Process {
         command: ["sh", "-c", "command -v hyprsunset"]

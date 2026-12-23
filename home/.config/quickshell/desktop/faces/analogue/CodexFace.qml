@@ -59,6 +59,7 @@ Instrument {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: [CodexService.plan, CodexService.age].filter(part => part !== "").join(" · ")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel

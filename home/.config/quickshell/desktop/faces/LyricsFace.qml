@@ -89,6 +89,7 @@ Item {
                 : Math.abs(verse.index - LyricsService.current)
 
             width: lines.width
+            textFormat: Text.PlainText
             text: verse.modelData.text !== "" ? verse.modelData.text : "♪"
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily

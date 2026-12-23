@@ -214,7 +214,7 @@ Singleton {
         }
     }
 
-    // Airplane mode = Wi-Fi (nmcli) and Bluetooth (bluez) both off. Neither
+    // Airplane mode = Wi-Fi and Bluetooth (bluez) both off. Neither
     // service owns it, so it is derived here.
     readonly property bool airborne: !NetworkService.radioOn && !BluetoothService.enabled
 

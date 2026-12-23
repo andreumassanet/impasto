@@ -81,7 +81,6 @@ Item {
 
     Component.onCompleted: {
         SystemService.subscribe()
-        NetworkService.refresh()
     }
     Component.onDestruction: SystemService.release()
 

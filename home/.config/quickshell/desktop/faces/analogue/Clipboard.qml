@@ -60,6 +60,7 @@ Item {
         Text {
             visible: root.title !== ""
             width: parent.width
+            textFormat: Text.PlainText
             text: root.title
             elide: Text.ElideRight
             font.family: Theme.fontFamily

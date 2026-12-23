@@ -178,6 +178,7 @@ QtObject {
             "Profiles": "Perfiles",
 
             // ── BAR & ISLAND ────────────────────────────────────────────────
+            "On a card": "En una tarjeta",
             "The island": "La isla",
             "Island": "Isla",
             "Grouped": "Agrupada",
@@ -277,6 +278,7 @@ QtObject {
             "Only where its chip is put": "Solo donde esté su pieza",
 
             // ── BAR & ISLAND · MODULES ──────────────────────────────────────
+            "When some wait": "Cuando haya alguna",
             "Chips": "Piezas",
             "Every piece on the bar follows these unless it was given its own.":
                 "Todas las piezas de la barra siguen esto salvo que se les haya dado uno propio.",
@@ -356,6 +358,11 @@ QtObject {
             "Photo": "Foto",
 
             // ── BAR & ISLAND · WHAT A MODULE KNOWS ──────────────────────────
+            "Connected, no internet": "Conectado, sin internet",
+            "This network asks you to sign in": "Esta red pide iniciar sesión",
+            "Sign in to reach the internet": "Inicia sesión para llegar a internet",
+            "Sign in": "Iniciar sesión",
+            "Could not connect": "No se pudo conectar",
             "Seconds make the clock repaint sixty times as often.":
                 "Los segundos hacen que el reloj se repinte sesenta veces más a menudo.",
             "Clock format": "Formato de hora",
@@ -505,8 +512,8 @@ QtObject {
             "Changes of state": "Cambios de estado",
             "Say what changed when the microphone, a radio, a lock key or the like is switched.":
                 "Avisa de lo que ha cambiado al cambiar el micrófono, una radio, una tecla de bloqueo o similar.",
-            "On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
-                "En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
+            "On a card shows a switch as an icon low on the screen, filled for on, plain for off and red for muted, and the island keeps its clock; the volume and brightness stay on the island. On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
+                "En una tarjeta muestra un interruptor como un icono en la parte baja de la pantalla, relleno si está activo, liso si no y rojo si está silenciado, y la isla conserva su reloj; el volumen y el brillo siguen en la isla. En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
             "On the island": "En la isla",
             "As a notification": "Como notificación",
             "Microphone muted": "Micrófono silenciado",
@@ -958,6 +965,9 @@ QtObject {
             "Reading installed fonts…": "Leyendo las tipografías instaladas…",
 
             // ── DISPLAYS ────────────────────────────────────────────────────
+            "Keep these display settings?": "¿Conservar esta configuración de pantalla?",
+            "They go back in %1 s.": "Se deshacen en %1 s.",
+            "Undo": "Deshacer",
             "The screens": "Las pantallas",
             "Drag one to move it, click one to change it.":
                 "Arrastra una para moverla, haz clic para cambiarla.",
@@ -1113,6 +1123,9 @@ QtObject {
             "Both would fire.": "Dispararían las dos.",
 
             // ── SESSION ─────────────────────────────────────────────────────
+            "All the way left is the same as on the charger.":
+                "Del todo a la izquierda es igual que con el cargador.",
+            "As on the charger": "Como con el cargador",
             "You": "Tú",
             "Picture": "Foto",
             "Click it, or drop an image here": "Haz clic, o suelta una imagen aquí",
@@ -1133,8 +1146,8 @@ QtObject {
             "Type to unlock": "Escribe para desbloquear",
 
             "When you leave it alone": "Cuando lo dejas quieto",
-            "All three are off by default.":
-                "Los tres están desactivados por defecto.",
+            "All three are off by default. The screens dim 30 s before the first of them.":
+                "Los tres están desactivados por defecto. Las pantallas se atenúan 30 s antes del primero.",
             "The shell uses the compositor's idle notifications, and media that inhibits idle (mpv, browsers) holds all three off. Set screen off after the lock, since the lock captures the screen as it starts; suspend always locks first and is skipped if the lock does not come up.":
                 "El shell usa las notificaciones de inactividad del compositor, y lo que impide la inactividad (mpv, navegadores) frena los tres. Pon el apagado de pantalla después del bloqueo, porque el bloqueo captura la pantalla al activarse; suspender siempre bloquea antes, y no suspende si el bloqueo no llega a activarse.",
             "Never": "Nunca",
@@ -1351,6 +1364,8 @@ QtObject {
                 "Tu cuenta, la pantalla de bloqueo, el desbloqueo facial y la inactividad.",
 
             // ── THE ISLAND ──────────────────────────────────────────────────
+            "%1 is full": "%1 está lleno",
+            "%1 is almost full": "%1 está casi lleno",
             "Scanning…": "Buscando…",
             "Looking for devices…": "Buscando dispositivos…",
             "Adapter off": "Adaptador apagado",
@@ -1472,6 +1487,17 @@ QtObject {
             "lines": "líneas",
 
             // ── THE CONTROL CENTRE ──────────────────────────────────────────
+            "Charger": "Cargador",
+            "One profile on the charger, one on battery": "Un perfil con el cargador, otro con batería",
+            "1 notification while you were busy": "1 notificación mientras estabas ocupado",
+            "%1 notifications while you were busy": "%1 notificaciones mientras estabas ocupado",
+            "Hold them while you share or watch": "Retenerlas al compartir o ver algo",
+            "With the screen shared or a window full screen; told in one line after":
+                "Con la pantalla compartida o una ventana a pantalla completa; se resumen después",
+            "Schedule": "Horario",
+            "On and off by itself": "Se enciende y se apaga sola",
+            "From": "Desde",
+            "until": "hasta",
             "Processor, memory, disks, the network": "Procesador, memoria, discos y red",
             "The whole desk, in a window": "Todo el escritorio, en una ventana",
             "The creature living on the bar": "La criatura que vive en la barra",
@@ -1517,6 +1543,12 @@ QtObject {
             "No reading": "Sin datos",
 
             // ── THE MODULES ─────────────────────────────────────────────────
+            "Plugged in": "Enchufado",
+            "Battery low: %1 %": "Batería baja: %1 %",
+            "Battery almost empty: %1 %": "Batería casi agotada: %1 %",
+            "Plug in now, or save your work.": "Enchúfalo ya, o guarda tu trabajo.",
+            "%1: battery low": "%1: batería baja",
+            "Copy %1": "Copiar %1",
             "Going in": "Carga",
             "Coming out": "Consumo",
             "Energy": "Energía",
@@ -1715,6 +1747,8 @@ QtObject {
             "week": "semana",
 
             // ── THE LOCK SCREEN ─────────────────────────────────────────────
+            "The machine slept unlocked": "El equipo se suspendió sin bloquear",
+            "The lock did not come up in time.": "El bloqueo no llegó a tiempo.",
             "Face unlock or password": "Desbloqueo facial o contraseña",
             "Enter your password": "Escribe tu contraseña",
             "Not ready — press Enter again": "Aún no está listo: pulsa Intro otra vez",
@@ -1723,6 +1757,7 @@ QtObject {
             "Authentication is unavailable": "La autenticación no está disponible",
 
             // ── THE CAPTURE SURFACE ─────────────────────────────────────────
+            "The recording ended by itself": "La grabación terminó sola",
             "Video": "Vídeo",
             "Save": "Guardar",
             "Copy": "Copiar",
@@ -1735,6 +1770,10 @@ QtObject {
             "%1 characters": "%1 caracteres",
 
             // ── EVERYWHERE ──────────────────────────────────────────────────
+            "Packages are being installed": "Se están instalando paquetes",
+            "Stopping now can leave the system unable to start.":
+                "Parar ahora puede dejar el sistema sin arrancar.",
+            "%1 anyway": "%1 de todos modos",
             "Tomorrow": "Mañana",
             "No day": "Sin día",
             "%1 to the next egg": "%1 para el próximo huevo",

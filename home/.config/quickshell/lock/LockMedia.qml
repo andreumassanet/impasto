@@ -111,6 +111,7 @@ Item {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: MediaService.title || MediaService.identity
                 elide: Text.ElideRight
                 horizontalAlignment: root.lined ? Text.AlignLeft : Text.AlignHCenter
@@ -123,6 +124,7 @@ Item {
             Text {
                 width: parent.width
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: MediaService.artist
                 elide: Text.ElideRight
                 horizontalAlignment: root.lined ? Text.AlignLeft : Text.AlignHCenter
@@ -271,6 +273,7 @@ Item {
                     : Math.abs(verse.index - LyricsService.current)
 
                 width: lines.width
+                textFormat: Text.PlainText
                 text: verse.modelData.text !== "" ? verse.modelData.text : "♪"
                 wrapMode: Text.Wrap
                 font.family: Theme.fontDisplay

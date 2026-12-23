@@ -96,6 +96,7 @@ Item {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - tick.width - 8 - (day.visible ? day.width + 8 : 0)
+            textFormat: Text.PlainText
             text: root.task ? root.task.text : ""
             elide: Text.ElideRight
             font.family: Theme.fontFamily

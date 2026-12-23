@@ -549,6 +549,14 @@ Scope {
             OsdService.requested(icon || "󰍡", text, -1)
             return root.ok()
         }
+
+        // A switch: `state` is on, off or bad (muted).
+        function flip(icon: string, text: string, state: string): string {
+            if (["on", "off", "bad"].indexOf(state) < 0)
+                return root.fail("on, off or bad")
+            OsdService.flip(icon, text, state)
+            return root.ok()
+        }
     }
 
     // ── SESSION ─────────────────────────────────────────────────────────────
@@ -563,10 +571,29 @@ Scope {
     }
 
     IpcHandler {
+        target: "privacy"
+
+        function get(): string {
+            return root.ok({ microphone: PrivacyService.microphone, camera: PrivacyService.cameraOn,
+                             screen: PrivacyService.screen, by: PrivacyService.who })
+        }
+
+        function stopSharing(): string {
+            if (!PrivacyService.screen)
+                return root.fail("the screen is not shared")
+            PrivacyService.stopSharing()
+            return root.ok()
+        }
+    }
+
+    IpcHandler {
         target: "shell"
 
-        function reload(): void {
+        function reload(): string {
+            if (LockService.locked || LockService.pendingCapture)
+                return root.fail("the screen is locked")
             Quickshell.reload(false)
+            return root.ok()
         }
     }
 }

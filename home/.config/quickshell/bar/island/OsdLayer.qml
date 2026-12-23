@@ -68,6 +68,7 @@ Item {
             // readings are not percentages (a picked colour, a new best).
             width: Math.max(34, implicitWidth)
             horizontalAlignment: Text.AlignRight
+            textFormat: Text.PlainText
             text: root.label
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

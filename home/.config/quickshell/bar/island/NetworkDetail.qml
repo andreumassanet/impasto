@@ -42,8 +42,11 @@ ColumnLayout {
             NetworkService.disconnect(network.ssid)
         else if (network.known || !network.secure)
             NetworkService.connect(network.ssid)
-        else
+        else {
             root.expanded = network.ssid
+            // A number key can name a row that is out of view.
+            list.positionViewAtIndex(index, ListView.Contain)
+        }
     }
 
     spacing: Theme.cardGap
@@ -54,6 +57,9 @@ ColumnLayout {
         if (tabs.visible)
             root.forceActiveFocus()
     }
+
+    // A failure is news once, not the next time the panel opens.
+    Component.onDestruction: NetworkService.failedSsid = ""
 
     // Only in the island: the module card has no panel to switch to.
     ConnectivityTabs {
@@ -110,6 +116,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: NetworkService.radioOn
                     ? (NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName)
                     : Tr.t("Radio off")
@@ -146,6 +153,14 @@ ColumnLayout {
         }
     }
 
+    PillButton {
+        Layout.fillWidth: true
+        visible: NetworkService.portal
+        active: true
+        text: Tr.t("Sign in to reach the internet")
+        onClicked: NetworkService.signIn()
+    }
+
     Text {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -161,6 +176,8 @@ ColumnLayout {
     }
 
     ListView {
+        id: list
+
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: NetworkService.networks.length > 0
@@ -187,6 +204,12 @@ ColumnLayout {
             border.color: entry.modelData.active ? Theme.accent : Theme.borderIn(QsWindow.window)
             border.width: 1
             clip: true
+
+            // The row stays open, password and all, while another action runs.
+            function submit(): void {
+                if (NetworkService.connect(entry.modelData.ssid, password.text))
+                    root.expanded = ""
+            }
 
             Behavior on height {
                 NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
@@ -216,6 +239,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.ssid
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -228,7 +252,11 @@ ColumnLayout {
                             Layout.fillWidth: true
                             text: {
                                 if (entry.busy) return Tr.t("Working…")
-                                if (entry.modelData.active) return Tr.t("Connected")
+                                if (entry.modelData.active)
+                                    return Tr.t(NetworkService.offline ? "Connected, no internet" : "Connected")
+                                if (NetworkService.failedSsid === entry.modelData.ssid)
+                                    return NetworkService.failure === 2
+                                        ? Tr.t("Wrong password") : Tr.t("Could not connect")
                                 const bits = [`${entry.modelData.signal}%`]
                                 if (entry.modelData.secure) bits.push(Tr.t("secured"))
                                 if (entry.modelData.known) bits.push(Tr.t("saved"))
@@ -287,10 +315,18 @@ ColumnLayout {
                             selectedTextColor: Theme.accentText
                             selectByMouse: true
 
-                            onAccepted: {
-                                NetworkService.connect(entry.modelData.ssid, password.text)
-                                root.expanded = ""
+                            // A hidden field keeps the keyboard, so it is
+                            // taken on opening and handed back on closing.
+                            onVisibleChanged: {
+                                if (visible)
+                                    forceActiveFocus()
+                                else if (activeFocus)
+                                    root.forceActiveFocus()
                             }
+                            // A row scrolled into being is already open.
+                            Component.onCompleted: if (entry.open) forceActiveFocus()
+
+                            onAccepted: entry.submit()
                             Keys.onEscapePressed: root.expanded = ""
 
                             Text {
@@ -306,10 +342,7 @@ ColumnLayout {
                     PillButton {
                         text: Tr.t("Connect")
                         active: true
-                        onClicked: {
-                            NetworkService.connect(entry.modelData.ssid, password.text)
-                            root.expanded = ""
-                        }
+                        onClicked: entry.submit()
                     }
                 }
             }

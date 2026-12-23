@@ -518,7 +518,7 @@ QtObject {
                 tile.activate()
         }
         else if (entry.kind === "timer")
-            TimerService.start(entry.milliseconds, entry.subtitle ?? "")
+            TimerService.start(entry.milliseconds)
         else if (entry.kind === "window")
             HyprlandService.focusWindow(entry.id)
         else if (entry.kind === "calculation")

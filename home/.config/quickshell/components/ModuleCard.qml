@@ -51,6 +51,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.title
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -62,6 +63,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: root.subtitle
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -72,6 +74,7 @@ ColumnLayout {
 
         Text {
             visible: root.figure !== ""
+            textFormat: Text.PlainText
             text: root.figure
             font.family: Theme.fontFamily
             font.pixelSize: Theme.cardFigure

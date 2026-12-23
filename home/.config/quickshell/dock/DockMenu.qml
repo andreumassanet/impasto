@@ -139,6 +139,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: window.modelData.title
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -206,6 +207,7 @@ Item {
                     anchors.left: parent.left
                     // Aligned with the window titles, not the dots.
                     anchors.leftMargin: 16 + Theme.dockDot
+                    textFormat: Text.PlainText
                     text: action.modelData.label
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall

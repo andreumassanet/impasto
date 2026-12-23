@@ -59,7 +59,11 @@ Singleton {
             // Tracking keeps the object alive past this handler; without it
             // the notification is destroyed as soon as the signal returns.
             notification.tracked = true
-            root.present(notification)
+            // Kept over a reload: it has been shown and recorded.
+            if (notification.lastGeneration)
+                root.expireLater(notification)
+            else
+                root.present(notification)
         }
     }
 
@@ -78,38 +82,70 @@ Singleton {
     }
 
     function expireLater(notification: var): void {
-        const timeout = root.timeoutFor(notification)
-        if (timeout <= 0)
-            return
-        const timer = root.lifetime.createObject(root, { interval: timeout })
-        const done = () => {
-            if (timer)
-                timer.destroy()
+        let timer = null
+        const stop = () => {
+            timer?.destroy()
+            timer = null
         }
-        timer.triggered.connect(() => {
-            if (notification) {
-                if (root.isListed(notification)) {
-                    // Only the popup ends. The application keeps the
-                    // notification as open, so a click in the history can still
-                    // reach it (a browser takes the user to the tab); the
-                    // history closes it when it drops the entry.
-                    if (root.current === notification)
-                        root.dismiss()
-                } else {
+        const start = () => {
+            stop()
+            const timeout = root.timeoutFor(notification)
+            if (timeout <= 0)
+                return
+            timer = root.lifetime.createObject(root, { interval: timeout })
+            timer.triggered.connect(() => {
+                stop()
+                if (!root.isListed(notification)) {
                     notification.expire()
+                    return
                 }
-            }
-            done()
-        })
-        notification.closed.connect(done)
+                // Only the popup ends. The application keeps the
+                // notification as open, so a click in the history can still
+                // reach it (a browser takes the user to the tab); the
+                // history closes it when it drops the entry.
+                if (root.current === notification)
+                    root.dismiss()
+            })
+        }
+        start()
+        notification.closed.connect(stop)
         // An application that updates its notification in place (a progress
-        // bar, a volume) starts its clock again.
+        // bar, the next message of a chat) is telling something new: the
+        // summary and the body change one after the other, told once.
+        let changed = false
         const again = () => {
-            if (timer)
-                timer.restart()
+            if (changed)
+                return
+            changed = true
+            Qt.callLater(() => {
+                changed = false
+                if (!root.server.trackedNotifications.values.includes(notification))
+                    return
+                start()
+                root.revise(notification)
+            })
         }
         notification.summaryChanged.connect(again)
         notification.bodyChanged.connect(again)
+    }
+
+    // Its entry in the history is written anew, at the top, and it is shown
+    // again unless it still is. A progress under way (the `value` hint) is
+    // neither, once its popup is over: it would come back at every step.
+    function revise(notification: var): void {
+        const progress = notification.hints?.value
+        if (progress !== undefined && progress < 100)
+            return
+        const old = root.history.find(entry => entry.live && entry.id === notification.id)
+        if (old) {
+            const entry = root.record(notification)
+            old.lock?.destroy()
+            root.forgetPictures(old)
+            root.history = [entry].concat(root.history.filter(other => other !== old))
+            root.save()
+        }
+        if (root.current !== notification)
+            root.show(notification)
     }
 
     // An application can close its own notification while the island is
@@ -131,6 +167,19 @@ Singleton {
         return root.defaultTimeout
     }
 
+    // A body as it may be drawn. StyledText loads whatever an <img> names, so
+    // a forwarded message could make the shell fetch an address of its
+    // choosing. Repeated, since taking one tag out can join up another.
+    function withoutImages(body: var): string {
+        let text = body ?? ""
+        let before
+        do {
+            before = text
+            text = text.replace(/<[\s\u0085]*img\b[^>]*>?/gi, "")
+        } while (text !== before)
+        return text
+    }
+
     // Closing a notification destroys the object, so the history keeps a copy
     // of what the list draws rather than the notification itself. Pixels sent
     // in a hint are served by that object, so an entry carrying them keeps it
@@ -147,7 +196,7 @@ Singleton {
             live: true,
             time: time,
             summary: notification.summary,
-            body: notification.body,
+            body: root.withoutImages(notification.body),
             appName: notification.appName,
             desktopEntry: notification.desktopEntry ?? "",
             icon: root.keepPicture(notification.appIcon || notification.desktopEntry || "", `${time}-icon`),
@@ -217,11 +266,13 @@ Singleton {
         return source.replace(file, copy)
     }
 
-    // Removes the copies an entry owns once it leaves the history.
+    // Removes the copies an entry owns once it leaves the history. A sender
+    // names these paths, so only what sits directly in the folder counts.
     function forgetPictures(entry: var): void {
+        const folder = `${root.pictureDirectory}/`
         const copies = [entry.icon ?? "", entry.image ?? ""]
             .map(source => root.pictureFile(source))
-            .filter(file => file.startsWith(`${root.pictureDirectory}/`))
+            .filter(file => file.startsWith(folder) && !file.slice(folder.length).includes("/"))
         if (copies.length > 0)
             Quickshell.execDetached(["rm", "-f", ...copies])
     }
@@ -296,8 +347,38 @@ Singleton {
     function buttonsOf(notification: var): var {
         if (!notification)
             return []
-        return Array.from(notification.actions)
+        const buttons = Array.from(notification.actions)
             .filter(action => action.identifier !== "default" && action.text !== "")
+        const code = root.codeIn(`${notification.summary}\n${notification.body}`)
+        return code === "" ? buttons : [{ identifier: "copy-code", text: Tr.t("Copy %1").arg(code),
+                                          invoke: () => root.copyCode(code) }].concat(buttons)
+    }
+
+    // ── LOGIN CODES ─────────────────────────────────────────────────────────
+
+    // The one-time code in a message that speaks of one: four to eight digits,
+    // or two groups of three or four, on their own. "" without both a word and
+    // a number, so an amount or a year gets no button.
+    function codeIn(text: string): string {
+        const plain = text.replace(/<[^>]*>/g, " ")
+        if (!/\b(codes?|passcode|otp|pin|2fa|verif\w*|vérif\w*|código|einmalcode|bestätigungscode)\b/i.test(plain))
+            return ""
+        const found = /(?:^|[^\w.,€$£+/-])(?:[A-Z]{1,3}-)?(\d{4,8}|\d{3,4}[ -]\d{3,4})(?![\w€$£%/-]|[.,]\d)/.exec(plain)
+        return found ? found[1].replace(/[ -]/g, "") : ""
+    }
+
+    // Marked as a password's copy is, so no clipboard history keeps it, and
+    // handed over on stdin, since a command line can be read by any program.
+    readonly property Process codeCopier: Process {
+        command: ["wl-copy", "--sensitive"]
+        stdinEnabled: true
+    }
+
+    function copyCode(code: string): void {
+        root.codeCopier.stdinEnabled = true
+        root.codeCopier.running = true
+        root.codeCopier.write(code)
+        root.codeCopier.stdinEnabled = false
     }
 
     function invoke(action: var): void {
@@ -413,11 +494,22 @@ Singleton {
                 .slice(0, root.historyLimit), false)
         }
         root.expireLater(notification)
+        root.show(notification)
+    }
 
-        // Critical notifications ignore do-not-disturb.
+    function show(notification: var): void {
+        const rule = root.ruleFor(notification.appName ?? "")
+        // Critical notifications ignore do-not-disturb, and a shared screen.
         const isCritical = notification.urgency === NotificationUrgency.Critical
         if (rule === "silent" || (root.doNotDisturb && !isCritical))
             return
+        if (root.holding && !isCritical) {
+            // Updated in place, it still counts once.
+            if (!notification.transient && !root.held.some(entry => entry.id === notification.id))
+                root.held = root.held.concat([{ id: notification.id,
+                    sender: notification.appName || notification.summary }])
+            return
+        }
 
         // Newest wins, except over a critical one. The newcomer is still
         // recorded.
@@ -426,6 +518,30 @@ Singleton {
 
         root.current = notification
         root.arrived(notification)
+    }
+
+    // ── HELD ────────────────────────────────────────────────────────────────
+    //
+    // Set from `shell.qml` while the screen is shared or a full screen window
+    // is in front (`SettingsService.holdNotifications`). Released, what waited
+    // is told as one line; do-not-disturb keeps that back too.
+    property bool holding: false
+
+    // What waits, { id, sender }, one entry per notification.
+    property var held: []
+
+    signal released(int count, var senders)
+
+    onHoldingChanged: {
+        if (root.holding) {
+            if (root.current && !root.critical)
+                root.dismiss()
+            return
+        }
+        const waited = root.held
+        root.held = []
+        if (waited.length > 0)
+            root.released(waited.length, Array.from(new Set(waited.map(entry => entry.sender))))
     }
 
     // Takes it off the island without telling the application it was acted on.
@@ -464,7 +580,7 @@ Singleton {
                 const kept = JSON.parse(text()).history ?? []
                 // Anything already recorded this session goes first.
                 root.history = root.history.concat(kept.map(entry => Object.assign({}, entry, {
-                    live: false, lock: null
+                    live: false, lock: null, body: root.withoutImages(entry.body)
                 }))).slice(0, root.historyLimit)
             } catch (error) {
                 console.warn("Cannot read the notification history:", error)

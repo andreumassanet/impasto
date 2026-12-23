@@ -150,6 +150,7 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.cy + root.r * 0.5
+        textFormat: Text.PlainText
         text: root.label
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel
@@ -160,6 +161,7 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.cy + root.r * 0.5 + 15
+        textFormat: Text.PlainText
         text: root.value
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeRegular

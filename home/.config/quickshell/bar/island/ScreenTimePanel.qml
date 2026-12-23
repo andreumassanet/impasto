@@ -45,6 +45,7 @@ ColumnLayout {
     Keys.onRightPressed: if (ScreenTimeService.canGoForward) ScreenTimeService.step(1)
 
     component Caps: Text {
+        textFormat: Text.PlainText
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel
         font.weight: Font.DemiBold
@@ -54,6 +55,7 @@ ColumnLayout {
     }
 
     component Muted: Text {
+        textFormat: Text.PlainText
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel
         color: Theme.textMuted
@@ -385,6 +387,7 @@ ColumnLayout {
         Caps { text: fact.caps }
 
         Text {
+            textFormat: Text.PlainText
             text: fact.value
             font.family: Theme.fontDisplay
             font.pixelSize: 20
@@ -454,6 +457,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: usage.group ? Tr.t(usage.entry.name) : usage.entry.name
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall + 1

@@ -291,9 +291,13 @@ Singleton {
     // dock — and only on its own screen.
     function coveredOn(name: string): bool {
         const workspace = HyprlandService.activeOn(name)
+        const special = HyprlandService.specialOn(name)
         return workspace > 0 && HyprlandService.clients.some(
             client => (client.fullscreen ?? 0) >= 2
                 && client.workspace && client.workspace.id === workspace)
+            // A scratchpad shown over it can fill the screen too.
+            || special !== "" && HyprlandService.specialClientsOf(special).some(
+                client => (client.fullscreen ?? 0) >= 2)
     }
 
     // A window on the workspace a screen is showing, or a special workspace

@@ -442,6 +442,7 @@ FocusScope {
 
                                             Text {
                                                 Layout.fillWidth: true
+                                                textFormat: Text.PlainText
                                                 text: card.task.text
                                                 wrapMode: Text.Wrap
                                                 maximumLineCount: 2
@@ -532,6 +533,7 @@ FocusScope {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 9
+                        textFormat: Text.PlainText
                         text: ghost.task ? ghost.task.text : ""
                         wrapMode: Text.Wrap
                         maximumLineCount: 2

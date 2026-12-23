@@ -67,6 +67,7 @@ Item {
                     width: 80
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: `${modelData.name}\n${Math.round(modelData.level * 100)} %`
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel

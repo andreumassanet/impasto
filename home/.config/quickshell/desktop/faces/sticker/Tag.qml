@@ -52,6 +52,7 @@ Cut {
             id: top
 
             width: parent.width
+            textFormat: Text.PlainText
             text: root.reading
             elide: Text.ElideRight
             fontSizeMode: Text.HorizontalFit
@@ -67,6 +68,7 @@ Cut {
 
             width: parent.width
             visible: root.note !== ""
+            textFormat: Text.PlainText
             text: root.note
             elide: Text.ElideRight
             font.family: Theme.fontFamily

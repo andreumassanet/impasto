@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
+import "../theme"
+
 // Session actions as data, rendered from one list. `destructive` marks the
 // ones that end the session; the session block (`ButtonsBlock`) and the top
 // row (`TopButtons`) ask for confirmation, not this service.
@@ -78,6 +80,20 @@ Singleton {
         running: true
     }
 
+    // ── POWER KEY ───────────────────────────────────────────────────────────
+
+    // logind shuts the machine down on the power key at once, beside the
+    // session menu the key opens. Held while the shell runs to answer it; with
+    // no shell the key is logind's again.
+    readonly property Process powerKeyHold: Process {
+        command: ["systemd-inhibit", "--what=handle-power-key", "--mode=block",
+            "--who=impasto", "--why=The session menu answers the power key", "cat"]
+        stdinEnabled: true
+        running: true
+    }
+
+    // ── WAKING ──────────────────────────────────────────────────────────────
+
     // logind's PrepareForSleep, true before sleeping and false after waking.
     readonly property Process sleepWatch: Process {
         command: ["dbus-monitor", "--system",
@@ -90,10 +106,26 @@ Singleton {
                     root.sleeping(found[1] === "true")
             }
         }
+        onExited: root.sleepWatchRevive.start()
+    }
+
+    // Without the watcher no sleep locks.
+    readonly property Timer sleepWatchRevive: Timer {
+        interval: 5000
+        onTriggered: root.sleepWatch.running = true
     }
 
     function sleeping(going: bool): void {
         if (!going) {
+            // The lock was asked for and had not come up when logind stopped
+            // waiting.
+            if (root.sleepPending)
+                NoticeService.say("unlocked-sleep", {
+                    summary: Tr.t("The machine slept unlocked"),
+                    body: Tr.t("The lock did not come up in time."),
+                    icon: "dialog-warning",
+                    critical: true
+                })
             root.sleepPending = false
             root.sleepHold.running = true
             return
@@ -106,7 +138,47 @@ Singleton {
         LockService.lock()
     }
 
+    // ── PACKAGES ────────────────────────────────────────────────────────────
+
+    // Ending the session under a running pacman can leave the system without a
+    // kernel to boot. The lock file also outlives a pacman that crashed, so
+    // this asks and does not refuse.
+    property string guarded: ""
+
+    readonly property Process pacmanLock: Process {
+        command: ["test", "-e", "/var/lib/pacman/db.lck"]
+        onExited: code => {
+            const wanted = root.guarded
+            root.guarded = ""
+            if (code !== 0) {
+                root.perform(wanted)
+                return
+            }
+            const action = root.actions.find(entry => entry.id === wanted)
+            const summary = Tr.t("Packages are being installed")
+            if (LockService.locked)
+                LockService.message = summary
+            NoticeService.say("packages", {
+                summary: summary,
+                body: Tr.t("Stopping now can leave the system unable to start."),
+                icon: "system-software-update",
+                critical: true,
+                actions: [{ id: "anyway", label: Tr.t("%1 anyway").arg(Tr.t(action.label)),
+                            run: () => root.perform(wanted) }]
+            })
+        }
+    }
+
     function run(actionId: string): void {
+        if (root.actions.find(entry => entry.id === actionId)?.destructive) {
+            root.guarded = actionId
+            root.pacmanLock.running = true
+            return
+        }
+        root.perform(actionId)
+    }
+
+    function perform(actionId: string): void {
         switch (actionId) {
         case "lock":
             LockService.lock()

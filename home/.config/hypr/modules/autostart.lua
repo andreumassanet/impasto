@@ -11,8 +11,14 @@
 
 -- Quickshell owns org.freedesktop.Notifications, so no separate notification
 -- daemon runs: only one process can hold that bus name.
+--
+-- With a user unit named impasto.service the shell runs under it, and systemd
+-- starts it again after a crash. The unit reads this session's environment
+-- from impasto.env, since systemd's own lacks what env.lua sets.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("qs -d")        -- · bar and notifications (quickshell)
+    -- · bar and notifications (quickshell)
+    hl.exec_cmd('(umask 077; env > "$XDG_RUNTIME_DIR/impasto.env"); '
+        .. 'systemctl --user start impasto.service 2>/dev/null || qs -d')
     hl.exec_cmd("awww-daemon")  -- · wallpaper
 end)
 

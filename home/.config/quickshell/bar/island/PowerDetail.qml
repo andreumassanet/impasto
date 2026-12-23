@@ -45,5 +45,20 @@ ColumnLayout {
         }
     }
 
+    // On, each source keeps its own profile and the list above sets the one
+    // in use.
+    DetailSection {
+        title: Tr.t("Charger")
+
+        DetailChoice {
+            text: Tr.t("One profile on the charger, one on battery")
+            chosen: SettingsService.powerFollowsCharger
+            onPicked: {
+                SettingsService.set("powerFollowsCharger", !SettingsService.powerFollowsCharger)
+                SystemService.followCharger()
+            }
+        }
+    }
+
     Item { Layout.fillHeight: true }
 }

@@ -145,6 +145,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: root.caption
                     font.family: Theme.fontSignature
                     font.pixelSize: Math.min(30, card.cut.chin * 0.62)

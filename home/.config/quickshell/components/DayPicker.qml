@@ -125,11 +125,19 @@ FocusScope {
             rowSpacing: root.gap
             columnSpacing: root.gap
 
-            // The wheel pages the month.
+            // The wheel pages the month, one per 120 since touchpads send many
+            // small deltas.
             WheelHandler {
+                id: scroller
+
+                property real turned: 0
+
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: event => {
-                    root.offsetMonths += event.angleDelta.y < 0 ? 1 : -1
+                    scroller.turned += event.angleDelta.y
+                    const steps = Math.trunc(scroller.turned / 120)
+                    scroller.turned -= steps * 120
+                    root.offsetMonths -= steps
                 }
             }
 

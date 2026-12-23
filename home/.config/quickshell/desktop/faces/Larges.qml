@@ -728,6 +728,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: MediaService.title !== "" ? MediaService.title
                         : (MediaService.available ? MediaService.identity : Tr.t("Nothing playing"))
                     elide: Text.ElideRight
@@ -739,6 +740,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: MediaService.available ? MediaService.artist : Tr.t("no player")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -1021,6 +1023,7 @@ Item {
                                 anchors.right: usedTime.left
                                 anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: used.modelData.name
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily

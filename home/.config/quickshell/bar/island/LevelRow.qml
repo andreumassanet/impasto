@@ -80,6 +80,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Theme.detailLabel - mark.width - 10
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: root.name
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeRegular - 1

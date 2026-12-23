@@ -37,6 +37,7 @@ RowLayout {
         spacing: 1
 
         Text {
+            textFormat: Text.PlainText
             text: root.title
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeMedium
@@ -46,6 +47,7 @@ RowLayout {
 
         Text {
             visible: text !== ""
+            textFormat: Text.PlainText
             text: root.detail
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
