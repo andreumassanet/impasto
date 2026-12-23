@@ -67,8 +67,9 @@ Singleton {
         const seconds = root.charging ? root.secondsToFull : root.secondsToEmpty
         if (seconds <= 0)
             return root.charging ? Tr.t("Charging") : ""
-        const hours = Math.floor(seconds / 3600)
-        const minutes = Math.round((seconds % 3600) / 60)
+        const total = Math.round(seconds / 60)
+        const hours = Math.floor(total / 60)
+        const minutes = total % 60
         const span = hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`
         return root.charging ? Tr.t("%1 to full").arg(span) : Tr.t("%1 left").arg(span)
     }
@@ -85,9 +86,13 @@ Singleton {
     readonly property real energyCapacity: root.available ? root.device.energyCapacity : 0
 
     // Remaining capacity versus design, only when the battery reports it.
-    readonly property bool healthKnown: root.available && root.device.healthSupported
+    // The display device is a sum UPower makes up, without a health: the cell
+    // itself knows.
+    readonly property var cell: UPower.devices.values
+        .find(device => device.isLaptopBattery && device.healthSupported) ?? null
+    readonly property bool healthKnown: root.available && root.cell !== null
     readonly property int health: root.healthKnown
-        ? Math.round(root.device.healthPercentage) : 0
+        ? Math.round(root.cell.healthPercentage) : 0
 
     readonly property string stateWord: {
         if (!root.available)
@@ -96,7 +101,7 @@ Singleton {
             return Tr.t("Full")
         if (root.charging)
             return Tr.t("Charging")
-        return Tr.t("On battery")
+        return UPower.onBattery ? Tr.t("On battery") : Tr.t("Plugged in")
     }
 
     readonly property string icon: {
