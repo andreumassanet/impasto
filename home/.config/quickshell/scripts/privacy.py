@@ -18,7 +18,8 @@ the device is watched with inotify and the processes holding it are found in
 /proc when that changes; nothing is polled. Programs that probe every camera
 (Discord does, every three seconds) open and close each one in a burst, so a
 burst is waited out, and /proc is read only when the opens and closes in it
-did not cancel. Only this user's processes can be read, which leaves out the face unlock, run as root at the
+did not cancel. /dev is watched too, so a camera plugged in later gets the
+same. Only this user's processes can be read, which leaves out the face unlock, run as root at the
 lock screen. PipeWire and WirePlumber are reported as `pipewire`: the program
 behind them is a PipeWire stream, which the shell reads itself.
 """
@@ -32,6 +33,7 @@ import signal
 import subprocess
 import sys
 
+NODES = "/dev"
 DEVICES = "/dev/video*"
 # How long the device must stay quiet before /proc is read.
 SETTLE = 0.25
@@ -88,31 +90,53 @@ def read_burst(stream):
     return data
 
 
-def main():
-    devices = set(glob.glob(DEVICES))
-    last = report(devices, None)
-    if not devices:
-        return
-    watch = subprocess.Popen(
-        ["inotifywait", "-m", "-q", "-e", "open,close", "--format", "%w %e", *sorted(devices)],
+def inotify(events: str, line_format: str, paths: list[str]) -> subprocess.Popen:
+    return subprocess.Popen(
+        ["inotifywait", "-m", "-q", "-e", events, "--format", line_format, *paths],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         preexec_fn=die_with_parent)
-    if watch.stdout is None:
-        return
-    stream = watch.stdout.fileno()
-    # Opens less closes per device; a probe leaves it as it was.
-    held = dict.fromkeys(devices, 0)
-    seen = dict(held)
-    pending = b""
-    while (burst := read_burst(stream)) is not None:
-        *lines, pending = (pending + burst).split(b"\n")
-        for line in lines:
-            device, _, events = line.decode(errors="replace").partition(" ")
-            if device in held:
-                held[device] += 1 if events.startswith("OPEN") else -1
-        if held != seen:
-            seen = dict(held)
-            last = report(devices, last)
+
+
+def main():
+    # `attrib`: udev opens a new node to the user only after creating it.
+    nodes = inotify("create,delete,attrib", "%f", [NODES])
+    last = None
+    # One turn per set of cameras.
+    while True:
+        devices = set(glob.glob(DEVICES))
+        last = report(devices, last)
+        cameras = inotify("open,close", "%w %e", sorted(devices)) if devices else None
+        streams = [nodes.stdout.fileno()]
+        if cameras:
+            streams.append(cameras.stdout.fileno())
+        # Opens less closes per device; a probe leaves it as it was.
+        held = dict.fromkeys(devices, 0)
+        seen = dict(held)
+        pending = b""
+        while True:
+            stream = select.select(streams, [], [])[0][0]
+            burst = read_burst(stream)
+            if stream == nodes.stdout.fileno():
+                if burst is None:
+                    return
+                if any(line.startswith(b"video") for line in burst.split(b"\n")):
+                    break
+                continue
+            if burst is None:
+                # A node it may not read yet: /dev says when that changes.
+                streams.remove(stream)
+                continue
+            *lines, pending = (pending + burst).split(b"\n")
+            for line in lines:
+                device, _, events = line.decode(errors="replace").partition(" ")
+                if device in held:
+                    held[device] += 1 if events.startswith("OPEN") else -1
+            if held != seen:
+                seen = dict(held)
+                last = report(devices, last)
+        if cameras:
+            cameras.terminate()
+            cameras.wait()
 
 
 if __name__ == "__main__":
