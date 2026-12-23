@@ -154,6 +154,14 @@ Singleton {
         root.begin()
     }
 
+    // The compositor took the lock away; nobody has unlocked.
+    function lost(): void {
+        console.warn("The compositor ended the lock; the screen is not covered.")
+        root.locked = false
+        root.rest()
+        root.forget()
+    }
+
     function attemptCapture(): void {
         if (!root.pendingCapture)
             return
@@ -235,7 +243,20 @@ Singleton {
         if (pam.active)
             pam.abort()
         root.authenticating = false
+        root.asked = false
+        root.said = ""
         pam.start()
+    }
+
+    property bool asked: false
+    property string said: ""
+
+    readonly property Timer askAgain: Timer {
+        interval: 3000
+        onTriggered: {
+            if (root.locked && !root.leaving)
+                root.begin()
+        }
     }
 
     function submit(password: string): void {
@@ -275,10 +296,24 @@ Singleton {
             if (root.leaving || root.faceMatched)
                 return
             root.failed = true
-            root.message = result === PamResult.MaxTries
-                ? Tr.t("Too many attempts")
-                : Tr.t("Wrong password")
-            root.begin()
+            root.message = [!root.asked ? Tr.t("Authentication is unavailable")
+                : result === PamResult.MaxTries ? Tr.t("Too many attempts")
+                : Tr.t("Wrong password"), root.said].filter(part => part !== "").join(" · ")
+            // Refused before it asked anything (logins closed by a pending
+            // shutdown): asking again at once would go round without end.
+            if (root.asked)
+                root.begin()
+            else
+                root.askAgain.restart()
+        }
+
+        // What PAM says besides asking: that the account is locked for ten
+        // minutes, say, when "Wrong password" alone would mislead.
+        onPamMessage: {
+            if (pam.responseRequired)
+                root.asked = true
+            else if (pam.message !== "")
+                root.said = pam.message
         }
 
         onError: error => {
