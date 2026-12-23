@@ -1473,6 +1473,8 @@ QtObject {
             "lines": "líneas",
 
             // ── THE CONTROL CENTRE ──────────────────────────────────────────
+            "Charger": "Cargador",
+            "One profile on the charger, one on battery": "Un perfil con el cargador, otro con batería",
             "Processor, memory, disks, the network": "Procesador, memoria, discos y red",
             "The whole desk, in a window": "Todo el escritorio, en una ventana",
             "The creature living on the bar": "La criatura que vive en la barra",
