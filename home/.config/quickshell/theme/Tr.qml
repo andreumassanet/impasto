@@ -1519,6 +1519,10 @@ QtObject {
 
             // ── THE MODULES ─────────────────────────────────────────────────
             "Plugged in": "Enchufado",
+            "Battery low: %1 %": "Batería baja: %1 %",
+            "Battery almost empty: %1 %": "Batería casi agotada: %1 %",
+            "Plug in now, or save your work.": "Enchúfalo ya, o guarda tu trabajo.",
+            "%1: battery low": "%1: batería baja",
             "Going in": "Carga",
             "Coming out": "Consumo",
             "Energy": "Energía",
