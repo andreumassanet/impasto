@@ -311,7 +311,7 @@ SettingsSection {
         visible: root.tab === "notifications"
         title: Tr.t("Changes of state")
         note: Tr.t("Say what changed when the microphone, a radio, a lock key or the like is switched.")
-        hint: Tr.t("On a card is an icon low on the screen, filled for on and plain for off, with a bar for a level: the island and its clock stay as they are. On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.")
+        hint: Tr.t("On a card shows a switch as an icon low on the screen, filled for on, plain for off and red for muted, and the island keeps its clock; the volume and brightness stay on the island. On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.")
 
         SettingRow {
             label: Tr.t("Shown")

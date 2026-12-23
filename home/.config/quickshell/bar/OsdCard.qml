@@ -1,7 +1,7 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   O S D   C A R D                                                        │
-// │   a change of state, low on the screen · an icon, a level                │
+// │   a switch thrown, low on the screen · an icon alone                     │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
@@ -14,10 +14,9 @@ import Quickshell.Wayland
 import "../theme"
 import "../services"
 
-// What a key just did, on a surface of its own (`osdStyle: card`), so the
-// island keeps its shape and its clock. A switch is one large icon: filled is
-// on, plain is off, red is muted. A level is its icon, a bar and the figure.
-// Only a message with no such meaning (a device's name) has words.
+// What a switch is now, on a surface of its own (`osdStyle: card`), so the
+// island keeps its shape and its clock: one large icon, filled for on, plain
+// for off, red for muted. Levels and messages stay on the island.
 //
 // Over everything, full-screen windows too: it is mapped when it shows, on
 // the overlay layer, and gone after. It takes neither clicks nor keys.
@@ -26,14 +25,11 @@ PanelWindow {
 
     required property bool live
 
-    // The last event, kept while the card fades: { icon, label, progress, tone }.
-    property var event: ({ icon: "", label: "", progress: -1, tone: "" })
+    // The last switch, kept while the card fades.
+    property string icon: ""
+    property string tone: "off"
     property bool shown: false
 
-    readonly property bool level: root.event.progress >= 0
-    readonly property bool words: !root.level && root.event.label !== ""
-
-    readonly property int cardHeight: 72
     readonly property int duration: 1400
 
     WlrLayershell.namespace: "impasto-osd"
@@ -45,9 +41,8 @@ PanelWindow {
 
     anchors.bottom: true
     margins.bottom: Math.round((root.screen?.height ?? 0) * 0.1)
-    // The card's widest, so the surface never changes size under it.
-    implicitWidth: 420
-    implicitHeight: root.cardHeight
+    implicitWidth: 72
+    implicitHeight: 72
 
     visible: root.shown || card.opacity > 0
 
@@ -55,14 +50,15 @@ PanelWindow {
         target: OsdService
         enabled: root.live
 
-        function onCarded(event): void {
-            root.event = event
+        function onFlipped(icon: string, tone: string): void {
+            root.icon = icon
+            root.tone = tone
             root.shown = true
             leave.restart()
         }
     }
 
-    // The work moved to another screen: the next event shows there.
+    // The work moved to another screen: the next one shows there.
     onLiveChanged: if (!root.live) root.shown = false
 
     Timer {
@@ -75,10 +71,8 @@ PanelWindow {
     Rectangle {
         id: card
 
-        anchors.centerIn: parent
-        width: Math.min(root.width, row.width + (root.level || root.words ? 40 : 2 * row.y))
-        height: root.cardHeight
-        radius: root.level || root.words ? height / 2 : Theme.radiusLarge
+        anchors.fill: parent
+        radius: Theme.radiusLarge
         color: Theme.islandGround
         border.color: Theme.borderIn(root)
         border.width: 1
@@ -86,61 +80,22 @@ PanelWindow {
 
         Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
 
-        Row {
-            id: row
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: (parent.height - height) / 2
-            spacing: 14
-
-            // The icon in a disc, as the control centre's switches are.
-            Rectangle {
-                width: 48
-                height: 48
-                radius: height / 2
-                color: root.event.tone === "on" ? Theme.accent
-                    : root.event.tone === "bad" ? Theme.indicatorBad
-                    : root.event.tone === "off" ? Theme.surfaceHoverIn(root) : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: root.event.icon
-                    font.family: Theme.fontMono
-                    font.pixelSize: 26
-                    color: root.event.tone === "on" ? Theme.accentText
-                        : root.event.tone === "off" ? Theme.textMuted : Theme.indicator
-                }
-            }
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.level
-                width: 190
-                height: 8
-                radius: height / 2
-                color: Theme.surfaceHoverIn(root)
-
-                Rectangle {
-                    width: Math.max(parent.height, parent.width * Math.min(1, root.event.progress))
-                    height: parent.height
-                    radius: height / 2
-                    color: root.event.tone === "bad" ? Theme.indicatorDim : Theme.accent
-                }
-            }
+        // The icon in a disc, as the control centre's switches are.
+        Rectangle {
+            anchors.centerIn: parent
+            width: 48
+            height: 48
+            radius: height / 2
+            color: root.tone === "on" ? Theme.accent
+                : root.tone === "bad" ? Theme.indicatorBad : Theme.surfaceHoverIn(root)
 
             Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.level || root.words
-                // As wide as three digits, so the bar holds still.
-                width: root.level ? 48 : Math.min(implicitWidth, 300)
-                horizontalAlignment: root.level ? Text.AlignRight : Text.AlignLeft
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: root.level ? `${Math.round(root.event.progress * 100)}%` : root.event.label
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.DemiBold
-                color: Theme.text
+                anchors.centerIn: parent
+                text: root.icon
+                font.family: Theme.fontMono
+                font.pixelSize: 26
+                color: root.tone === "on" ? Theme.accentText
+                    : root.tone === "bad" ? Theme.indicator : Theme.textMuted
             }
         }
     }

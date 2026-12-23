@@ -25,9 +25,8 @@ Singleton {
 
     signal requested(string icon, string label, real progress)
 
-    // For the card (`OsdCard`): { icon, label, progress, tone }, `tone` being
-    // "on", "off" or "bad" (muted) for a switch and "" for anything else.
-    signal carded(var event)
+    // For the card (`OsdCard`); `tone` is "on", "off" or "bad" (muted).
+    signal flipped(string icon, string tone)
 
     // A switch thrown. The card says it with the icon alone; the island and a
     // notification, which have no room for a large one, with the words.
@@ -35,29 +34,27 @@ Singleton {
         if (!root.armed || root.style === "off")
             return
         if (root.style === "card")
-            root.carded({ icon: icon, label: "", progress: -1, tone: tone })
+            root.flipped(icon, tone)
         else
             root.requested(icon, label, -1)
     }
 
-    // Where changes are announced (`SettingsService.osdStyle`): on a card of
-    // their own under "card", which leaves the island as it is. The island
-    // draws every event under "island", only the ones with a level under
-    // "notification" (a held volume key would flood the notifications), and
-    // nothing under "off".
+    // Where changes are announced (`SettingsService.osdStyle`). Under "card"
+    // the switches have a card of their own and the island keeps the levels
+    // and the messages. The island draws every event under "island", only the
+    // ones with a level under "notification" (a held volume key would flood
+    // the notifications), and nothing under "off".
     readonly property string style: SettingsService.osdStyle
 
     function showsOnIsland(progress: real): bool {
-        return root.style === "island" || (root.style === "notification" && progress >= 0)
+        return root.style === "island" || root.style === "card"
+            || (root.style === "notification" && progress >= 0)
     }
 
     // A transient notification is not kept in the history. It rides over a
     // full-screen window like any other notification on the island, and
     // do-not-disturb silences it like the rest.
     onRequested: (icon, label, progress) => {
-        if (root.style === "card")
-            root.carded({ icon: icon, label: label, progress: progress,
-                          tone: icon === AudioService.icon && AudioService.muted ? "bad" : "" })
         if (root.style === "notification" && progress < 0)
             Quickshell.execDetached(["notify-send", "--app-name=Impasto",
                 "--expire-time=2500", "--hint=boolean:transient:true", "--", label])
@@ -88,6 +85,7 @@ Singleton {
             root.wasWifi = NetworkService.wifiEnabled
             root.wasBluetooth = BluetoothService.enabled
             root.micSource = AudioService.source
+            root.muteSink = AudioService.sink
             root.armed = true
         }
     }
@@ -130,7 +128,16 @@ Singleton {
         target: AudioService
         enabled: root.armed && !root.audioSuppressed
         function onVolumeChanged(): void { root.volumeTimer.restart() }
-        function onMutedChanged(): void { root.volumeTimer.restart() }
+        // On the card muting is a switch; elsewhere it is read off the level.
+        // Another output has its own mute state: that is not the user muting.
+        function onMutedChanged(): void {
+            if (root.style !== "card" || root.muteSink !== AudioService.sink) {
+                root.volumeTimer.restart()
+                return
+            }
+            // Later, once the icon has followed.
+            Qt.callLater(() => root.flip(AudioService.icon, "", AudioService.muted ? "bad" : "on"))
+        }
     }
 
     // Not on the reading: that also changes when the focus moves to another
@@ -168,6 +175,7 @@ Singleton {
     // Another default input has its own mute state; that is a switch of
     // device, announced below, and not the user muting.
     property var micSource: null
+    property var muteSink: null
 
     readonly property Connections microphone: Connections {
         target: AudioService
@@ -198,6 +206,7 @@ Singleton {
         target: AudioService
         enabled: root.armed && !root.audioSuppressed
         function onSinkChanged(): void {
+            Qt.callLater(() => root.muteSink = AudioService.sink)
             if (!AudioService.sink)
                 return
             root.deviceIcon = "󰓃"
