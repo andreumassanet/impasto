@@ -55,6 +55,9 @@ ColumnLayout {
             root.forceActiveFocus()
     }
 
+    // A failure is news once, not the next time the panel opens.
+    Component.onDestruction: NetworkService.failedSsid = ""
+
     // Only in the island: the module card has no panel to switch to.
     ConnectivityTabs {
         id: tabs
@@ -229,6 +232,9 @@ ColumnLayout {
                             text: {
                                 if (entry.busy) return Tr.t("Working…")
                                 if (entry.modelData.active) return Tr.t("Connected")
+                                if (NetworkService.failedSsid === entry.modelData.ssid)
+                                    return NetworkService.failure === 2
+                                        ? Tr.t("Wrong password") : Tr.t("Could not connect")
                                 const bits = [`${entry.modelData.signal}%`]
                                 if (entry.modelData.secure) bits.push(Tr.t("secured"))
                                 if (entry.modelData.known) bits.push(Tr.t("saved"))

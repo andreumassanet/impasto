@@ -130,6 +130,9 @@ Singleton {
     property var networks: []
     property bool scanning: false
     property string busySsid: ""
+    // The last connect that failed, and the status `network.py` exited with.
+    property string failedSsid: ""
+    property int failure: 0
 
     readonly property string script: Quickshell.shellPath("scripts/network.py")
 
@@ -164,7 +167,11 @@ Singleton {
             write(root.secret + "\n")
             root.secret = ""
         }
-        onExited: {
+        onExited: exitCode => {
+            if (command[1] === "connect" && exitCode !== 0) {
+                root.failure = exitCode
+                root.failedSsid = root.busySsid
+            }
             root.busySsid = ""
             root.refresh()
             root.scan(false)
@@ -183,6 +190,7 @@ Singleton {
 
     function connect(ssid: string, password = ""): void {
         root.busySsid = ssid
+        root.failedSsid = ""
         root.secret = password
         root.connectProcess.command = [root.script, "connect", ssid]
         root.connectProcess.running = true

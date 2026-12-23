@@ -356,6 +356,7 @@ QtObject {
             "Photo": "Foto",
 
             // ── BAR & ISLAND · WHAT A MODULE KNOWS ──────────────────────────
+            "Could not connect": "No se pudo conectar",
             "Seconds make the clock repaint sixty times as often.":
                 "Los segundos hacen que el reloj se repinte sesenta veces más a menudo.",
             "Clock format": "Formato de hora",
