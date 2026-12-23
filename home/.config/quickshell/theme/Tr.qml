@@ -1517,6 +1517,7 @@ QtObject {
             "No reading": "Sin datos",
 
             // ── THE MODULES ─────────────────────────────────────────────────
+            "Plugged in": "Enchufado",
             "Going in": "Carga",
             "Coming out": "Consumo",
             "Energy": "Energía",

@@ -11,6 +11,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 
 import "../theme"
 
@@ -124,15 +125,20 @@ Singleton {
         }
     }
 
-    // Not debounced: plugging in cannot repeat fast enough to need it.
-    readonly property Connections battery: Connections {
-        target: BatteryService
-        enabled: root.armed
-        function onChargingChanged(): void {
-            root.requested(BatteryService.icon,
-                           BatteryService.charging ? Tr.t("Charging") : Tr.t("On battery"),
-                           BatteryService.percent / 100)
-        }
+    // The cable, not the charging: a battery that is full, or held at a limit,
+    // stops charging with the charger still in. The state follows the cable a
+    // moment later, so the figure and icon wait for it.
+    readonly property Connections charger: Connections {
+        target: UPower
+        enabled: root.armed && BatteryService.available
+        function onOnBatteryChanged(): void { root.chargerTimer.restart() }
+    }
+
+    readonly property Timer chargerTimer: Timer {
+        interval: 300
+        onTriggered: root.requested(BatteryService.icon,
+            UPower.onBattery ? Tr.t("On battery") : BatteryService.full ? Tr.t("Fully charged") : Tr.t("Charging"),
+            BatteryService.percent / 100)
     }
 
     // ── STATE CHANGES ───────────────────────────────────────────────────────
@@ -179,6 +185,8 @@ Singleton {
             root.deviceTimer.restart()
         }
         function onSourceChanged(): void {
+            // After the mute change of the same switch, if there is one.
+            Qt.callLater(() => root.micSource = AudioService.source)
             if (!AudioService.source)
                 return
             root.deviceIcon = "󰍬"
