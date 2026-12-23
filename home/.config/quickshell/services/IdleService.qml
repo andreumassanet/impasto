@@ -28,8 +28,16 @@ Singleton {
     readonly property int suspendAfter: SettingsService.idleSuspend
 
     // Keeps the screen on: while set, none of the three acts. Not stored, so
-    // a new session starts as the settings say.
-    property bool keepAwake: false
+    // a new session starts as the settings say, but kept over a reload.
+    property alias keepAwake: kept.keepAwake
+
+    PersistentProperties {
+        id: kept
+
+        property bool keepAwake: false
+
+        reloadableId: "idle"
+    }
 
     // A screen already turned off by idle comes back on when keeping awake
     // starts: nothing but this and SUPER + SHIFT + D wakes it.
