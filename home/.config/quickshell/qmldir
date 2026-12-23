@@ -17,6 +17,7 @@ singleton AudioService       1.0 services/AudioService.qml
 singleton BatteryService     1.0 services/BatteryService.qml
 singleton BrightnessService  1.0 services/BrightnessService.qml
 singleton OsdService         1.0 services/OsdService.qml
+singleton NoticeService      1.0 services/NoticeService.qml
 singleton MediaService       1.0 services/MediaService.qml
 singleton LyricsService      1.0 services/LyricsService.qml
 singleton NotificationService 1.0 services/NotificationService.qml
