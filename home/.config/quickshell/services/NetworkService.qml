@@ -188,24 +188,29 @@ Singleton {
         root.listProcess.running = true
     }
 
-    function connect(ssid: string, password = ""): void {
+    // False when another action is still running: a running Process cannot be
+    // started again, so this one would be lost.
+    function act(action: string, ssid: string, password = ""): bool {
+        if (root.connectProcess.running)
+            return false
         root.busySsid = ssid
         root.failedSsid = ""
         root.secret = password
-        root.connectProcess.command = [root.script, "connect", ssid]
+        root.connectProcess.command = [root.script, action, ssid]
         root.connectProcess.running = true
+        return true
+    }
+
+    function connect(ssid: string, password = ""): bool {
+        return root.act("connect", ssid, password)
     }
 
     function disconnect(ssid: string): void {
-        root.busySsid = ssid
-        root.connectProcess.command = [root.script, "disconnect", ssid]
-        root.connectProcess.running = true
+        root.act("disconnect", ssid)
     }
 
     function forget(ssid: string): void {
-        root.busySsid = ssid
-        root.connectProcess.command = [root.script, "forget", ssid]
-        root.connectProcess.running = true
+        root.act("forget", ssid)
     }
 
     function setWifi(on: bool): void {

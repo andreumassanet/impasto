@@ -191,6 +191,12 @@ ColumnLayout {
             border.width: 1
             clip: true
 
+            // The row stays open, password and all, while another action runs.
+            function submit(): void {
+                if (NetworkService.connect(entry.modelData.ssid, password.text))
+                    root.expanded = ""
+            }
+
             Behavior on height {
                 NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
             }
@@ -293,10 +299,7 @@ ColumnLayout {
                             selectedTextColor: Theme.accentText
                             selectByMouse: true
 
-                            onAccepted: {
-                                NetworkService.connect(entry.modelData.ssid, password.text)
-                                root.expanded = ""
-                            }
+                            onAccepted: entry.submit()
                             Keys.onEscapePressed: root.expanded = ""
 
                             Text {
@@ -312,10 +315,7 @@ ColumnLayout {
                     PillButton {
                         text: Tr.t("Connect")
                         active: true
-                        onClicked: {
-                            NetworkService.connect(entry.modelData.ssid, password.text)
-                            root.expanded = ""
-                        }
+                        onClicked: entry.submit()
                     }
                 }
             }
