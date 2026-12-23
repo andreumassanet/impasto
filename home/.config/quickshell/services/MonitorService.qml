@@ -148,6 +148,8 @@ Singleton {
         if (!kept)
             return null
         const rule = Object.assign({}, kept)
+        // Who switched it off is the shell's to know, not Hyprland's.
+        delete rule.lid
         const found = root.monitorFor(description)
         const primary = root.effectivePrimaryName
         if (root.mirroring && primary && found && found.name !== primary) {
@@ -167,6 +169,9 @@ Singleton {
                                       kept[root.profile] ?? ({}))
         const screens = Object.assign({}, profile.monitors ?? ({}))
         screens[description] = Object.assign({}, screens[description] ?? ({}), fields)
+        // Switched in the settings, it is no longer the lid's doing.
+        if (fields.disabled !== undefined && !fields.lid)
+            delete screens[description].lid
         profile.monitors = screens
         kept[root.profile] = profile
         SettingsService.set("displays", kept)
@@ -399,14 +404,36 @@ Singleton {
             return
         if (SettingsService.lidPolicy === "system")
             return
+        if (!closed) {
+            root.opened()
+            return
+        }
         const others = root.monitors.filter(
             monitor => monitor.name !== root.internalName)
         if (others.length === 0)
             return
-        if (closed && SettingsService.lidPolicy !== "off")
-            return
-        // Opening always lights the panel, whatever the policy.
-        root.remember(root.internal.description, { disabled: closed })
+        if (SettingsService.lidPolicy === "off")
+            root.remember(root.internal.description, { disabled: true, lid: true })
+    }
+
+    // Opening always lights the panel, whatever the policy, and in every
+    // arrangement the lid had closed: the screens may have changed while it was
+    // shut, and that arrangement would come back dark. A panel switched off in
+    // the settings of another arrangement stays off there.
+    function opened(): void {
+        const description = root.internal.description
+        const kept = SettingsService.copy(root.store ?? ({}))
+        let changed = false
+        for (const key in kept) {
+            const rule = kept[key].monitors?.[description]
+            if (!rule || !(rule.lid || key === root.profile && rule.disabled))
+                continue
+            rule.disabled = false
+            delete rule.lid
+            changed = true
+        }
+        if (changed)
+            SettingsService.set("displays", kept)
     }
 
     // Bringing an output up emits a burst of events. Nothing is pushed while
