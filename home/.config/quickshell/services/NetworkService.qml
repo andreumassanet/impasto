@@ -155,7 +155,15 @@ Singleton {
         }
     }
 
+    property string secret: ""
+
     readonly property Process connectProcess: Process {
+        // The password goes over stdin, never in the arguments.
+        stdinEnabled: true
+        onStarted: {
+            write(root.secret + "\n")
+            root.secret = ""
+        }
         onExited: {
             root.busySsid = ""
             root.refresh()
@@ -175,9 +183,8 @@ Singleton {
 
     function connect(ssid: string, password = ""): void {
         root.busySsid = ssid
-        root.connectProcess.command = password === ""
-            ? [root.script, "connect", ssid]
-            : [root.script, "connect", ssid, password]
+        root.secret = password
+        root.connectProcess.command = [root.script, "connect", ssid]
         root.connectProcess.running = true
     }
 

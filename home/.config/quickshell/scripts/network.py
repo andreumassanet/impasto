@@ -23,12 +23,12 @@ import subprocess
 import sys
 
 
-def nmcli(*arguments, timeout=25):
+def nmcli(*arguments, timeout=25, stdin_text=None):
     if not shutil.which("nmcli"):
         return None
     try:
         result = subprocess.run(
-            ["nmcli", *arguments], capture_output=True, text=True, timeout=timeout,
+            ["nmcli", *arguments], input=stdin_text, capture_output=True, text=True, timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError) as error:
         sys.stderr.write(f"nmcli failed: {error}\n")
@@ -132,19 +132,19 @@ def networks():
     return sorted(best.values(), key=lambda n: (not n["active"], -n["signal"]))
 
 
-def connect(ssid, password=None):
-    arguments = ["device", "wifi", "connect", ssid]
-    if password:
-        arguments += ["password", password]
+def connect(ssid, password=""):
+    # The password goes to stdin, where `--ask` reads it: any user can read
+    # the arguments of a process in /proc.
+    ask = ["--ask"] if password else []
     # Association plus a DHCP lease can outlast the default timeout, and
     # killing nmcli does not cancel the activation, it only loses the result.
     # nmcli itself waits 90 s; 60 is enough without hanging on a wrong password.
-    return nmcli(*arguments, timeout=60) is not None
+    return nmcli(*ask, "device", "wifi", "connect", ssid, timeout=60, stdin_text=password + "\n") is not None
 
 
 def main():
     if len(sys.argv) < 2:
-        sys.stderr.write("Usage: network.py list | connect <ssid> [password] | disconnect <ssid> | forget <ssid>\n")
+        sys.stderr.write("Usage: network.py list | connect <ssid> (password on stdin) | disconnect <ssid> | forget <ssid>\n")
         sys.exit(1)
 
     action = sys.argv[1]
@@ -156,7 +156,7 @@ def main():
         nmcli("device", "wifi", "rescan")
         print(json.dumps(networks()))
     elif action == "connect" and argument:
-        password = sys.argv[3] if len(sys.argv) >= 4 else None
+        password = "" if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
         sys.exit(0 if connect(argument, password) else 1)
     elif action == "disconnect" and argument:
         sys.exit(0 if change_profiles("down", argument, "--active") else 1)
