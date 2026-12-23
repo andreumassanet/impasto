@@ -32,6 +32,10 @@ from pathlib import Path
 BLOCK_HOURS = 5
 WEEK_HOURS = 24 * 7
 
+# The last replies of a transcript remembered between reads: the lines of one
+# reply sit close together.
+SEEN_REPLIES = 64
+
 HOME = Path(os.path.expanduser("~"))
 TRANSCRIPTS = HOME / ".claude" / "projects"
 
@@ -52,11 +56,11 @@ def load_cache():
     try:
         with CACHE.open() as handle:
             cache = json.load(handle)
-        if cache.get("version") != 1:
-            return {"version": 1, "files": {}}
+        if cache.get("version") != 2:
+            return {"version": 2, "files": {}}
         return cache
     except (OSError, ValueError):
-        return {"version": 1, "files": {}}
+        return {"version": 2, "files": {}}
 
 
 def save_cache(cache):
@@ -88,8 +92,9 @@ def scan(path, entry):
     stat = path.stat()
     offset = entry.get("offset", 0)
     buckets = entry.get("buckets", {})
+    seen = entry.get("seen", [])
     if stat.st_size < offset:
-        offset, buckets = 0, {}
+        offset, buckets, seen = 0, {}, []
 
     with path.open("r", errors="ignore") as handle:
         handle.seek(offset)
@@ -103,10 +108,17 @@ def scan(path, entry):
                 continue
             if record.get("type") != "assistant":
                 continue
-            usage = (record.get("message") or {}).get("usage") or {}
+            message = record.get("message") or {}
+            usage = message.get("usage") or {}
             when = parse_timestamp(record.get("timestamp"))
             if when is None:
                 continue
+            # One line per content block, each with the whole reply's usage.
+            if message.get("id"):
+                reply = f"{message['id']} {record.get('requestId')}"
+                if reply in seen:
+                    continue
+                seen.append(reply)
             # Cache reads are excluded: they re-send the same context on every
             # turn and would dwarf the tokens actually processed.
             tokens = (
@@ -120,7 +132,8 @@ def scan(path, entry):
             slot[1] += 1
         offset = handle.tell()
 
-    return {"offset": offset, "mtime": stat.st_mtime, "buckets": buckets}
+    return {"offset": offset, "mtime": stat.st_mtime, "buckets": buckets,
+            "seen": seen[-SEEN_REPLIES:]}
 
 
 def main():
