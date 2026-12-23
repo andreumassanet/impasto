@@ -130,8 +130,12 @@ Singleton {
     }
 
     // Its entry in the history is written anew, at the top, and it is shown
-    // again unless it still is.
+    // again unless it still is. A progress under way (the `value` hint) is
+    // neither, once its popup is over: it would come back at every step.
     function revise(notification: var): void {
+        const progress = notification.hints?.value
+        if (progress !== undefined && progress < 100)
+            return
         const old = root.history.find(entry => entry.live && entry.id === notification.id)
         if (old) {
             const entry = root.record(notification)
