@@ -64,9 +64,9 @@ PanelWindow {
     property bool leaving: false
     // Straight down again when an ordinary notification is what is left, or
     // when the island had not come down yet.
-    onPressingChanged: root.leaving = root.pressing
+    onPressingChanged: root.leaving = root.covered && (root.pressing
         || island.state.layer !== island.state.layerNotification
-            && face.y > -2 * root.collapsedHeight
+            && face.y > -2 * root.collapsedHeight)
     readonly property Connections leavingWatch: Connections {
         target: face
         function onYChanged(): void {
