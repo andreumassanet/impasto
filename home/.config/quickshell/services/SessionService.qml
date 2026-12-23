@@ -78,6 +78,20 @@ Singleton {
         running: true
     }
 
+    // ── POWER KEY ───────────────────────────────────────────────────────────
+
+    // logind shuts the machine down on the power key at once, beside the
+    // session menu the key opens. Held while the shell runs to answer it; with
+    // no shell the key is logind's again.
+    readonly property Process powerKeyHold: Process {
+        command: ["systemd-inhibit", "--what=handle-power-key", "--mode=block",
+            "--who=impasto", "--why=The session menu answers the power key", "cat"]
+        stdinEnabled: true
+        running: true
+    }
+
+    // ── WAKING ──────────────────────────────────────────────────────────────
+
     // logind's PrepareForSleep, true before sleeping and false after waking.
     readonly property Process sleepWatch: Process {
         command: ["dbus-monitor", "--system",
