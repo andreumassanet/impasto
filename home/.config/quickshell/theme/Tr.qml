@@ -1517,6 +1517,7 @@ QtObject {
             "No reading": "Sin datos",
 
             // ── THE MODULES ─────────────────────────────────────────────────
+            "Copy %1": "Copiar %1",
             "Going in": "Carga",
             "Coming out": "Consumo",
             "Energy": "Energía",

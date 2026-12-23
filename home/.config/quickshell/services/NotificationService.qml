@@ -296,8 +296,38 @@ Singleton {
     function buttonsOf(notification: var): var {
         if (!notification)
             return []
-        return Array.from(notification.actions)
+        const buttons = Array.from(notification.actions)
             .filter(action => action.identifier !== "default" && action.text !== "")
+        const code = root.codeIn(`${notification.summary}\n${notification.body}`)
+        return code === "" ? buttons : [{ identifier: "copy-code", text: Tr.t("Copy %1").arg(code),
+                                          invoke: () => root.copyCode(code) }].concat(buttons)
+    }
+
+    // ── LOGIN CODES ─────────────────────────────────────────────────────────
+
+    // The one-time code in a message that speaks of one: four to eight digits,
+    // or two groups of three or four, on their own. "" without both a word and
+    // a number, so an amount or a year gets no button.
+    function codeIn(text: string): string {
+        const plain = text.replace(/<[^>]*>/g, " ")
+        if (!/\b(codes?|passcode|otp|pin|2fa|verif\w*|vérif\w*|código|einmalcode|bestätigungscode)\b/i.test(plain))
+            return ""
+        const found = /(?:^|[^\w.,€$£+/-])(?:[A-Z]{1,3}-)?(\d{4,8}|\d{3,4}[ -]\d{3,4})(?![\w€$£%/-]|[.,]\d)/.exec(plain)
+        return found ? found[1].replace(/[ -]/g, "") : ""
+    }
+
+    // Marked as a password's copy is, so no clipboard history keeps it, and
+    // handed over on stdin, since a command line can be read by any program.
+    readonly property Process codeCopier: Process {
+        command: ["wl-copy", "--sensitive"]
+        stdinEnabled: true
+    }
+
+    function copyCode(code: string): void {
+        root.codeCopier.stdinEnabled = true
+        root.codeCopier.running = true
+        root.codeCopier.write(code)
+        root.codeCopier.stdinEnabled = false
     }
 
     function invoke(action: var): void {
