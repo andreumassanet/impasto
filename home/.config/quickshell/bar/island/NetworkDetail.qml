@@ -42,8 +42,11 @@ ColumnLayout {
             NetworkService.disconnect(network.ssid)
         else if (network.known || !network.secure)
             NetworkService.connect(network.ssid)
-        else
+        else {
             root.expanded = network.ssid
+            // A number key can name a row that is out of view.
+            list.positionViewAtIndex(index, ListView.Contain)
+        }
     }
 
     spacing: Theme.cardGap
@@ -164,6 +167,8 @@ ColumnLayout {
     }
 
     ListView {
+        id: list
+
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: NetworkService.networks.length > 0
@@ -298,6 +303,17 @@ ColumnLayout {
                             selectionColor: Theme.accent
                             selectedTextColor: Theme.accentText
                             selectByMouse: true
+
+                            // A hidden field keeps the keyboard, so it is
+                            // taken on opening and handed back on closing.
+                            onVisibleChanged: {
+                                if (visible)
+                                    forceActiveFocus()
+                                else if (activeFocus)
+                                    root.forceActiveFocus()
+                            }
+                            // A row scrolled into being is already open.
+                            Component.onCompleted: if (entry.open) forceActiveFocus()
 
                             onAccepted: entry.submit()
                             Keys.onEscapePressed: root.expanded = ""
