@@ -309,12 +309,26 @@ Singleton {
             ? String(Theme.accent) : SettingsService.cursorColor
 
     function applyCursor(): void {
+        if (root.cursorSetter.running) {
+            root.cursorStale = true
+            return
+        }
         root.cursorSetter.command = [root.script, "cursor",
             root.cursorHex, String(SettingsService.cursorSize)]
         root.cursorSetter.running = true
     }
 
-    readonly property Process cursorSetter: Process {}
+    // Building a cursor takes seconds; a change meanwhile is built after.
+    property bool cursorStale: false
+
+    readonly property Process cursorSetter: Process {
+        onExited: {
+            if (!root.cursorStale)
+                return
+            root.cursorStale = false
+            root.applyCursor()
+        }
+    }
 
     // The accent animates over `paletteTransition`; wait for it to settle
     // instead of recompiling the cursor on every frame.
