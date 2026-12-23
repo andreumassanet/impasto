@@ -678,6 +678,7 @@ SettingsSection {
                         // page counts them instead.
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: /^Model #\d+$/.test(kept.modelData.label)
                                 ? Tr.t("Face %1").arg(kept.index + 1) : kept.modelData.label
                             elide: Text.ElideRight

@@ -194,6 +194,7 @@ Item {
             opacity: Math.max(0, (root.reveal - 0.2) / 0.8)
             horizontalAlignment: Text.AlignLeft
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: root.value
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

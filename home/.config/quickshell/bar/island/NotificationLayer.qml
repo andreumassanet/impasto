@@ -155,6 +155,7 @@ Item {
                     id: title
 
                     width: parent.width - (meta.visible ? meta.implicitWidth + 10 : 0)
+                    textFormat: Text.PlainText
                     text: root.notification ? root.notification.summary : ""
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -171,6 +172,7 @@ Item {
                     anchors.right: parent.right
                     anchors.baseline: title.baseline
                     visible: !actions.visible
+                    textFormat: Text.PlainText
                     text: [root.notification ? root.notification.appName : "", Tr.t("now")]
                         .filter(part => part !== "").join("  ·  ")
                     font.family: Theme.fontFamily
@@ -227,6 +229,7 @@ Item {
                         id: label
 
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: button.modelData.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall + 1
@@ -294,6 +297,7 @@ Item {
                         width: parent.width - 12
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: cell.modelData.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall + 1

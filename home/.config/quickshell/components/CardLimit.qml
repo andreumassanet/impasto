@@ -54,6 +54,7 @@ RowLayout {
 
     Text {
         Layout.preferredWidth: Theme.cardLabel
+        textFormat: Text.PlainText
         text: root.name
         elide: Text.ElideRight
         font.family: Theme.fontFamily
@@ -82,6 +83,7 @@ RowLayout {
     Text {
         Layout.preferredWidth: 66
         horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
         text: root.note !== "" ? root.note : root.when
         elide: Text.ElideRight
         font.family: Theme.fontFamily

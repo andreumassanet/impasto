@@ -36,6 +36,7 @@ ColumnLayout {
         spacing: 7
 
         Text {
+            textFormat: Text.PlainText
             text: root.title
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
@@ -75,6 +76,7 @@ ColumnLayout {
         Layout.rightMargin: 20
         Layout.bottomMargin: 2
         visible: root.opened && root.told !== ""
+        textFormat: Text.PlainText
         text: root.told
         wrapMode: Text.WordWrap
         font.family: Theme.fontFamily

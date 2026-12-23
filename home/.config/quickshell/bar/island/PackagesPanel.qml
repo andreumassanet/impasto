@@ -250,6 +250,7 @@ ColumnLayout {
 
                             Text {
                                 Layout.maximumWidth: 380
+                                textFormat: Text.PlainText
                                 text: row.modelData.name
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -260,6 +261,7 @@ ColumnLayout {
 
                             Text {
                                 visible: !row.update && (row.modelData.version ?? "") !== ""
+                                textFormat: Text.PlainText
                                 text: row.modelData.version ?? ""
                                 font.family: Theme.fontMono
                                 font.pixelSize: Theme.fontSizeLabel
@@ -295,6 +297,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             visible: text !== ""
+                            textFormat: Text.PlainText
                             text: row.modelData.description ?? ""
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -311,6 +314,7 @@ ColumnLayout {
                         spacing: 6
 
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.from ?? ""
                             font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeLabel
@@ -325,6 +329,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.to ?? ""
                             font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeLabel
@@ -337,6 +342,7 @@ ColumnLayout {
                         visible: !row.update && !action.visible && text !== ""
                         // Meta packages have no size, and "0.00 B" would look
                         // like an error.
+                        textFormat: Text.PlainText
                         text: root.view === "installed"
                             ? ((row.modelData.size ?? "").startsWith("0.00") ? "" : (row.modelData.size ?? ""))
                             : (row.aur ? Tr.t("%1 votes").arg(row.modelData.votes ?? 0) : "")

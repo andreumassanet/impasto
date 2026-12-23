@@ -388,6 +388,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.subject
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -460,6 +461,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: folder.modelData.paths.length === 1
                                 ? `~/${folder.modelData.paths[0]}` : `~/${folder.modelData.folder}/`
                             elide: Text.ElideMiddle
@@ -515,6 +517,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: `~/${file.modelData.path}`
                             elide: Text.ElideMiddle
                             font.family: Theme.fontMono

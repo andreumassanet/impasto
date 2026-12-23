@@ -75,6 +75,7 @@ Card {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: WeatherService.available
                 ? Tr.t("%1  ·  feels %2°").arg(WeatherService.description).arg(WeatherService.feelsLike)
                 : Tr.t("No reading")
@@ -173,6 +174,7 @@ Card {
                 Text {
                     Layout.fillWidth: true
                     visible: WeatherService.available
+                    textFormat: Text.PlainText
                     text: `󰍎 ${WeatherService.place}, ${WeatherService.region}`
                         + `  ·  ${WeatherService.age}`
                     elide: Text.ElideRight

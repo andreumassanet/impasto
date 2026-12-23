@@ -235,6 +235,7 @@ Item {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.title(root.face)
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -249,6 +250,7 @@ Item {
 
             width: parent.width
             visible: text !== ""
+            textFormat: Text.PlainText
             text: root.lyric !== "" ? root.lyric : root.value(root.face)
             elide: Text.ElideRight
             wrapMode: root.lyric !== "" ? Text.Wrap : Text.NoWrap
@@ -532,6 +534,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, 150)
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: root.title(chip.modelData)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeRegular
@@ -546,6 +549,7 @@ Item {
                             || chip.modelData === "recorder" || chip.modelData === "timer"
                         width: Math.min(implicitWidth, 110)
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: chip.modelData === "recorder" ? RecorderService.display
                             : root.value(chip.modelData)
                         font.family: chip.modelData === "recorder" || chip.modelData === "timer"

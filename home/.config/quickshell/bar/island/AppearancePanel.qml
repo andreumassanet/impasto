@@ -415,6 +415,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 visible: !root.typing
+                textFormat: Text.PlainText
                 text: root.onPalette ? Tr.t(root.centredPalette?.badge ?? "")
                     : root.onFavourites ? root.labelOf(root.centredFavourite, "")
                     : root.labelOf(root.centredWallpaper, root.folder)
@@ -475,6 +476,7 @@ FocusScope {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: {
                         const entry = root.onFavourites ? root.centredFavourite : root.centredWallpaper
                         return entry ? `·  ${root.labelOf(entry, entry.folder ?? "")}` : `·  ${Tr.t("No match")}`
@@ -652,6 +654,7 @@ FocusScope {
                 visible: face.entry.kind === "folder"
                 width: Math.min(implicitWidth, face.width - 16)
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: face.entry.name ?? ""
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular

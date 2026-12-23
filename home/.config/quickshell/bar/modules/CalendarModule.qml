@@ -270,6 +270,7 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - 17
+                                    textFormat: Text.PlainText
                                     text: row.modelData.text
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily

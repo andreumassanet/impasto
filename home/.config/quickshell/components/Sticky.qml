@@ -55,6 +55,7 @@ Item {
             anchors.right: age.visible ? age.left : parent.right
             anchors.rightMargin: age.visible ? 8 : 0
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.title
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -85,6 +86,7 @@ Item {
         anchors.rightMargin: root.padding
         anchors.topMargin: 4
         anchors.bottomMargin: root.padding
+        textFormat: Text.PlainText
         text: root.body
         wrapMode: Text.Wrap
         elide: Text.ElideRight

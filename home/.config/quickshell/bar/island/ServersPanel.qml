@@ -155,6 +155,7 @@ ColumnLayout {
                     Text {
                         width: parent.width
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: server.modelData.project
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeMedium
@@ -165,6 +166,7 @@ ColumnLayout {
                     Text {
                         width: parent.width
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: server.stopping ? Tr.t("Stopping")
                             : [server.modelData.runner, ServersService.uptime(server.modelData.started)]
                                 .filter(part => part !== "").join(" · ")
@@ -243,6 +245,7 @@ ColumnLayout {
         Layout.preferredHeight: 20
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: ServersService.error !== "" ? ServersService.error
             : ServersService.servers.length === 0 ? Tr.t("None listening")
             : `${ServersService.servers.length} ${Tr.t("listening")}`

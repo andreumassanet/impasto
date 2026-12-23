@@ -103,6 +103,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: NotesService.titleOf(row.modelData)
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

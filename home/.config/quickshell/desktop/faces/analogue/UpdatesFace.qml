@@ -52,6 +52,7 @@ Instrument {
                     required property var modelData
 
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: typeof modelData === "string" ? modelData : (modelData.name ?? "")
                     elide: Text.ElideRight
                     font.family: Theme.fontMono

@@ -149,6 +149,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: `${modelData.title}  ·  ${Tr.t("All day")}`
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -301,6 +302,7 @@ Card {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: block.modelData.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -312,6 +314,7 @@ Card {
                         Text {
                             width: parent.width
                             visible: block.height > 26
+                            textFormat: Text.PlainText
                             text: block.modelData.location !== ""
                                 ? `${block.modelData.time}–${block.modelData.endTime}  ·  ${block.modelData.location}`
                                 : `${block.modelData.time}–${block.modelData.endTime}`

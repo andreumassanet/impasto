@@ -27,6 +27,7 @@ RowLayout {
 
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: root.name
         elide: Text.ElideRight
         font.family: Theme.fontFamily
@@ -36,6 +37,7 @@ RowLayout {
 
     Text {
         Layout.maximumWidth: 260
+        textFormat: Text.PlainText
         text: root.value
         elide: Text.ElideLeft
         font.family: Theme.fontMono

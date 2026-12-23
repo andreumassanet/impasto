@@ -364,6 +364,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: LockService.capsLock ? Tr.t("Caps Lock is on") : LockService.message
             visible: text !== ""
             font.family: Theme.fontFamily

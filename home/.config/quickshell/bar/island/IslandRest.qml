@@ -231,6 +231,7 @@ Item {
             Text {
                 width: Math.min(implicitWidth, ModuleService.privacyNameLimit,
                                 ModuleService.activitySide - 2 * ModuleService.activityInset)
+                textFormat: Text.PlainText
                 text: PrivacyService.who
                 elide: Text.ElideRight
                 // The time's type, muted: the name is the lesser of the two.

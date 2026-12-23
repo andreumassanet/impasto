@@ -15,6 +15,7 @@ import "../theme"
 // Small capitals over a group of rows, sat on the row's baseline so the gap
 // above it reads as the break between groups.
 Text {
+    textFormat: Text.PlainText
     Layout.fillWidth: true
     Layout.preferredHeight: Theme.cardRow
     verticalAlignment: Text.AlignBottom

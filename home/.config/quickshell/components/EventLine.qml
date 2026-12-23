@@ -48,6 +48,7 @@ Item {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.event ? root.event.title : ""
             elide: Text.ElideRight
             font.family: Theme.fontFamily

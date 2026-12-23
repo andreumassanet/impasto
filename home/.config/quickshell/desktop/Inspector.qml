@@ -656,6 +656,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 30 - (elsewhereMark.visible ? elsewhereMark.width + 8 : 0)
+                                textFormat: Text.PlainText
                                 text: NotesService.titleOf(tickRow.modelData)
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -750,6 +751,7 @@ Item {
 
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.min(implicitWidth, noteTile.width - 24 - (noteTile.noteKey === "" ? 0 : 12))
+                                textFormat: Text.PlainText
                                 text: noteTile.line
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily

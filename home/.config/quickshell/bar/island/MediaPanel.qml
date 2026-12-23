@@ -90,6 +90,7 @@ FocusScope {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: MediaService.title
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -100,6 +101,7 @@ FocusScope {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: [MediaService.artist, MediaService.album].filter(part => part !== "").join(" · ")
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -228,6 +230,7 @@ FocusScope {
                             id: chipLabel
 
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: chip.modelData.identity || Tr.t("Player")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -263,6 +266,7 @@ FocusScope {
                 visible: !words.timed
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: LyricsService.available && !LyricsService.instrumental
                     ? LyricsService.lines.slice(0, 10).map(line => line.text).join("\n")
                     : Tr.t(LyricsService.status !== "" ? LyricsService.status : "No lyrics")
@@ -291,6 +295,7 @@ FocusScope {
 
                     width: ListView.view.width
                     wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
                     text: modelData.text || "♪"
                     font.family: Theme.fontFamily
                     font.pixelSize: current ? Theme.fontSizeLarge + 2 : Theme.fontSizeRegular
