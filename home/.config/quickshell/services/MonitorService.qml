@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
+import "../theme"
+
 // Connected monitors, and the arrangement saved for each set of them.
 //
 // As with CompositorService, nothing writes to `hypr/*.lua`: the Lua config is
@@ -193,6 +195,71 @@ Singleton {
         profile.primary = description
         kept[root.profile] = profile
         SettingsService.set("displays", kept)
+    }
+
+    // ── KEEP THIS? ──────────────────────────────────────────────────────────
+    //
+    // A mode, scale or mirror can leave nothing readable to undo it on, so a
+    // change made in the settings undoes itself unless kept. Moving a screen
+    // cannot, and the lid is not a choice made here: neither asks.
+    readonly property int keepWithin: 12
+
+    // The arrangement before the first unkept change: { profile, kept }.
+    property var before: null
+
+    function tryOut(change: var): void {
+        if (root.before === null)
+            root.before = { profile: root.profile,
+                            kept: SettingsService.copy((root.store ?? ({}))[root.profile] ?? null) }
+        change()
+        root.askSoon.restart()
+        root.undoLater.restart()
+    }
+
+    // A dragged slider changes many times and is asked about once.
+    readonly property Timer askSoon: Timer {
+        interval: 600
+        onTriggered: NoticeService.say("displays", {
+            summary: Tr.t("Keep these display settings?"),
+            body: Tr.t("They go back in %1 s.").arg(root.keepWithin),
+            icon: "video-display",
+            critical: true,
+            transient: true,
+            actions: [{ id: "keep", label: Tr.t("Keep"), run: () => root.keep() },
+                      { id: "undo", label: Tr.t("Undo"), run: () => root.undo() }]
+        })
+    }
+
+    readonly property Timer undoLater: Timer {
+        interval: root.keepWithin * 1000
+        onTriggered: root.undo()
+    }
+
+    function settle(): void {
+        root.askSoon.stop()
+        root.undoLater.stop()
+        root.before = null
+        NoticeService.retract("displays")
+    }
+
+    function keep(): void {
+        root.settle()
+    }
+
+    // The reload clears what was pushed, which a rule taken out of the store
+    // would not.
+    function undo(): void {
+        const before = root.before
+        root.settle()
+        if (before === null)
+            return
+        const kept = Object.assign({}, root.store ?? ({}))
+        if (before.kept === null)
+            delete kept[before.profile]
+        else
+            kept[before.profile] = before.kept
+        SettingsService.set("displays", kept)
+        root.reloader.running = true
     }
 
     // Also reloads the config: Hyprland keeps whatever was last pushed.
