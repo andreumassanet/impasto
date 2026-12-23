@@ -1487,6 +1487,10 @@ QtObject {
             "Hold them while you share or watch": "Retenerlas al compartir o ver algo",
             "With the screen shared or a window full screen; told in one line after":
                 "Con la pantalla compartida o una ventana a pantalla completa; se resumen después",
+            "Schedule": "Horario",
+            "On and off by itself": "Se enciende y se apaga sola",
+            "From": "Desde",
+            "until": "hasta",
             "Processor, memory, disks, the network": "Procesador, memoria, discos y red",
             "The whole desk, in a window": "Todo el escritorio, en una ventana",
             "The creature living on the bar": "La criatura que vive en la barra",

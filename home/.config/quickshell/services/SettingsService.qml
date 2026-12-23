@@ -149,6 +149,9 @@ Singleton {
     readonly property alias shakeToFind: config.shakeToFind
     readonly property alias nightLight: config.nightLight
     readonly property alias nightTemperature: config.nightTemperature
+    readonly property alias nightSchedule: config.nightSchedule
+    readonly property alias nightFrom: config.nightFrom
+    readonly property alias nightTo: config.nightTo
     readonly property alias powerTileProfile: config.powerTileProfile
     readonly property alias powerFollowsCharger: config.powerFollowsCharger
     readonly property alias powerOnMains: config.powerOnMains
@@ -382,8 +385,9 @@ Singleton {
         "displays", "lidPolicy", "workspaceMode", "workspaceNumbers",
         "userName", "userAvatar", "language", "keyboard", "weatherPlace", "githubUser", "markets",
         "emojiTone",
-        "doNotDisturb", "nightLight", "nightTemperature", "barHidden", "desktopHidden",
-        "gameMode", "powerTileProfile", "powerFollowsCharger", "powerOnMains", "powerOnBattery", "brightnessBelowFloor", "themeTargets", "calendarLinks",
+        "doNotDisturb", "nightLight", "nightTemperature", "nightSchedule", "nightFrom", "nightTo", "barHidden", "desktopHidden",
+        "gameMode", "powerTileProfile", "powerFollowsCharger", "powerOnMains", "powerOnBattery",
+        "brightnessBelowFloor", "themeTargets", "calendarLinks",
         "cameraEnabled", "cameraEffect", "cameraReactions", "wallpaperFavourites",
         "recorderAudio", "captureShape", "captureKind"
     ]
@@ -1008,6 +1012,10 @@ Singleton {
         // warm. `SunsetService` drives hyprsunset.
         property bool nightLight: false
         property int nightTemperature: 4000
+        // On and off by itself at these hours.
+        property bool nightSchedule: false
+        property int nightFrom: 20
+        property int nightTo: 7
 
         // The profile the power tile's press goes to from balanced: the last
         // one picked that is not balanced. Saver first, the one a laptop
