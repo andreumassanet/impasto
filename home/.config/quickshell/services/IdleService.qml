@@ -38,34 +38,48 @@ Singleton {
             root.screen(true)
     }
 
-    readonly property IdleMonitor lockWatch: IdleMonitor {
-        enabled: root.lockAfter > 0 && !root.keepAwake
-        timeout: root.lockAfter * 60
-        respectInhibitors: true
+    // One monitor per value, built anew when it changes: an `IdleMonitor`
+    // whose timeout changes after it exists stops reporting (Quickshell 0.3.2
+    // asks the compositor again but listens to the old request), and every
+    // timeout changes once at startup, when the settings are read.
+    component Watch: Variants {
+        id: watch
+
+        property int minutes: 0
+        readonly property bool isIdle: watch.instances[0]?.isIdle ?? false
+
+        model: watch.minutes > 0 && !root.keepAwake ? [watch.minutes * 60] : []
+
+        IdleMonitor {
+            required property int modelData
+
+            timeout: modelData
+            respectInhibitors: true
+        }
+    }
+
+    readonly property Watch lockWatch: Watch {
+        minutes: root.lockAfter
 
         // `lock()` is a no-op when already locked.
         onIsIdleChanged: {
-            if (lockWatch.isIdle)
+            if (isIdle)
                 LockService.lock()
         }
     }
 
-    readonly property IdleMonitor screenWatch: IdleMonitor {
-        enabled: root.screenAfter > 0 && !root.keepAwake
-        timeout: root.screenAfter * 60
-        respectInhibitors: true
-        onIsIdleChanged: root.screen(!screenWatch.isIdle)
+    readonly property Watch screenWatch: Watch {
+        minutes: root.screenAfter
+        onIsIdleChanged: root.screen(!isIdle)
     }
 
-    readonly property IdleMonitor sleepWatch: IdleMonitor {
-        enabled: root.suspendAfter > 0 && !root.keepAwake
-        timeout: root.suspendAfter * 60
-        respectInhibitors: true
+    readonly property Watch sleepWatch: Watch {
+        minutes: root.suspendAfter
 
         // The session action locks and waits for the compositor to confirm
         // before suspending.
         onIsIdleChanged: {
-            if (sleepWatch.isIdle)
+            if (isIdle)
                 SessionService.run("suspend")
         }
     }
