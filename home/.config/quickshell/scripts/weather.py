@@ -28,6 +28,8 @@ from datetime import datetime
 
 ENDPOINT = "https://wttr.in/{place}?format=j1"
 TIMEOUT = 12
+# How wttr.in words a place it cannot resolve, lower-cased.
+NOT_FOUND = ("location not found", "unknown location")
 
 
 class PlaceNotFound(Exception):
@@ -93,11 +95,14 @@ def fetch(place):
     )
     if result.returncode != 0 or not result.stdout.strip():
         raise RuntimeError(result.stderr.strip() or "no answer from wttr.in")
-    # An unknown place comes back as 200 with plain text instead of JSON; it
-    # is reported apart from a network failure so the settings can show it.
-    if not result.stdout.lstrip().startswith("{"):
-        raise PlaceNotFound(result.stdout.strip()[:120])
-    return json.loads(result.stdout)
+    # An unknown place comes back as plain text instead of JSON, and so does an
+    # outage; only the first is reported apart, so the settings can show it.
+    body = result.stdout.strip()
+    if not body.startswith("{"):
+        if any(text in body.lower() for text in NOT_FOUND):
+            raise PlaceNotFound(body[:120])
+        raise RuntimeError(body[:120])
+    return json.loads(body)
 
 
 # "u" (°F, mph, inHg, miles) or "m" (°C, km/h, hPa, km), from the shell's
