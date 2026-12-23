@@ -187,6 +187,7 @@ Card {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.summary
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -209,6 +210,7 @@ Card {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.appName
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

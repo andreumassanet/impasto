@@ -235,6 +235,7 @@ ColumnLayout {
                                 Layout.fillWidth: true
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: disk.modelData.target
                                     font.family: Theme.fontMono
                                     font.pixelSize: Theme.fontSizeLabel

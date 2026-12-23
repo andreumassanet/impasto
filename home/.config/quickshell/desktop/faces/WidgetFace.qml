@@ -87,6 +87,7 @@ Item {
         anchors.left: markBox.right
         anchors.leftMargin: 8
 
+        textFormat: Text.PlainText
         text: root.label
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideRight
@@ -127,6 +128,7 @@ Item {
         // to shrink towards.
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.reading
             elide: Text.ElideRight
             fontSizeMode: Text.HorizontalFit
@@ -140,6 +142,7 @@ Item {
         Text {
             width: parent.width
             visible: root.note !== ""
+            textFormat: Text.PlainText
             text: root.note
             elide: Text.ElideRight
             font.family: Theme.fontFamily

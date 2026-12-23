@@ -60,6 +60,7 @@ Rectangle {
 
         Text {
             visible: root.text !== ""
+            textFormat: Text.PlainText
             text: root.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

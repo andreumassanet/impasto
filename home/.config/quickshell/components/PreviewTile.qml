@@ -64,6 +64,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 9
+        textFormat: Text.PlainText
         text: root.caption
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel

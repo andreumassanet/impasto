@@ -171,6 +171,7 @@ Item {
 
                         Text {
                             Layout.maximumWidth: 150
+                            textFormat: Text.PlainText
                             text: entry.modelData.summary
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -195,6 +196,7 @@ Item {
                         Text {
                             Layout.maximumWidth: 80
                             visible: !hover.hovered
+                            textFormat: Text.PlainText
                             text: entry.modelData.appName
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

@@ -105,6 +105,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     x: strip.height * 0.5
                     width: strip.width - 2 * x
+                    textFormat: Text.PlainText
                     text: strip.modelData.text
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

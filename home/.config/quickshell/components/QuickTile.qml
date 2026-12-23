@@ -92,6 +92,7 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.label
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -102,6 +103,7 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.detail
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

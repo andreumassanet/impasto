@@ -110,6 +110,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: NetworkService.radioOn
                     ? (NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName)
                     : Tr.t("Radio off")
@@ -216,6 +217,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.ssid
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

@@ -212,6 +212,7 @@ Item {
                 x: 146
                 y: 122
                 width: strip.width - 146 - 22
+                textFormat: Text.PlainText
                 text: root.agendaLine()
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

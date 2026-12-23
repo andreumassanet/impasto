@@ -61,6 +61,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: MediaService.title
                     elide: Text.ElideRight
                     maximumLineCount: 2
@@ -73,6 +74,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: MediaService.artist
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

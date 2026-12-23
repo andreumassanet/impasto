@@ -84,6 +84,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.label
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

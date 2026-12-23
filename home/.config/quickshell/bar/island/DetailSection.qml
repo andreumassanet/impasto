@@ -26,6 +26,7 @@ ColumnLayout {
     Text {
         Layout.preferredHeight: Theme.detailTitle
         verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
         text: root.title
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel

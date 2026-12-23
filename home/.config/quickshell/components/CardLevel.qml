@@ -72,6 +72,7 @@ RowLayout {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x
+                textFormat: Text.PlainText
                 text: root.name
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

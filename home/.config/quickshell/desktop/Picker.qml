@@ -169,6 +169,7 @@ Item {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: root.trail
                 elide: Text.ElideLeft
                 font.family: Theme.fontFamily
@@ -246,6 +247,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 24
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: placeRow.modelData.label !== ""
                                 ? placeRow.modelData.label
                                 : placeRow.modelData.path.split("/").pop()
@@ -359,6 +361,7 @@ Item {
                     width: root.thumb + 4
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
+                    textFormat: Text.PlainText
                     text: tile.fileName
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel

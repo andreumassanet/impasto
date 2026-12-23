@@ -99,6 +99,7 @@ Item {
 
                     Text {
                         Layout.preferredWidth: Theme.cardLabel
+                        textFormat: Text.PlainText
                         text: line.modelData.kind === "currency"
                             ? `${line.modelData.base}/${line.modelData.quote}` : line.modelData.name
                         elide: Text.ElideRight

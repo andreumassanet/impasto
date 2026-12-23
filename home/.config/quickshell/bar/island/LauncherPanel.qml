@@ -505,6 +505,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.modelData.name
                             elide: Text.ElideRight
                             font.family: row.modelData.kind === "calculation"
@@ -517,6 +518,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.modelData.subtitle
                             visible: row.modelData.subtitle !== ""
                             elide: Text.ElideRight

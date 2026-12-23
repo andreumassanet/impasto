@@ -97,6 +97,7 @@ Rectangle {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !segment.iconOnly
+                        textFormat: Text.PlainText
                         text: segment.modelData.label ?? ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -160,6 +161,7 @@ Rectangle {
         Text {
             id: tipText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: tip.target === null ? "" : tip.target.modelData.label
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

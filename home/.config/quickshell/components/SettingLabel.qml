@@ -27,6 +27,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: root.label
         elide: Text.ElideRight
         font.family: Theme.fontFamily
@@ -50,6 +51,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.locked ? root.reason : root.reading
             elide: Text.ElideRight
             font.family: Theme.fontFamily

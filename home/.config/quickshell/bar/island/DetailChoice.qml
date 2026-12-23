@@ -34,6 +34,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 64
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: root.text
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeRegular - 1

@@ -90,6 +90,7 @@ Instrument {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: MediaService.album !== "" ? MediaService.album : MediaService.identity
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter

@@ -42,6 +42,7 @@ Item {
         anchors.right: check.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.text
         elide: Text.ElideRight
         font.family: Theme.fontFamily

@@ -112,6 +112,7 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: kept.entry ? kept.entry.name
                             : kept.modelData.replace(/\.desktop$/, "")
                         elide: Text.ElideRight
@@ -124,6 +125,7 @@ ColumnLayout {
                     // An uninstalled entry keeps its place and says so.
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: kept.entry ? kept.modelData
                             : Tr.t("This application is no longer installed")
                         elide: Text.ElideRight
@@ -258,6 +260,7 @@ ColumnLayout {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: option.modelData.name
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
