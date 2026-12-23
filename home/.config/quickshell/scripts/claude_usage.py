@@ -96,9 +96,14 @@ def scan(path, entry):
     if stat.st_size < offset:
         offset, buckets, seen = 0, {}, []
 
-    with path.open("r", errors="ignore") as handle:
+    with path.open("rb") as handle:
         handle.seek(offset)
-        for line in handle:
+        for raw in handle:
+            # A line still being written is left for the next read.
+            if not raw.endswith(b"\n"):
+                break
+            offset += len(raw)
+            line = raw.decode(errors="ignore")
             # Cheap filter first: only assistant turns carry a usage block.
             if '"output_tokens"' not in line:
                 continue
@@ -130,7 +135,6 @@ def scan(path, entry):
             slot = buckets.setdefault(hour, [0, 0])
             slot[0] += tokens
             slot[1] += 1
-        offset = handle.tell()
 
     return {"offset": offset, "mtime": stat.st_mtime, "buckets": buckets,
             "seen": seen[-SEEN_REPLIES:]}

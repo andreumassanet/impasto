@@ -44,6 +44,14 @@ class ScanTest(unittest.TestCase):
         entry = claude_usage.scan(self.transcript, json.loads(json.dumps(entry)))
         self.assertEqual(totals(entry), [15, 1])
 
+    def test_a_line_read_half_written_is_counted_when_complete(self) -> None:
+        line = reply_line("msg_a", "req_a")
+        self.append(line[:-20])
+        entry = claude_usage.scan(self.transcript, {})
+        self.assertEqual(entry["buckets"], {})
+        self.append(line[-20:])
+        self.assertEqual(totals(claude_usage.scan(self.transcript, entry)), [15, 1])
+
 
 if __name__ == "__main__":
     unittest.main()
