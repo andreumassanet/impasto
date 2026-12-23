@@ -97,16 +97,46 @@ FocusScope {
     }
 
     function settle(): void {
-        if (!root.browsed)
+        if (!root.browsed && root.heldWallpaper === "")
             root.folder = WallpaperService.folderOfChosen(WallpaperService.collection)
-        wallpapers.goTo(root.appliedWallpaper)
-        favourites.goTo(root.appliedFavourite)
+        wallpapers.goTo(root.placeOf(root.wallView, root.heldWallpaper))
+        favourites.goTo(root.placeOf(root.favView, root.heldFavourite))
         palettes.goTo(root.activePalette)
+    }
+
+    // The tiles the person has moved to when a new listing arrives, "" while
+    // the cursor is still where `settle` put it.
+    property string heldWallpaper: ""
+    property string heldFavourite: ""
+
+    function keyOf(entry: var): string {
+        if (!entry)
+            return ""
+        return entry.kind ? `${entry.kind}:${entry.folder}` : entry.path
+    }
+
+    function movedTo(strip: Carousel, view: var): string {
+        return root.searching || strip.current !== root.firstIn(view) ? root.keyOf(view[strip.current]) : ""
+    }
+
+    function placeOf(view: var, held: string): int {
+        const index = held === "" ? -1 : view.findIndex(entry => root.keyOf(entry) === held)
+        return index >= 0 ? index : root.firstIn(view)
     }
 
     Connections {
         target: WallpaperService
-        function onCollectionChanged(): void { root.settle() }
+        function onRelisting(): void {
+            root.heldWallpaper = root.movedTo(wallpapers, root.wallView)
+            root.heldFavourite = root.movedTo(favourites, root.favView)
+        }
+        function onCollectionChanged(): void {
+            const palette = palettes.current
+            root.settle()
+            palettes.goTo(palette)
+            root.heldWallpaper = ""
+            root.heldFavourite = ""
+        }
         function onChosenChanged(): void { root.settle() }
     }
 
