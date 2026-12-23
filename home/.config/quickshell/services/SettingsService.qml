@@ -149,6 +149,9 @@ Singleton {
     readonly property alias nightLight: config.nightLight
     readonly property alias nightTemperature: config.nightTemperature
     readonly property alias powerTileProfile: config.powerTileProfile
+    readonly property alias powerFollowsCharger: config.powerFollowsCharger
+    readonly property alias powerOnMains: config.powerOnMains
+    readonly property alias powerOnBattery: config.powerOnBattery
     readonly property alias brightnessBelowFloor: config.brightnessBelowFloor
     readonly property alias lidPolicy: config.lidPolicy
     readonly property alias idleLock: config.idleLock
@@ -376,7 +379,7 @@ Singleton {
         "userName", "userAvatar", "language", "keyboard", "weatherPlace", "githubUser", "markets",
         "emojiTone",
         "doNotDisturb", "nightLight", "nightTemperature", "barHidden", "desktopHidden",
-        "gameMode", "powerTileProfile", "brightnessBelowFloor", "themeTargets", "calendarLinks",
+        "gameMode", "powerTileProfile", "powerFollowsCharger", "powerOnMains", "powerOnBattery", "brightnessBelowFloor", "themeTargets", "calendarLinks",
         "cameraEnabled", "cameraEffect", "cameraReactions", "wallpaperFavourites",
         "recorderAudio", "captureShape", "captureKind"
     ]
@@ -986,6 +989,13 @@ Singleton {
         // one picked that is not balanced. Saver first, the one a laptop
         // leaves the house in.
         property string powerTileProfile: "power-saver"
+
+        // A profile for the charger and one for the battery, changed as the
+        // cable comes and goes. Picking a profile by hand keeps it for the
+        // source in use, so the shell never puts back one that was changed.
+        property bool powerFollowsCharger: false
+        property string powerOnMains: "balanced"
+        property string powerOnBattery: "power-saver"
 
         // Past the backlight's floor the picture dims further, through the
         // gamma (`BrightnessService`, `SunsetService`).

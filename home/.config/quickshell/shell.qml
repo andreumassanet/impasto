@@ -65,6 +65,8 @@ ShellRoot {
         // Probes the monitor source, so the first take is not silent, and
         // picks up a take left running by a previous shell.
         void RecorderService.available
+        // Changes the power profile with the charger.
+        void SystemService.powerAvailable
         // Restores the night light.
         void SunsetService.available
         // Arms the idle monitors.
