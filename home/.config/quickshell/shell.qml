@@ -18,6 +18,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 
 import "./bar"
 import "./capture"
@@ -264,6 +265,37 @@ ShellRoot {
 
         function onSettingsRequested(): void {
             root.toggleSettings()
+        }
+    }
+
+    // Popups wait while someone else is looking at the screen, or a film or a
+    // talk fills it. Judged by the window in front: work on a second screen
+    // goes on hearing its notifications. A moment's grace either way, so
+    // moving between two full screen windows does not let them through.
+    readonly property bool sharesOrFills: SettingsService.holdNotifications
+        && (PrivacyService.sharing || (ToplevelManager.activeToplevel?.fullscreen ?? false))
+
+    onSharesOrFillsChanged: root.sharesOrFills ? holdLater.triggered() : holdLater.restart()
+
+    Timer {
+        id: holdLater
+
+        interval: 1500
+        onTriggered: NotificationService.holding = root.sharesOrFills
+    }
+
+    Connections {
+        target: NotificationService
+
+        function onReleased(count, senders): void {
+            const open = () => root.island?.open("controls")
+            NoticeService.say("held", {
+                summary: count === 1 ? Tr.t("1 notification while you were busy")
+                    : Tr.t("%1 notifications while you were busy").arg(count),
+                body: senders.slice(0, 4).join(", "),
+                transient: true,
+                actions: [{ id: "default", label: Tr.t("Show"), run: open }]
+            })
         }
     }
 

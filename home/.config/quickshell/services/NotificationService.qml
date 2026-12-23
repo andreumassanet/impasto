@@ -414,10 +414,15 @@ Singleton {
         }
         root.expireLater(notification)
 
-        // Critical notifications ignore do-not-disturb.
+        // Critical notifications ignore do-not-disturb, and a shared screen.
         const isCritical = notification.urgency === NotificationUrgency.Critical
         if (rule === "silent" || (root.doNotDisturb && !isCritical))
             return
+        if (root.holding && !isCritical) {
+            if (!notification.transient)
+                root.held = root.held.concat([notification.appName || notification.summary])
+            return
+        }
 
         // Newest wins, except over a critical one. The newcomer is still
         // recorded.
@@ -426,6 +431,30 @@ Singleton {
 
         root.current = notification
         root.arrived(notification)
+    }
+
+    // ── HELD ────────────────────────────────────────────────────────────────
+    //
+    // Set from `shell.qml` while the screen is shared or a full screen window
+    // is in front (`SettingsService.holdNotifications`). Released, what waited
+    // is told as one line; do-not-disturb keeps that back too.
+    property bool holding: false
+
+    // Who sent what waits, one entry per notification.
+    property var held: []
+
+    signal released(int count, var senders)
+
+    onHoldingChanged: {
+        if (root.holding) {
+            if (root.current && !root.critical)
+                root.dismiss()
+            return
+        }
+        const waited = root.held
+        root.held = []
+        if (waited.length > 0)
+            root.released(waited.length, Array.from(new Set(waited)))
     }
 
     // Takes it off the island without telling the application it was acted on.
