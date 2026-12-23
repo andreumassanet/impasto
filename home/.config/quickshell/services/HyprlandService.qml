@@ -432,6 +432,11 @@ QtObject {
         }
     }
 
+    readonly property Timer activeSoon: Timer {
+        interval: 30
+        onTriggered: root.activeProcess.running = true
+    }
+
     readonly property Timer clientsSoon: Timer {
         interval: 30
         onTriggered: root.loadClients()
@@ -443,12 +448,14 @@ QtObject {
             return
         const address = `0x${data.slice(0, comma)}`
         const title = data.slice(comma + 1)
-        const index = root.clients.findIndex(client => client.address === address)
-        if (index < 0 || root.clients[index].title === title)
-            return
-        const next = root.clients.slice()
-        next[index] = Object.assign({}, next[index], { title: title })
-        root.clients = next
+        for (const list of ["clients", "specialClients", "minimizedClients"]) {
+            const index = root[list].findIndex(client => client.address === address)
+            if (index < 0 || root[list][index].title === title)
+                continue
+            const next = root[list].slice()
+            next[index] = Object.assign({}, next[index], { title: title })
+            root[list] = next
+        }
     }
 
     function clientsOn(workspaceId: int): var {
@@ -620,7 +627,11 @@ QtObject {
             // Hyprland sends most events twice, plain and v2; only one of
             // each pair is handled, and a burst becomes one query.
             switch (event.name) {
+            // `ID,NAME`: another workspace shown. No window moved, so only
+            // where it is shown is asked.
             case "workspacev2":
+                root.activeSoon.restart()
+                break
             case "createworkspacev2":
             case "destroyworkspacev2":
             case "openwindow":
@@ -662,17 +673,16 @@ QtObject {
             // and the dock step aside for one, and only the client list
             // says which screen it is on.
             case "fullscreen":
+            case "changefloatingmode":
                 root.clientsSoon.restart()
                 break
-            // Focus changes only affect the client list, and only watchers
-            // need it; skipping it otherwise saves a process per alt-tab.
+            // A change of focus changes nothing in the client list, so it is
+            // not asked for again.
             case "activewindow":
                 root.focusedClass = event.data.split(",")[0]
                 break
             case "activewindowv2":
                 root.focusedAddress = event.data === "" ? "" : `0x${event.data}`
-                if (root.watchClients)
-                    root.clientsSoon.restart()
                 break
             }
         }
