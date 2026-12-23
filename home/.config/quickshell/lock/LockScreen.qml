@@ -35,6 +35,7 @@ WlSessionLock {
     // screen for locked and never lock again. Later, since `secure` falls first.
     onSecureStateChanged: {
         LockService.secure = root.secure
+        console.info(root.secure ? "The screen is locked." : "The screen is unlocked.")
         Qt.callLater(() => {
             if (!root.locked && LockService.locked)
                 LockService.lost()
