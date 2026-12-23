@@ -55,9 +55,17 @@ Singleton {
 
     // The screen as a source: the portal's node, named after the portal and
     // present only while a screen or a window is being shared.
-    readonly property bool sharing: root.nodes.some(node =>
+    readonly property var shares: root.nodes.filter(node =>
         root.prop(node, "media.class") === "Video/Source"
             && /xdg-desktop-portal|xdph/.test(node.name))
+    readonly property bool sharing: root.shares.length > 0
+
+    // Takes the portal's stream away, which every program reading it sees as
+    // the share ending.
+    function stopSharing(): void {
+        for (const node of root.shares)
+            Quickshell.execDetached(["pw-cli", "destroy", String(node.id)])
+    }
 
     // ── THE CAMERA ──────────────────────────────────────────────────────────
 

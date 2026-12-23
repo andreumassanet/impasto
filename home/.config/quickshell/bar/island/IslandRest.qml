@@ -137,19 +137,24 @@ Item {
             }
         }
 
-        // The privacy mark has nothing to open, so its sides take neither the
-        // pointer nor a click: over them the island does what it does over
-        // the time, the glance and then the control centre.
+        // The privacy mark stops a shared screen with one click, as a recording
+        // is stopped, or opens the microphone page. A camera has nothing to
+        // open, so then its sides take neither the pointer nor a click: over
+        // them the island does what it does over the time.
         MouseArea {
             id: mouse
 
             anchors.fill: parent
-            enabled: segment.activityId !== "privacy"
+            enabled: segment.activityId !== "privacy" || PrivacyService.screen || PrivacyService.microphone
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (segment.activityId === "recorder")
                     RecorderService.toggle()
+                else if (segment.activityId === "privacy" && PrivacyService.screen)
+                    PrivacyService.stopSharing()
+                else if (segment.activityId === "privacy")
+                    ModuleService.togglePanel("microphone")
                 else if (segment.activityId === "workspace")
                     ModuleService.togglePanel("overview")
                 else if (segment.activityId === "machine")
@@ -216,7 +221,9 @@ Item {
                     Text {
                         required property var modelData
 
-                        text: modelData.glyph
+                        // Under the pointer the screen's mark is what a click
+                        // does: stop.
+                        text: segment.hovered && modelData.glyph === "󰍹" ? "󰓛" : modelData.glyph
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fontSizeRegular + 1
                         color: modelData.tint
