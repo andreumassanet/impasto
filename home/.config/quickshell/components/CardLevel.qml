@@ -129,9 +129,20 @@ RowLayout {
             Behavior on scale { NumberAnimation { duration: Theme.durationFast } }
         }
 
+        // Touchpads send many small deltas; accumulate them to one step per 120.
         WheelHandler {
-            onWheel: event => root.moved(Math.max(0, Math.min(root.to,
-                root.value + (event.angleDelta.y > 0 ? 5 : -5))))
+            id: scroller
+
+            property real turned: 0
+
+            onWheel: event => {
+                scroller.turned += event.angleDelta.y
+                const steps = Math.trunc(scroller.turned / 120)
+                if (steps === 0)
+                    return
+                scroller.turned -= steps * 120
+                root.moved(Math.max(0, Math.min(root.to, root.value + steps * 5)))
+            }
         }
     }
 
