@@ -15,6 +15,7 @@ singleton HyprlandService    1.0 services/HyprlandService.qml
 singleton MonitorService     1.0 services/MonitorService.qml
 singleton AudioService       1.0 services/AudioService.qml
 singleton BatteryService     1.0 services/BatteryService.qml
+singleton LowBatteryService  1.0 services/LowBatteryService.qml
 singleton BrightnessService  1.0 services/BrightnessService.qml
 singleton OsdService         1.0 services/OsdService.qml
 singleton NoticeService      1.0 services/NoticeService.qml
