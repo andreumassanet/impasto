@@ -18,9 +18,6 @@ import "../theme"
 
 // Connection state read from NetworkManager through Quickshell's own module,
 // so the tile can name the network instead of only saying "on".
-//
-// The radio switch still goes through nmcli: the module exposes the devices
-// but not a writable toggle for the radio itself.
 Singleton {
     id: root
 
@@ -83,25 +80,8 @@ Singleton {
         return root.wifiConnected ? "󰤨" : "󰤯"
     }
 
-    property bool radioOn: false
-
-    // `-t -f`: nmcli's table output is localised ("activado") and its column
-    // order is unreliable.
-    readonly property Process radioQuery: Process {
-        command: ["nmcli", "-t", "-f", "WIFI", "radio", "all"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: root.radioOn = text.trim() === "enabled"
-        }
-    }
-
-    readonly property Process radioToggle: Process {
-        onExited: {
-            root.radioQuery.running = true
-            // The card has nothing to report for a moment after power-up.
-            root.settleTimer.restart()
-        }
-    }
+    // NetworkManager's own switch, followed whoever flips it.
+    readonly property bool radioOn: Networking.wifiEnabled
 
     // Rescan whenever the radio comes up, whoever turned it on.
     onRadioOnChanged: {
@@ -116,13 +96,8 @@ Singleton {
         onTriggered: root.scan(false)
     }
 
-    function refresh(): void {
-        root.radioQuery.running = true
-    }
-
     function toggleWifi(): void {
-        root.radioToggle.command = ["nmcli", "radio", "wifi", root.radioOn ? "off" : "on"]
-        root.radioToggle.running = true
+        root.setWifi(!root.radioOn)
     }
 
     // ── SCANNING AND CONNECTING ─────────────────────────────────────────────
@@ -173,7 +148,6 @@ Singleton {
                 root.failedSsid = root.busySsid
             }
             root.busySsid = ""
-            root.refresh()
             root.scan(false)
         }
     }
@@ -214,7 +188,6 @@ Singleton {
     }
 
     function setWifi(on: bool): void {
-        root.radioToggle.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]
-        root.radioToggle.running = true
+        Networking.wifiEnabled = on
     }
 }

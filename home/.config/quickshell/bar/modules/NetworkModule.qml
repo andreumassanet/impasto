@@ -23,8 +23,6 @@ Item {
     implicitWidth: holder.implicitWidth
     implicitHeight: holder.implicitHeight
 
-    Component.onCompleted: NetworkService.refresh()
-
     // Shared with the desktop widget.
     readonly property string stateLine: NetworkService.stateLine
 
