@@ -70,6 +70,8 @@ ShellRoot {
         void LowBatteryService.told
         // Changes the power profile with the charger.
         void SystemService.powerAvailable
+        // Looks for a disk about to fill up.
+        void DiskSpaceService.told
         // Restores the night light.
         void SunsetService.available
         // Says when a network wants a login before it lets anything through.
