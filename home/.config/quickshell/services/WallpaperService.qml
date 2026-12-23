@@ -28,6 +28,8 @@ QtObject {
     id: root
 
     signal applied(string path)
+    // A new listing is about to replace the old one.
+    signal relisting()
 
     readonly property string script: Quickshell.shellPath("scripts/theme_manager.py")
 
@@ -128,8 +130,10 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: {
                 const list = root.parseJson(text)
-                if (Array.isArray(list))
+                if (Array.isArray(list)) {
+                    root.relisting()
                     root.wallpapers = list
+                }
             }
         }
     }
@@ -141,8 +145,10 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: {
                 const list = root.parseJson(text)
-                if (Array.isArray(list))
+                if (Array.isArray(list)) {
+                    root.relisting()
                     root.animated = list
+                }
             }
         }
     }
