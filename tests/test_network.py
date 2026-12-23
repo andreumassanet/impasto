@@ -67,14 +67,19 @@ elif arguments[:3] == ["device", "wifi", "connect"]:
         save()
     if ssid in state["open"] or password == state["password"]:
         sys.exit(0)
+    asked = f"Passwords or encryption keys are required to access the wireless network '{ssid}'."
     if ssid in state["broken"]:
-        sys.exit("Error: Connection activation failed: IP configuration could not be reserved.")
+        # Asked once, then a failure that is not about the password.
+        print(asked if ask else "")
+        print("Error: Connection activation failed: IP configuration could not be reserved.", file=sys.stderr)
+        sys.exit(4)
     if ask:
         # Refused: NetworkManager asks again, stdin is spent and nmcli exits.
-        for _ in range(2):
-            print(f"Passwords or encryption keys are required to access the wireless network '{ssid}'.")
+        print(asked)
+        print(asked)
         sys.exit(1)
-    sys.exit("Error: Connection activation failed: Secrets were required, but not provided.")
+    print("Error: Connection activation failed: Secrets were required, but not provided.", file=sys.stderr)
+    sys.exit(4)
 elif arguments[:1] == ["connection"] and arguments[1] in ("down", "delete"):
     kind, value = arguments[2], arguments[3]
     matches = [profile for profile in profiles if profile["uuid" if kind == "uuid" else "name"] == value]
