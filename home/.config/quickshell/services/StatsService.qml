@@ -81,7 +81,7 @@ Singleton {
 
         command: [Quickshell.shellPath("scripts/stats.py"), "watch",
                   `${root.pollInterval / 1000}`]
-        running: true
+        running: root.wanted
 
         stdout: SplitParser {
             splitMarker: "\n"
@@ -93,9 +93,13 @@ Singleton {
         onExited: revive.start()
     }
 
+    // Nobody reads it on the lock screen.
+    readonly property bool wanted: !LockService.secure
+    onWantedChanged: sampler.running = root.wanted
+
     readonly property Timer revive: Timer {
         interval: 5000
-        onTriggered: sampler.running = true
+        onTriggered: sampler.running = root.wanted
     }
 
     function push(series: var, value: real): var {

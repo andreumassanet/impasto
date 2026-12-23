@@ -292,7 +292,7 @@ Singleton {
     // ── KEYBOARD ────────────────────────────────────────────────────────────
     //
     // Caps Lock and the layout, from the main keyboard, read every second
-    // while locked: a password typed on the wrong layout or with Caps Lock on
+    // while somebody is at the lock: a password typed on the wrong layout or with Caps Lock on
     // is the usual reason for a refusal. Hyprland sends no event for Caps
     // Lock, so it is asked.
     property bool capsLock: false
@@ -322,7 +322,7 @@ Singleton {
         interval: 1000
         repeat: true
         triggeredOnStart: true
-        running: root.locked
+        running: root.locked && root.awake
         onTriggered: root.keyboardReader.running = true
     }
 

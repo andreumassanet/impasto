@@ -55,12 +55,12 @@ Item {
                     anchors.fill: parent
                     thickness: 2.5
                     progress: StatsService.cpu / 100
+                    // A new figure every few seconds for as long as the bar is
+                    // up: swept, it drew frames on every screen each time and
+                    // was most of what the shell woke for.
+                    sweepDuration: 0
                     trackColor: Theme.indicatorDim
                     fillColor: root.loadTint
-
-                    Behavior on fillColor {
-                        ColorAnimation { duration: Theme.durationMedium }
-                    }
 
                     Text {
                         anchors.centerIn: parent
