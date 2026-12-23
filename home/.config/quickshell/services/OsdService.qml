@@ -187,11 +187,9 @@ Singleton {
         }
     }
 
-    // Airplane mode flips Wi-Fi and Bluetooth together. Bluetooth answers at
-    // once and Wi-Fi after nmcli has run, so one pass waits for both and says
-    // only the largest thing that happened: airplane when both moved, else the
-    // one radio. Wi-Fi switched outside the shell is not seen until the
-    // shell next asks nmcli, so it is not announced.
+    // Airplane mode flips Wi-Fi and Bluetooth together. They answer at
+    // different moments, so one pass waits for both and says only the largest
+    // thing that happened: airplane when both moved, else the one radio.
     property bool wasWifi: false
     property bool wasBluetooth: false
 

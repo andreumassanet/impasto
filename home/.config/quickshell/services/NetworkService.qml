@@ -18,9 +18,6 @@ import "../theme"
 
 // Connection state read from NetworkManager through Quickshell's own module,
 // so the tile can name the network instead of only saying "on".
-//
-// The radio switch still goes through nmcli: the module exposes the devices
-// but not a writable toggle for the radio itself.
 Singleton {
     id: root
 
@@ -83,25 +80,8 @@ Singleton {
         return root.wifiConnected ? "󰤨" : "󰤯"
     }
 
-    property bool radioOn: false
-
-    // `-t -f`: nmcli's table output is localised ("activado") and its column
-    // order is unreliable.
-    readonly property Process radioQuery: Process {
-        command: ["nmcli", "-t", "-f", "WIFI", "radio", "all"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: root.radioOn = text.trim() === "enabled"
-        }
-    }
-
-    readonly property Process radioToggle: Process {
-        onExited: {
-            root.radioQuery.running = true
-            // The card has nothing to report for a moment after power-up.
-            root.settleTimer.restart()
-        }
-    }
+    // NetworkManager's own switch, followed whoever flips it.
+    readonly property bool radioOn: Networking.wifiEnabled
 
     // Rescan whenever the radio comes up, whoever turned it on.
     onRadioOnChanged: {
@@ -116,13 +96,8 @@ Singleton {
         onTriggered: root.scan(false)
     }
 
-    function refresh(): void {
-        root.radioQuery.running = true
-    }
-
     function toggleWifi(): void {
-        root.radioToggle.command = ["nmcli", "radio", "wifi", root.radioOn ? "off" : "on"]
-        root.radioToggle.running = true
+        root.setWifi(!root.radioOn)
     }
 
     // ── SCANNING AND CONNECTING ─────────────────────────────────────────────
@@ -130,6 +105,9 @@ Singleton {
     property var networks: []
     property bool scanning: false
     property string busySsid: ""
+    // The last connect that failed, and the status `network.py` exited with.
+    property string failedSsid: ""
+    property int failure: 0
 
     readonly property string script: Quickshell.shellPath("scripts/network.py")
 
@@ -155,10 +133,21 @@ Singleton {
         }
     }
 
+    property string secret: ""
+
     readonly property Process connectProcess: Process {
-        onExited: {
+        // The password goes over stdin, never in the arguments.
+        stdinEnabled: true
+        onStarted: {
+            write(root.secret + "\n")
+            root.secret = ""
+        }
+        onExited: exitCode => {
+            if (command[1] === "connect" && exitCode !== 0) {
+                root.failure = exitCode
+                root.failedSsid = root.busySsid
+            }
             root.busySsid = ""
-            root.refresh()
             root.scan(false)
         }
     }
@@ -173,28 +162,32 @@ Singleton {
         root.listProcess.running = true
     }
 
-    function connect(ssid: string, password = ""): void {
+    // False when another action is still running: a running Process cannot be
+    // started again, so this one would be lost.
+    function act(action: string, ssid: string, password = ""): bool {
+        if (root.connectProcess.running)
+            return false
         root.busySsid = ssid
-        root.connectProcess.command = password === ""
-            ? [root.script, "connect", ssid]
-            : [root.script, "connect", ssid, password]
+        root.failedSsid = ""
+        root.secret = password
+        root.connectProcess.command = [root.script, action, ssid]
         root.connectProcess.running = true
+        return true
+    }
+
+    function connect(ssid: string, password = ""): bool {
+        return root.act("connect", ssid, password)
     }
 
     function disconnect(ssid: string): void {
-        root.busySsid = ssid
-        root.connectProcess.command = [root.script, "disconnect", ssid]
-        root.connectProcess.running = true
+        root.act("disconnect", ssid)
     }
 
     function forget(ssid: string): void {
-        root.busySsid = ssid
-        root.connectProcess.command = [root.script, "forget", ssid]
-        root.connectProcess.running = true
+        root.act("forget", ssid)
     }
 
     function setWifi(on: bool): void {
-        root.radioToggle.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]
-        root.radioToggle.running = true
+        Networking.wifiEnabled = on
     }
 }
