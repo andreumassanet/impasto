@@ -1764,6 +1764,10 @@ QtObject {
             "%1 characters": "%1 caracteres",
 
             // ── EVERYWHERE ──────────────────────────────────────────────────
+            "Packages are being installed": "Se están instalando paquetes",
+            "Stopping now can leave the system unable to start.":
+                "Parar ahora puede dejar el sistema sin arrancar.",
+            "%1 anyway": "%1 de todos modos",
             "Tomorrow": "Mañana",
             "No day": "Sin día",
             "%1 to the next egg": "%1 para el próximo huevo",

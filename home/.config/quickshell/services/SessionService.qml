@@ -138,7 +138,47 @@ Singleton {
         LockService.lock()
     }
 
+    // ── PACKAGES ────────────────────────────────────────────────────────────
+
+    // Ending the session under a running pacman can leave the system without a
+    // kernel to boot. The lock file also outlives a pacman that crashed, so
+    // this asks and does not refuse.
+    property string guarded: ""
+
+    readonly property Process pacmanLock: Process {
+        command: ["test", "-e", "/var/lib/pacman/db.lck"]
+        onExited: code => {
+            const wanted = root.guarded
+            root.guarded = ""
+            if (code !== 0) {
+                root.perform(wanted)
+                return
+            }
+            const action = root.actions.find(entry => entry.id === wanted)
+            const summary = Tr.t("Packages are being installed")
+            if (LockService.locked)
+                LockService.message = summary
+            NoticeService.say("packages", {
+                summary: summary,
+                body: Tr.t("Stopping now can leave the system unable to start."),
+                icon: "system-software-update",
+                critical: true,
+                actions: [{ id: "anyway", label: Tr.t("%1 anyway").arg(Tr.t(action.label)),
+                            run: () => root.perform(wanted) }]
+            })
+        }
+    }
+
     function run(actionId: string): void {
+        if (root.actions.find(entry => entry.id === actionId)?.destructive) {
+            root.guarded = actionId
+            root.pacmanLock.running = true
+            return
+        }
+        root.perform(actionId)
+    }
+
+    function perform(actionId: string): void {
         switch (actionId) {
         case "lock":
             LockService.lock()
