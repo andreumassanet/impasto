@@ -178,6 +178,7 @@ QtObject {
             "Profiles": "Perfiles",
 
             // ── BAR & ISLAND ────────────────────────────────────────────────
+            "On a card": "En una tarjeta",
             "The island": "La isla",
             "Island": "Isla",
             "Grouped": "Agrupada",
@@ -505,8 +506,8 @@ QtObject {
             "Changes of state": "Cambios de estado",
             "Say what changed when the microphone, a radio, a lock key or the like is switched.":
                 "Avisa de lo que ha cambiado al cambiar el micrófono, una radio, una tecla de bloqueo o similar.",
-            "On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
-                "En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
+            "On a card is an icon low on the screen, filled for on and plain for off, with a bar for a level: the island and its clock stay as they are. On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.":
+                "En una tarjeta es un icono en la parte baja de la pantalla, relleno si está activo y liso si no, con una barra para un nivel: la isla y su reloj se quedan como están. En la isla es el aviso que ya muestra el volumen y el brillo. Como notificación, los cambios sin nivel llegan como notificaciones y el volumen y el brillo siguen en la isla; No molestar los silencia. Desactivado también oculta los avisos de volumen, brillo y carga.",
             "On the island": "En la isla",
             "As a notification": "Como notificación",
             "Microphone muted": "Micrófono silenciado",

@@ -135,6 +135,7 @@ BezelOutline     1.0 components/BezelOutline.qml
 BezelShape       1.0 components/BezelShape.qml
 
 Bar              1.0 bar/Bar.qml
+OsdCard          1.0 bar/OsdCard.qml
 Deck             1.0 deck/Deck.qml
 DynamicIsland    1.0 bar/widgets/DynamicIsland.qml
 WorkspacesWidget 1.0 bar/widgets/WorkspacesWidget.qml

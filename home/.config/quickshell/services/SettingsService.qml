@@ -698,8 +698,8 @@ Singleton {
         // Persisted so silent mode survives a restart.
         property bool doNotDisturb: false
 
-        // Where a change of state is announced: "island" (the island's
-        // readout), "notification" (a notification, with levels such as the
+        // Where a change of state is announced: "card" (an icon low on the
+        // screen, the island untouched), "island" (the island's readout), "notification" (a notification, with levels such as the
         // volume staying on the island) or "off".
         property string osdStyle: "island"
 
