@@ -277,6 +277,7 @@ QtObject {
             "Only where its chip is put": "Solo donde esté su pieza",
 
             // ── BAR & ISLAND · MODULES ──────────────────────────────────────
+            "When some wait": "Cuando haya alguna",
             "Chips": "Piezas",
             "Every piece on the bar follows these unless it was given its own.":
                 "Todas las piezas de la barra siguen esto salvo que se les haya dado uno propio.",

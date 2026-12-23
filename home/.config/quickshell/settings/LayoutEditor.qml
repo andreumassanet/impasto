@@ -524,7 +524,7 @@ Item {
 
                         SegmentedControl {
                             options: [{ id: "", label: Tr.t("Always") },
-                                      { id: "running", label: Tr.t("While it runs") }]
+                                      { id: "running", label: Tr.t(root.picked?.id === "updates" ? "When some wait" : "While it runs") }]
                             current: root.picked ? root.picked.when : ""
                             onSelected: id => root.setLook({ when: id })
                         }
