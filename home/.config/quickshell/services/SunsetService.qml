@@ -65,6 +65,39 @@ Singleton {
     readonly property int panelWidth: 440
     readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
         + Theme.detailSection(1) + Theme.detailSection(root.presets.length)
+        + Theme.detailSection(2)
+
+    // ── SCHEDULE ────────────────────────────────────────────────────────────
+    //
+    // The switch is thrown as the hour comes, not held: turned off by hand at
+    // night it stays off until the next evening. By the minute, which also
+    // catches up within one after a sleep.
+    readonly property SystemClock clock: SystemClock {
+        precision: SystemClock.Minutes
+        enabled: SettingsService.nightSchedule
+    }
+
+    readonly property int hour: root.clock.hours
+
+    // A night that crosses midnight, or a span within the day.
+    function isNight(hour: int, from: int, to: int): bool {
+        return from <= to ? hour >= from && hour < to : hour >= from || hour < to
+    }
+
+    readonly property bool night: SettingsService.nightSchedule
+        && root.isNight(root.hour, SettingsService.nightFrom, SettingsService.nightTo)
+
+    onNightChanged: root.follow()
+
+    // Once at the start as well: the hour may have come with the shell off.
+    readonly property bool scheduled: SettingsService.arrived && SettingsService.nightSchedule
+    onScheduledChanged: root.follow()
+    Component.onCompleted: root.follow()
+
+    function follow(): void {
+        if (root.scheduled && SettingsService.nightLight !== root.night)
+            SettingsService.set("nightLight", root.night)
+    }
 
     readonly property Process probe: Process {
         command: ["sh", "-c", "command -v hyprsunset"]

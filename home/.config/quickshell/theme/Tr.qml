@@ -1472,6 +1472,10 @@ QtObject {
             "lines": "líneas",
 
             // ── THE CONTROL CENTRE ──────────────────────────────────────────
+            "Schedule": "Horario",
+            "On and off by itself": "Se enciende y se apaga sola",
+            "From": "Desde",
+            "until": "hasta",
             "Processor, memory, disks, the network": "Procesador, memoria, discos y red",
             "The whole desk, in a window": "Todo el escritorio, en una ventana",
             "The creature living on the bar": "La criatura que vive en la barra",
