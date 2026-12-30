@@ -37,7 +37,8 @@ hl.window_rule({
 
 -- ── SHELL ───────────────────────────────────────────────────────────────────
 
--- · the settings window is a regular toplevel; float it instead of tiling.
+-- · the settings window is a regular toplevel; float it instead of tiling,
+-- · clear of the bar on a small screen.
 -- · The title is set by settings/SettingsWindow.qml.
 hl.window_rule({
     name  = "quickshell-settings",
@@ -49,7 +50,7 @@ hl.window_rule({
 
     float  = true,
     center = true,
-    size   = {980, 680},
+    size   = "min(1120,monitor_w-80) min(780,monitor_h-120)",
 })
 
 
@@ -63,7 +64,7 @@ hl.window_rule({
 
     float  = true,
     center = true,
-    size   = {1240, 820},
+    size   = "min(1240,monitor_w-40) min(820,monitor_h-120)",
 })
 
 
@@ -125,70 +126,13 @@ hl.window_rule({
 -- Chromium's Wayland backend scales every axis delta by kWheelDelta /
 -- kAxisValueScale = 53 / 10 (ui/ozone/platform/wayland/host/
 -- wayland_pointer.cc), so it scrolls 5.3× faster than GTK/Qt. 0.19 ≈ 1/5.3.
--- Chrome web apps report `chrome-<id>-Default`.
+-- Every Electron app is the same Chromium. Chrome web apps report
+-- `chrome-<id>-Default`.
 hl.window_rule({
     name  = "chromium-touchpad-scroll",
-    match = { class = "^(google-chrome|chrome-.*|discord|code)$" },
+    match = { class = "^(google-chrome|chrome-.*|discord|vesktop|code|codium|VSCodium|md\\.obsidian\\.Obsidian)$" },
 
     scroll_touchpad = 0.19,
-})
-
-
--- ── MATLAB ──────────────────────────────────────────────────────────────────
-
-hl.window_rule({
-    name  = "matlab-main-tiling",
-    match = {
-        class         = "^MATLAB R2025b Update.*$",
-        initial_title = "^MATLAB$",
-    },
-
-    tile = true,
-})
-
-hl.window_rule({
-    name  = "matlab-figures-float",
-    match = {
-        class = "^MATLAB R2025b Update.*$",
-        title = "^Figures$",
-    },
-
-    float  = true,
-    center = true,
-})
-
-hl.window_rule({
-    name  = "matlab-opening-fix",
-    match = {
-        class         = "^MATLAB R2025b Update.*$",
-        initial_title = "^Opening...$",
-    },
-
-    float  = true,
-    center = true,
-})
-
-hl.window_rule({
-    name  = "matlab-addons-float",
-    match = {
-        class = "^MATLAB R2025b Update.*$",
-        title = "^Add-On Explorer$",
-    },
-
-    float  = true,
-    center = true,
-    size   = {1000, 800},
-})
-
-hl.window_rule({
-    name  = "aa-practices-float",
-    match = {
-        class = "^practice[0-9]+-Main$",
-        title = "^Practice [0-9]+.*$",
-    },
-
-    float  = true,
-    center = true,
 })
 
 

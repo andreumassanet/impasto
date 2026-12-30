@@ -59,7 +59,7 @@ hl.config({
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
 
-        -- Toggled from Settings → Appearance: CompositorService.applyShadow
+        -- Toggled from Settings → Windows: CompositorService.applyShadow
         -- pushes it at startup and on `configreloaded`, using the values in
         -- Theme.qml (shared with the bar's capsules). Off without the shell.
         shadow = {
@@ -85,7 +85,7 @@ hl.config({
 -- hyprglass (built by `./setup plugins`): refracted blur behind windows. The
 -- guard skips the block on the first parse, before the plugin is loaded.
 --
--- Off without the shell; toggled from Settings → Appearance and pushed by
+-- Off without the shell; toggled from Settings → Windows and pushed by
 -- CompositorService like the shadow.
 --
 -- Tuned for kitty at 0.90 opacity, where the defaults flatten the background

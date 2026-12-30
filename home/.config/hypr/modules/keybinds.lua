@@ -403,8 +403,7 @@ bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/n
 -- ── UTILITIES ───────────────────────────────────────────────────────────────
 
 -- · dpms actually powers the panel off, unlike brightness 0. Only this bind
--- · wakes it (key/mouse wake is off). The dispatcher toggles; it ignores
--- · a state argument.
+-- · wakes it (key/mouse wake is off). With no argument it toggles.
 bind(mainMod .. " + SHIFT + D", hl.dsp.dpms(), { locked = true, description = "Utilities · Turn the screen off or back on" })
 bind(mainMod .. " + CTRL + R",  hl.dsp.exec_cmd("pkill -x quickshell; pkill -x qs; sleep 0.5; qs -d"), { description = "Utilities · Restart the shell" })
 
