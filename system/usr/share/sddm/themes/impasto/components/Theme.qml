@@ -18,20 +18,22 @@ QtObject {
 
     // ── COLOUR ──────────────────────────────────────────────────────────────
 
-    // The shell's capsule colours.
+    // The shell's black and the fills that step up from it.
     readonly property color island: "#000000"
-    readonly property color islandSurface: "#141414"
-    readonly property color islandSurfaceHover: "#1f1f1f"
-    readonly property color islandBorder: "#262626"
+    readonly property color islandSurface: "#1a1a1d"
+    readonly property color islandSurfaceHover: "#29292d"
+    readonly property color islandRaised: "#3a3a40"
 
     readonly property color text: "#ffffff"
-    readonly property color textMuted: "#8e8e93"
+    readonly property color textMuted: "#9b9ba0"
 
-    // The shell's default accent.
-    readonly property color accent: "#0a84ff"
-    readonly property color accentText: "#ffffff"
+    // The shell's default accent, as the ground of what is chosen, a mark
+    // on that ground, and the ink over it.
+    readonly property color accentTint: "#002c58"
+    readonly property color accentTintHigh: "#003870"
+    readonly property color accentInk: "#8bc5ff"
 
-    readonly property color indicator: "#ffffff"
+    readonly property color indicatorGood: "#32d74b"
     readonly property color indicatorWarn: "#ffd60a"
     readonly property color indicatorBad: "#ff453a"
 
@@ -40,9 +42,22 @@ QtObject {
     readonly property int capsuleHeight: 32
     readonly property int barTopMargin: 16
 
-    readonly property int radiusSmall: 8
-    readonly property int radiusMedium: 12
-    readonly property int radiusLarge: 18
+    readonly property int controlHeight: 40
+    readonly property int rowHeight: 50
+    readonly property int rowPadding: 16
+    readonly property int rowGap: 14
+    readonly property int joinGap: 2
+    readonly property int panelGap: 8
+    readonly property int panelPadding: 14
+    readonly property int iconSmall: 16
+    readonly property int iconBar: 18
+    readonly property int iconMedium: 20
+    readonly property int iconLarge: 22
+    readonly property real iconCoat: 0.34
+
+    readonly property int radiusJoin: 6
+    readonly property int radiusMedium: 20
+    readonly property int radiusLarge: 34
     readonly property int radiusPill: 999
 
     // ── TYPE ────────────────────────────────────────────────────────────────
@@ -64,17 +79,14 @@ QtObject {
 
     readonly property string fontFamily:
         root.fontOf("Inter, Cantarell, SF Pro Text, sans-serif")
-    readonly property string fontMono:
-        root.fontOf("JetBrainsMono Nerd Font, monospace")
 
     // Inter's display cut, for the clock.
     readonly property string fontDisplay:
         root.fontOf("Inter Display, Inter, Cantarell, sans-serif")
 
-    readonly property int fontSizeSmall: 11
-    readonly property int fontSizeRegular: 13
-    readonly property int fontSizeMedium: 14
-    readonly property int fontSizeLarge: 16
+    readonly property int fontSizeSmall: 13
+    readonly property int fontSizeRegular: 14
+    readonly property int fontSizeLarge: 17
     readonly property int fontSizeDate: 26
     readonly property int fontSizeClock: 300
 
@@ -84,4 +96,8 @@ QtObject {
     readonly property int durationMedium: 200
     readonly property int durationMorph: 380
     readonly property int easing: Easing.OutCubic
+    // The curve of what moves (`Move`).
+    readonly property var moveCurve: [0.22, 1, 0.36, 1, 1, 1]
+    // A control held down.
+    readonly property real pressed: 0.92
 }

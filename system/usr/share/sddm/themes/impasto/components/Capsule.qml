@@ -11,21 +11,16 @@ import QtQuick
 
 import "."
 
-// The surface for every control: pure black with a 1 px outline, like the
-// shell's capsules.
+// The surface for every control: pure black, a step lighter under the
+// pointer.
 Rectangle {
     id: root
 
     property bool hovered: false
 
     implicitHeight: Theme.capsuleHeight
-    radius: Math.min(height / 2, Theme.radiusLarge + 4)
-
-    // Hover changes only the (opaque) fill. Animating the border towards a
-    // translucent colour passes through a brighter grey and flashes.
+    radius: Math.min(height / 2, Theme.radiusLarge)
     color: root.hovered ? Theme.islandSurfaceHover : Theme.island
-    border.width: 1
-    border.color: Theme.islandBorder
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 }

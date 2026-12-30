@@ -31,8 +31,6 @@ Item {
         }
     }
 
-    readonly property int count: rows.count
-
     readonly property var current: rows.count > 0
         ? rows.objectAt(Math.max(0, Math.min(root.currentIndex, rows.count - 1)))
         : null
@@ -40,15 +38,15 @@ Item {
     readonly property string sessionName: root.current !== null ? root.current.name : ""
 
     implicitWidth: chip.width
-    implicitHeight: Theme.capsuleHeight
+    implicitHeight: Theme.controlHeight
 
     Capsule {
         id: chip
 
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        width: label.width + 42
-        height: Theme.capsuleHeight
+        width: label.width + 32
+        height: Theme.controlHeight
         hovered: mouse.containsMouse
 
         Row {
@@ -57,13 +55,10 @@ Item {
             anchors.centerIn: parent
             spacing: 8
 
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "󰧨"
-                font.family: Theme.fontMono
-                font.pixelSize: 13
-                color: Theme.text
-                opacity: 0.75
+                name: "monitor"
+                size: Theme.iconBar
             }
 
             Text {
@@ -90,80 +85,44 @@ Item {
         id: sheet
 
         anchors.bottom: chip.top
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: Theme.panelGap
         anchors.right: chip.right
         // Wide enough for names like "Hyprland (uwsm-managed)".
-        width: Math.max(236, chip.width + 44)
-        height: list.height + 16
+        width: Math.max(310, chip.width)
+        height: list.height + 2 * Theme.panelPadding
         radius: Theme.radiusLarge
         visible: opacity > 0
         opacity: root.expanded ? 1 : 0
-        scale: root.expanded ? 1 : 0.96
-        transformOrigin: Item.Bottom
+        scale: root.expanded ? 1 : Theme.pressed
+        transformOrigin: Item.BottomRight
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
         }
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Behavior on scale { Move {} }
 
         Column {
             id: list
 
             anchors.centerIn: parent
-            width: parent.width - 16
+            width: parent.width - 2 * Theme.panelPadding
+            spacing: Theme.joinGap
 
             Repeater {
                 model: root.sessions
 
-                Rectangle {
+                ListRow {
                     required property int index
                     required property string name
 
                     width: list.width
-                    height: 38
-                    radius: Theme.radiusSmall
-                    color: row.containsMouse ? Theme.islandSurface : "transparent"
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        // Always reserve the tick's column.
-                        anchors.right: parent.right
-                        anchors.rightMargin: 34
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: name
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeRegular
-                        font.weight: index === root.currentIndex ? Font.DemiBold : Font.Normal
-                        color: Theme.text
-                    }
-
-                    Text {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: index === root.currentIndex
-                        text: "󰄬"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 13
-                        color: Theme.accent
-                    }
-
-                    MouseArea {
-                        id: row
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.currentIndex = index
-                            root.expanded = false
-                        }
+                    first: index === 0
+                    last: index === rows.count - 1
+                    active: index === root.currentIndex
+                    title: name
+                    onClicked: {
+                        root.currentIndex = index
+                        root.expanded = false
                     }
                 }
             }

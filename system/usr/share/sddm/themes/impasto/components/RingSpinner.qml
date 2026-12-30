@@ -16,7 +16,7 @@ import "."
 Item {
     id: root
 
-    property color fillColor: Theme.accent
+    property color fillColor: Theme.text
     property real thickness: 2
     property bool running: false
 

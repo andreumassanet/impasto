@@ -54,6 +54,7 @@ Item {
     readonly property int face: 48
     readonly property int inset: 6
     readonly property int fieldWidth: 380
+    readonly property real refusalTint: 0.3
 
     // ── ACCOUNTS ────────────────────────────────────────────────────────────
     //
@@ -151,18 +152,12 @@ Item {
                 : root.inset + root.face + 14 + resting.implicitWidth + 26
             height: root.pillHeight
             radius: Theme.radiusPill
-            color: Theme.island
-            border.width: 1
-            border.color: {
-                if (root.failed)
-                    return Theme.indicatorBad
-                return root.typing ? Theme.accent : Theme.islandBorder
-            }
+            // A refusal warms the black.
+            color: root.failed
+                ? Qt.tint(Theme.island, Qt.alpha(Theme.indicatorBad, root.refusalTint)) : Theme.island
 
-            Behavior on width {
-                NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-            }
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on width { Move {} }
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
             // Anywhere on the pill wakes the screen and puts the keyboard back
             // in the field.
@@ -184,7 +179,10 @@ Item {
                 height: root.face
                 source: root.current !== null ? String(root.current.icon) : ""
                 initials: root.initialsOf(root.displayName)
-                ring: pick.containsMouse && root.many ? Theme.accent : Theme.islandBorder
+                hovered: pick.containsMouse && root.many
+                scale: pick.pressed ? Theme.pressed : 1
+
+                Behavior on scale { Move { duration: Theme.durationMedium } }
 
                 MouseArea {
                     id: pick
@@ -208,7 +206,7 @@ Item {
                 anchors.left: picture.right
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
+                spacing: 2
                 opacity: root.typing ? 0 : 1
                 visible: opacity > 0
 
@@ -228,25 +226,22 @@ Item {
                         color: Theme.text
                     }
 
-                    Text {
+                    Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.many
-                        text: "󰅀"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 13
+                        name: "down"
+                        size: Theme.iconSmall
                         color: Theme.textMuted
                         rotation: root.expanded ? 180 : 0
 
-                        Behavior on rotation {
-                            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                        }
+                        Behavior on rotation { Move {} }
                     }
                 }
 
                 Text {
                     text: qsTr("Enter your password")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeRegular
+                    font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textMuted
                 }
             }
@@ -271,8 +266,8 @@ Item {
                 font.pixelSize: Theme.fontSizeSmall
                 font.letterSpacing: 3
                 color: Theme.text
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.accentText
+                selectionColor: Theme.islandRaised
+                selectedTextColor: Theme.text
                 clip: true
 
                 Behavior on opacity {
@@ -318,22 +313,26 @@ Item {
                 anchors.right: send.left
                 anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
-                width: 36
-                height: 36
+                width: Theme.controlHeight
+                height: Theme.controlHeight
                 radius: width / 2
                 opacity: root.typing ? 1 : 0
                 visible: opacity > 0
-                color: revealMouse.containsMouse ? Theme.islandSurfaceHover : "transparent"
+                color: revealMouse.containsMouse ? Theme.islandSurfaceHover
+                    : Qt.alpha(Theme.islandSurface, 0)
+                scale: revealMouse.pressed ? Theme.pressed : 1
+
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                Behavior on scale { Move { duration: Theme.durationMedium } }
 
                 Behavior on opacity {
                     NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
                 }
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: reveal.shown ? "󰈉" : "󰈈"
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLarge
+                    name: "eye"
+                    off: reveal.shown
                     color: Theme.textMuted
                 }
 
@@ -362,23 +361,20 @@ Item {
                 color: root.authenticating ? "transparent"
                     : (press.containsMouse ? Theme.textMuted : Theme.text)
                 opacity: root.typing ? 1 : 0
-                scale: root.typing ? 1 : 0.6
+                scale: root.typing ? (press.pressed ? Theme.pressed : 1) : 0.6
                 visible: opacity > 0
 
                 Behavior on opacity {
                     NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
                 }
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.durationMedium; easing.type: Easing.OutBack }
-                }
+                Behavior on scale { Move { duration: Theme.durationMedium } }
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
                     visible: !root.authenticating
-                    text: "󰁔"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
+                    name: "arrowright"
+                    size: Theme.iconLarge
                     color: Theme.island
                 }
 
@@ -439,92 +435,54 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: holder.top
         anchors.bottomMargin: 12
-        width: 320
-        height: list.height + 16
+        width: 340
+        height: list.height + 2 * Theme.panelPadding
         radius: Theme.radiusLarge
         visible: opacity > 0
         opacity: root.expanded ? 1 : 0
-        scale: root.expanded ? 1 : 0.96
+        scale: root.expanded ? 1 : Theme.pressed
         transformOrigin: Item.Bottom
 
         Behavior on opacity {
             NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
         }
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Behavior on scale { Move {} }
 
         Column {
             id: list
 
             anchors.centerIn: parent
-            width: parent.width - 16
+            width: parent.width - 2 * Theme.panelPadding
+            spacing: Theme.joinGap
 
             Repeater {
                 model: root.users
 
-                Rectangle {
+                ListRow {
+                    id: entry
+
                     required property int index
                     required property string name
                     required property string realName
                     required property url icon
 
                     width: list.width
-                    height: 52
-                    radius: Theme.radiusMedium
-                    color: row.containsMouse ? Theme.islandSurface : "transparent"
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    first: entry.index === 0
+                    last: entry.index === rows.count - 1
+                    active: entry.index === root.currentIndex
+                    title: entry.realName !== "" ? entry.realName : entry.name
+                    onClicked: {
+                        root.currentIndex = entry.index
+                        root.expanded = false
+                        root.chosen()
+                    }
 
                     Avatar {
-                        id: mark
-
-                        anchors.left: parent.left
-                        anchors.leftMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
                         width: 32
                         height: 32
-                        source: String(icon)
-                        initials: root.initialsOf(realName !== "" ? realName : name)
-                    }
-
-                    // Anchored so the tick's column is always reserved.
-                    Text {
-                        anchors.left: mark.right
-                        anchors.leftMargin: 12
-                        anchors.right: parent.right
-                        anchors.rightMargin: 38
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: realName !== "" ? realName : name
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: index === root.currentIndex ? Font.DemiBold : Font.Normal
-                        color: Theme.text
-                    }
-
-                    Text {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: index === root.currentIndex
-                        text: "󰄬"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 14
-                        color: Theme.accent
-                    }
-
-                    MouseArea {
-                        id: row
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.currentIndex = index
-                            root.expanded = false
-                            root.chosen()
-                        }
+                        ground: entry.active ? Theme.accentTintHigh : Theme.islandSurfaceHover
+                        source: String(entry.icon)
+                        initials: root.initialsOf(entry.title)
                     }
                 }
             }

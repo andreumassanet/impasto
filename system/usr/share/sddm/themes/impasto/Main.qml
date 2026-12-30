@@ -95,9 +95,7 @@ Rectangle {
     property bool awake: false
     property real stage: root.awake ? 1 : 0
 
-    Behavior on stage {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on stage { Move {} }
 
     function rouse(): void {
         root.awake = true
@@ -230,23 +228,11 @@ Rectangle {
     //
     // Top right, where the lock screen shows it.
 
-    Rectangle {
+    BatteryPill {
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: Theme.barTopMargin + 6
         anchors.top: parent.top
         anchors.topMargin: Theme.barTopMargin
-        width: Theme.capsuleHeight
-        height: Theme.capsuleHeight
-        radius: Theme.radiusPill
-        color: Theme.island
-        visible: charge.available
-
-        BatteryRing {
-            id: charge
-
-            anchors.centerIn: parent
-            size: Theme.capsuleHeight
-        }
     }
 
     // ── POWER AND SESSION ───────────────────────────────────────────────────

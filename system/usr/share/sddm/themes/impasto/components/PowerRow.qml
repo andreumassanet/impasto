@@ -27,7 +27,7 @@ Row {
     signal rebootRequested()
     signal powerOffRequested()
 
-    spacing: 8
+    spacing: Theme.panelGap
 
     readonly property Timer disarm: Timer {
         interval: 3000
@@ -45,10 +45,11 @@ Row {
 
         signal confirmed()
 
-        width: chip.isArmed ? name.implicitWidth + Theme.capsuleHeight + 16
-                            : Theme.capsuleHeight
-        height: Theme.capsuleHeight
-        radius: Theme.radiusPill
+        width: chip.isArmed ? name.implicitWidth + Theme.controlHeight + 20
+                            : Theme.controlHeight
+        height: Theme.controlHeight
+        radius: height / 2
+        scale: area.pressed ? Theme.pressed : 1
         hovered: area.containsMouse
 
         color: {
@@ -56,26 +57,17 @@ Row {
                 return Theme.indicatorBad
             return area.containsMouse ? Theme.islandSurfaceHover : Theme.island
         }
-        border.color: chip.isArmed ? Theme.indicatorBad : Theme.islandBorder
 
-        Behavior on width {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-        }
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+        Behavior on width { Move {} }
+        Behavior on scale { Move { duration: Theme.durationMedium } }
 
         Row {
             anchors.centerIn: parent
-            spacing: 7
+            spacing: 8
 
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: chip.glyph
-                font.family: Theme.fontMono
-                font.pixelSize: 15
-                color: Theme.text
-                opacity: chip.isArmed || area.containsMouse ? 1 : 0.75
-
-                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                name: chip.glyph
             }
 
             Text {
@@ -112,7 +104,7 @@ Row {
 
     Chip {
         action: "reboot"
-        glyph: "󰜉"
+        glyph: "restart"
         caption: qsTr("Restart")
         visible: root.canReboot
         onConfirmed: root.rebootRequested()
@@ -120,7 +112,7 @@ Row {
 
     Chip {
         action: "shutdown"
-        glyph: "󰐥"
+        glyph: "power"
         caption: qsTr("Shut down")
         visible: root.canPowerOff
         onConfirmed: root.powerOffRequested()

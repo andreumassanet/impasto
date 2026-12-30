@@ -20,7 +20,9 @@ Item {
 
     property string source: ""
     property string initials: "?"
-    property color ring: Theme.islandBorder
+    property bool hovered: false
+    // A step up from what it sits on.
+    property color ground: Theme.islandSurface
 
     implicitWidth: 86
     implicitHeight: 86
@@ -31,18 +33,15 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: Theme.islandSurface
-        border.color: root.ring
-        border.width: 2
+        color: root.hovered ? Theme.islandSurfaceHover : root.ground
 
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
     }
 
     Image {
         id: picture
 
         anchors.fill: parent
-        anchors.margins: 2
         source: root.source
         visible: false
         fillMode: Image.PreserveAspectCrop
@@ -74,7 +73,7 @@ Item {
         text: root.initials
         font.family: Theme.fontFamily
         font.pixelSize: Math.round(root.height * 0.36)
-        font.weight: Font.Light
+        font.weight: Font.Medium
         color: Theme.text
     }
 }
