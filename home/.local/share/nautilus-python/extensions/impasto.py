@@ -12,6 +12,7 @@
 Loaded by nautilus-python when Nautilus starts.
 """
 
+import shutil
 import subprocess
 
 from gi.repository import GObject, Nautilus
@@ -48,6 +49,14 @@ def folder_items(path):
     ]
 
 
+def editor_items(name, *paths):
+    # VSCodium is from the AUR, so it can be missing.
+    if shutil.which("codium") is None:
+        return []
+    return [item(name, "Open in the Editor", "accessories-text-editor",
+                 lambda: run("codium", *paths))]
+
+
 class ImpastoMenu(GObject.GObject, Nautilus.MenuProvider):
 
     def get_file_items(self, files):
@@ -58,8 +67,7 @@ class ImpastoMenu(GObject.GObject, Nautilus.MenuProvider):
         items = []
         if len(files) == 1 and files[0].is_directory():
             items += folder_items(paths[0])
-        items.append(item("editor", "Open in the Editor", "accessories-text-editor",
-                          lambda: run("codium", *paths)))
+        items += editor_items("editor", *paths)
         if len(files) == 1 and files[0].get_mime_type().startswith(("image/", "video/")):
             items.append(item("wallpaper", "Set as Wallpaper",
                               "preferences-desktop-wallpaper",
@@ -72,7 +80,4 @@ class ImpastoMenu(GObject.GObject, Nautilus.MenuProvider):
         path = folder.get_location().get_path()
         if path is None:
             return []
-        return folder_items(path) + [
-            item("editor-here", "Open in the Editor", "accessories-text-editor",
-                 lambda: run("codium", path)),
-        ]
+        return folder_items(path) + editor_items("editor-here", path)

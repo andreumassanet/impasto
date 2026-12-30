@@ -10,16 +10,14 @@
 # ── MANAGER ─────────────────────────────────────────────────────────────────
 
 # `c y` copies the selection as text/uri-list, so it pastes as files rather
-# than as path text.
+# than as path text. A URI needs its spaces and accents encoded.
 [[mgr.append_keymap]]
 on   = [ "c", "y" ]
 run  = '''
     shell '
-        paths=""
-        for file in "$@"; do
-            paths="${paths}file://$(realpath "$file")\n"
-        done
-        printf "$paths" | sed "/^$/d" | wl-copy -t text/uri-list
+        python3 -c "import pathlib, sys
+print(*(pathlib.Path(name).resolve().as_uri() for name in sys.argv[1:]), sep=chr(10))" %s |
+            wl-copy -t text/uri-list
     '
 '''
 desc = "Copy the file to clipboard"
