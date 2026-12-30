@@ -33,8 +33,9 @@ Item {
     Sticky {
         anchors.fill: parent
         note: root.note
-        placeholder: Tr.t("No notes yet")
-        padding: root.width > 300 ? 18 : 14
+        placeholder: Tr.t("Click to write a note")
+        padding: Theme.widgetPadding
+        radius: Theme.widgetRadius
         titleSize: root.family === "2x2" ? Theme.fontSizeSmall : Theme.fontSizeRegular
         bodySize: {
             if (root.family === "2x2")

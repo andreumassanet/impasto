@@ -8,58 +8,52 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// The latest notes, one line each, and a button that opens the deck; a row
+// The latest notes, a row each, and buttons for a new one and the deck; a row
 // opens its note. Editing needs the keyboard, so it happens in the panel.
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     readonly property int count: NotesService.count
-
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
 
     function openOn(key: string): void {
         NotesService.open(key)
         ModuleService.requestPanel("notes")
     }
 
-    Component {
-        id: detail
+    ModuleCard {
+        id: card
 
-        ModuleCard {
-            title: Tr.t("Notes")
-            subtitle: root.count === 0
-                ? Tr.t("Nothing written down yet")
-                : Tr.t(root.count === 1 ? "%1 note" : "%1 notes").arg(root.count)
-                    + (NotesService.archived.length > 0
-                        ? " · " + Tr.t("%1 archived").arg(NotesService.archived.length) : "")
+        reading: false
+        title: root.count === 0 ? "" : root.count === 1 ? Tr.t("1 note") : Tr.t("%1 notes").arg(root.count)
 
-            mark: RingIndicator {
-                anchors.fill: parent
-                thickness: 3
-                progress: 0
-                trackColor: Theme.indicatorDim
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰎞"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
-                    color: Theme.indicator
+        actions: [
+            RoundButton {
+                icon: "plus"
+                onClicked: {
+                    NotesService.create()
+                    ModuleService.requestPanel("notes")
                 }
+            },
+            RoundButton {
+                icon: "grid"
+                onClicked: root.openOn("")
+            }
+        ]
+
+        CardRows {
+            CardFact {
+                visible: root.count === 0
+                icon: "note"
+                name: Tr.t("Nothing written down yet")
             }
 
             // The last three, most recently edited first.
@@ -69,87 +63,24 @@ Item {
                     objectProp: "key"
                 }
 
-                Item {
+                JoinedRow {
                     id: row
 
                     required property var modelData
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.cardRow
+                    width: parent.width
+                    icon: "note"
+                    iconColor: NotesService.tintColor(row.modelData.tint)
+                    title: NotesService.titleOf(row.modelData)
+                    onClicked: root.openOn(row.modelData.key)
 
-                    // The hover reaches past the row, so its text lines up
-                    // with the card's other rows.
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.leftMargin: -8
-                        anchors.rightMargin: -8
-                        radius: Theme.radiusSmall
-                        color: Theme.surfaceHoverIn(QsWindow.window)
-                        opacity: rowMouse.containsMouse ? 1 : 0
-
-                        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Text {
+                        text: NotesService.ageOf(row.modelData.edited)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.textMuted
                     }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        spacing: 10
-
-                        Rectangle {
-                            Layout.preferredWidth: 8
-                            Layout.preferredHeight: 8
-                            radius: 4
-                            color: NotesService.tintColor(row.modelData.tint)
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: NotesService.titleOf(row.modelData)
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: NotesService.isEmpty(row.modelData) ? Theme.textMuted : Theme.text
-                        }
-
-                        Text {
-                            text: NotesService.ageOf(row.modelData.edited)
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.textMuted
-                        }
-                    }
-
-                    MouseArea {
-                        id: rowMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openOn(row.modelData.key)
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
-                spacing: 8
-
-                Item { Layout.fillWidth: true }
-
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("New")
-                    icon: "󰐕"
-                    onClicked: {
-                        NotesService.create()
-                        ModuleService.requestPanel("notes")
-                    }
-                }
-
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("Open")
-                    icon: "󰏫"
-                    onClicked: root.openOn("")
                 }
             }
         }

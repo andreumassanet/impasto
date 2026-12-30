@@ -8,8 +8,8 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-
 import Quickshell
+
 import "../theme"
 
 // A laptop beside a monitor, showing which screen stays lit when the lid
@@ -23,71 +23,60 @@ Item {
     // Whether a second screen is drawn. The "let the system decide" tile shows
     // the laptop alone.
     property bool external: true
+    property color ink: Theme.textMuted
 
-    implicitWidth: 104
+    readonly property color unlit: Theme.surfaceRaisedIn(QsWindow.window)
+
+    implicitWidth: 112
     implicitHeight: 52
 
     Row {
         anchors.centerIn: parent
-        spacing: 10
+        spacing: 14
 
-        // The laptop, lid partly closed.
+        // The laptop, its lid shut on a line across the screen; a side-on
+        // hinge is unreadable at this size.
         Column {
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.bottom: parent.bottom
             spacing: 2
 
             Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
                 width: 40
-                height: 24
-                radius: Theme.radiusSmall - 4
-                color: root.lit ? Theme.accent : Theme.island
-                border.color: Theme.borderIn(QsWindow.window)
-                border.width: 1
-                opacity: root.lit ? 1 : 0.8
+                height: 25
+                radius: Theme.radiusJoin
+                color: root.lit ? root.ink : root.unlit
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                // The closed lid as a line across the screen; a side-on hinge
-                // is unreadable at this size.
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width - 10
-                    height: 1
-                    color: root.lit ? Theme.accentText : Theme.borderIn(QsWindow.window)
-                    opacity: 0.7
-                }
             }
 
             Rectangle {
-                width: 46
-                height: 3
-                radius: 1.5
-                x: -3
-                color: Theme.borderIn(QsWindow.window)
+                width: 48
+                height: 4
+                radius: 2
+                color: root.unlit
             }
         }
 
         // The monitor, always lit when present.
         Column {
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.bottom: parent.bottom
             visible: root.external
             spacing: 2
 
             Rectangle {
-                width: 44
-                height: 28
-                radius: Theme.radiusSmall - 4
-                color: Theme.accent
-                border.color: Theme.borderIn(QsWindow.window)
-                border.width: 1
+                width: 50
+                height: 31
+                radius: Theme.radiusJoin
+                color: root.ink
             }
 
             Rectangle {
-                width: 14
-                height: 3
-                radius: 1.5
-                x: 15
-                color: Theme.borderIn(QsWindow.window)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 18
+                height: 4
+                radius: 2
+                color: root.unlit
             }
         }
     }

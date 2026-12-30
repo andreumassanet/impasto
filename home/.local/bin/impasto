@@ -40,7 +40,7 @@ COMMANDS = {
         "": ("timer", "get", [], [], "what is left"),
     },
     "note": {
-        "add": ("note", "add", ["text..."], ["--title", "--tint"], "a new note; --tint yellow|pink|blue|green|orange|purple"),
+        "add": ("note", "add", ["text..."], ["--title", "--tint"], "a new note; --tint yellow|accent|green|blue|red"),
         "list": ("note", "list", [], [], "every note that is not archived, newest first"),
         "get": ("note", "get", ["key"], [], "one note"),
         "append": ("note", "append", ["key", "text..."], [], "add a line to a note"),
@@ -293,6 +293,15 @@ def focused_screen():
         return ""
 
 
+def last_line(command, seconds):
+    """The JSON a capture script ends with, or None when there is none in time."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=seconds)
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, OSError, ValueError, IndexError):
+        return None
+
+
 def capture(arguments):
     """screen and text are taken here with the shell's own capture script;
     region and window open the capture surface, which needs a hand."""
@@ -306,20 +315,14 @@ def capture(arguments):
     if not os.path.isfile(script):
         answer({"error": "the shell's capture script is missing"}, True)
     screen = focused_screen()
-    grabbed = subprocess.run([script, "grab"] + (["--output", screen] if screen else []),
-                             capture_output=True, text=True, timeout=30)
-    try:
-        shot = json.loads(grabbed.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
+    shot = last_line([script, "grab"] + (["--output", screen] if screen else []), 30)
+    if shot is None:
         answer({"error": "the screen could not be grabbed"}, True)
     if shot.get("error"):
         answer({"error": shot["error"]}, True)
-    finished = subprocess.run([script, "finish", shot["path"], "--to",
-                               "file" if kind == "screen" else "text"],
-                              capture_output=True, text=True, timeout=120)
-    try:
-        report = json.loads(finished.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
+    report = last_line([script, "finish", shot["path"], "--to",
+                        "file" if kind == "screen" else "text"], 120)
+    if report is None:
         answer({"error": "the capture did not finish"}, True)
     if report.get("error"):
         answer({"error": report["error"]}, True)
@@ -434,7 +437,7 @@ def complete(words):
             elif noun == "task" and rest[-1] == "--state":
                 choices = STATES
             elif noun == "note" and rest[-1] == "--tint":
-                choices = ["yellow", "pink", "blue", "green", "orange", "purple"]
+                choices = ["yellow", "accent", "green", "blue", "red"]
             elif noun == "vm" and len(rest) == 1 and verb != "list":
                 choices = keys("machine")
             elif noun == "theme" and verb == "set" and len(rest) == 1:

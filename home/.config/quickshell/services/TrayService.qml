@@ -142,10 +142,11 @@ Singleton {
     //
     // Declared, since the island takes its size before the panel exists.
     readonly property int menuWidth: 300
-    readonly property int rowHeight: 34
+    readonly property int rowHeight: 38
     readonly property int separatorHeight: 9
     readonly property int rowSpacing: 2
-    readonly property int headerHeight: 34
+    readonly property int headerHeight: 36
+    readonly property int headerGap: 6
     readonly property int maxHeight: 560
 
     readonly property int listHeight: {
@@ -155,7 +156,7 @@ Singleton {
         return Math.max(0, height - root.rowSpacing)
     }
 
-    // Header, its rule and the gap either side of it, then the list.
+    // The header, the gap under it, then the list.
     readonly property int menuHeight: Math.min(root.maxHeight,
-        2 * Theme.panelPadding + root.headerHeight + 1 + 2 * root.rowSpacing + root.listHeight)
+        2 * Theme.panelPadding + root.headerHeight + root.headerGap + root.listHeight)
 }

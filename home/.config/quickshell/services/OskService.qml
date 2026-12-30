@@ -75,7 +75,7 @@ Singleton {
         if (root.open) {
             daemon.running = true
             if (!root.keymap)
-                reader.running = true
+                root.read()
         } else {
             root.releaseAll()
         }
@@ -86,7 +86,13 @@ Singleton {
     function reload(): void {
         root.keymap = null
         if (root.open)
-            reader.running = true
+            root.read()
+    }
+
+    // The command is given here: a binding would still name the old layout.
+    function read(): void {
+        reader.command = [Quickshell.shellPath("scripts/compositor.py"), "keymap", root.layout, root.variant]
+        reader.running = true
     }
 
     function send(keys: var): void {
@@ -143,7 +149,6 @@ Singleton {
     Process {
         id: reader
 
-        command: [Quickshell.shellPath("scripts/compositor.py"), "keymap", root.layout, root.variant]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

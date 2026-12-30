@@ -14,8 +14,9 @@ import Quickshell.Widgets
 import "../theme"
 import "../services"
 
-// A looping miniature of an awww transition between the current wallpaper
-// and the next one, alternating direction so the loop never cuts.
+// An awww transition from the current wallpaper to the next one, in miniature:
+// once with `play()`, or over and over while `looping`, alternating direction
+// so the loop never cuts.
 //
 // The incoming picture fills a Shape (`fillItem`) whose outline is the
 // revealed region at `progress`. Wipe angle and wave shape approximate
@@ -26,8 +27,19 @@ Item {
     // A row id from `WallpaperService.transitions`.
     property string effect: "fade"
 
+    property bool looping: false
+    property int corner: Theme.radiusSmall
+
+    function play(): void {
+        if (!root.looping)
+            once.restart()
+    }
+
     implicitWidth: 84
     implicitHeight: 48
+
+    // Enough for the size it is drawn at, and no more.
+    readonly property int across: root.width > 200 ? 1700 : 260
 
     // "random" cycles through these, one per pass.
     readonly property var pool: ["fade", "wipe", "wave", "circle", "outer"]
@@ -38,10 +50,9 @@ Item {
     // The current wallpaper and the next one in the list.
     readonly property var pictures: {
         const list = WallpaperService.wallpapers
-        const at = Math.max(0, list.findIndex(entry => entry.path === WallpaperService.currentWallpaper))
-        const first = list[at] ? list[at].path : ""
-        const second = list.length > 1 ? list[(at + 1) % list.length].path : ""
-        return [first, second]
+        const at = list.findIndex(entry => entry.path === WallpaperService.currentWallpaper)
+        const next = list.length > 0 ? list[(at + 1) % list.length].path : ""
+        return [WallpaperService.currentWallpaper, next]
     }
 
     // Index of the picture underneath this pass.
@@ -123,16 +134,15 @@ Item {
 
     ClippingRectangle {
         anchors.fill: parent
-        radius: Theme.radiusSmall
-        color: Theme.surface
+        radius: root.corner
+        color: Theme.islandSurface
 
         Image {
             anchors.fill: parent
             source: root.pictures[root.showing] !== "" ? `file://${root.pictures[root.showing]}` : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            sourceSize.width: 168
-            sourceSize.height: 96
+            sourceSize.width: root.across
         }
 
         // The incoming picture, drawn only through the shape below.
@@ -143,7 +153,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                color: Theme.accent
+                color: Theme.accentFill
             }
 
             Image {
@@ -151,8 +161,7 @@ Item {
                 source: root.pictures[1 - root.showing] !== "" ? `file://${root.pictures[1 - root.showing]}` : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize.width: 168
-                sourceSize.height: 96
+                sourceSize.width: root.across
             }
         }
 
@@ -182,28 +191,49 @@ Item {
         }
     }
 
+    // There and back, so it ends on the wallpaper in use.
+    SequentialAnimation {
+        id: once
+
+        Sweep {}
+        PauseAnimation { duration: 500 }
+        Swap {}
+        Sweep {}
+        Swap {}
+    }
+
     // Hold, transition, hold, then swap roles. The swap is invisible, so the
     // loop is seamless.
     SequentialAnimation {
-        running: root.visible
+        running: root.looping && root.visible
         loops: Animation.Infinite
-
-        PauseAnimation { duration: 700 }
-        NumberAnimation {
-            target: root
-            property: "progress"
-            from: 0
-            to: 1
-            duration: 900
-            easing.type: Easing.Linear
+        onRunningChanged: {
+            if (running)
+                return
+            root.showing = 0
+            root.progress = 0
         }
+
+        PauseAnimation { duration: 300 }
+        Sweep {}
         PauseAnimation { duration: 700 }
-        ScriptAction {
-            script: {
-                root.showing = 1 - root.showing
-                root.progress = 0
-                root.pass += 1
-            }
+        Swap {}
+    }
+
+    component Sweep: NumberAnimation {
+        target: root
+        property: "progress"
+        from: 0
+        to: 1
+        duration: 900
+        easing.type: Easing.Linear
+    }
+
+    component Swap: ScriptAction {
+        script: {
+            root.showing = 1 - root.showing
+            root.progress = 0
+            root.pass += 1
         }
     }
 }

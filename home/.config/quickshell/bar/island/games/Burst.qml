@@ -19,7 +19,7 @@ import "../../../theme"
 Item {
     id: root
 
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
     property int sparks: 7
     property real spread: 26
     property int span: 320

@@ -21,7 +21,8 @@ Item {
 
     property string source: ""
     property string initials: "?"
-    property color ring: Theme.hairline
+    // A ring round it, for a surface that wants one.
+    property color ring: "transparent"
 
     implicitWidth: 86
     implicitHeight: 86
@@ -29,9 +30,9 @@ Item {
     ClippingRectangle {
         anchors.fill: parent
         radius: width / 2
-        color: Theme.surfaceIn(QsWindow.window)
+        color: Theme.surfaceHoverIn(QsWindow.window)
         border.color: root.ring
-        border.width: 2
+        border.width: root.ring.a > 0 ? 2 : 0
         contentUnderBorder: true
 
         Image {
@@ -54,7 +55,7 @@ Item {
             text: root.initials
             font.family: Theme.fontFamily
             font.pixelSize: Math.round(root.height * 0.36)
-            font.weight: Font.Light
+            font.weight: Font.DemiBold
             color: Theme.text
         }
     }

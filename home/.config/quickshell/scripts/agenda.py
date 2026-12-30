@@ -34,7 +34,7 @@ import sys
 import tempfile
 import time
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 FIELDS = ("title", "start-date", "start-time", "end-date", "end-time",
           "calendar", "location", "all-day", "uid")

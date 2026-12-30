@@ -36,7 +36,7 @@ Card {
         ? SettingsService.clockFormat.replace("mm", "mm:ss")
         : SettingsService.clockFormat
 
-    readonly property int timeSize: root.tall ? 64 : (root.wide ? 44 : 30)
+    readonly property int timeSize: root.tall ? Theme.fontSizeDisplay - 4 : (root.wide ? 44 : Theme.fontSizeWidget + 2)
 
     Column {
         anchors.centerIn: parent
@@ -51,9 +51,10 @@ Card {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Theme.fontSizeLarge
-            font.family: Theme.fontFamily
+            font.family: Theme.fontDisplay
             font.pixelSize: root.timeSize
             font.weight: Font.DemiBold
+            font.features: ({ "tnum": 1 })
             color: Theme.text
         }
 
@@ -64,6 +65,7 @@ Card {
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: root.tall ? Theme.fontSizeMedium : Theme.fontSizeSmall
+            font.weight: Font.Medium
             color: Theme.textMuted
         }
     }

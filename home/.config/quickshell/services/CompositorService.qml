@@ -29,7 +29,6 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/compositor.py")
 
     property var options: ({})
-    property bool loaded: false
 
     function value(option: string, fallback: var): var {
         const current = root.options[option]
@@ -44,7 +43,6 @@ Singleton {
                     return
                 try {
                     root.options = JSON.parse(text)
-                    root.loaded = true
                 } catch (error) {
                     console.warn("Cannot parse the compositor options:", error)
                 }
@@ -52,17 +50,8 @@ Singleton {
         }
     }
 
-    readonly property Process writer: Process {
-        onExited: root.load()
-    }
-
     function load(): void {
         root.reader.running = true
-    }
-
-    function set(option: string, value: var): void {
-        root.writer.command = [root.script, "set", option, String(value)]
-        root.writer.running = true
     }
 
     // ── STORE ───────────────────────────────────────────────────────────────
@@ -191,8 +180,9 @@ Singleton {
 
     readonly property Process animator: Process {}
 
-    onAnimationPresetChanged: root.applyAnimations()
+    readonly property string animationPreset: SettingsService.animationPreset
 
+    onAnimationPresetChanged: root.applyAnimations()
 
     // ── SHADOW ──────────────────────────────────────────────────────────────
     //
@@ -225,9 +215,6 @@ Singleton {
     readonly property bool windowShadow: SettingsService.windowShadow
 
     onWindowShadowChanged: root.applyShadow()
-
-
-    readonly property string animationPreset: SettingsService.animationPreset
 
     // A reload drops everything pushed at runtime; push it all again.
     readonly property Connections reloads: Connections {
@@ -356,10 +343,9 @@ Singleton {
 
     readonly property Process shakeSetter: Process {}
 
-    onShakeToFindChanged: root.applyShake()
-
     readonly property bool shakeToFind: SettingsService.shakeToFind
 
+    onShakeToFindChanged: root.applyShake()
 
     // ── GLASS ───────────────────────────────────────────────────────────────
     //

@@ -20,9 +20,11 @@ import "./controls"
 // grid of blocks (`ControlsService.blocks`) that the user arranges like
 // desktop widgets.
 //
-// Right-click the background to arrange: drag blocks from the tray
-// (`ControlsTray`, hung under the island by the bar) onto a cell, pull a
-// corner or scroll to resize, and drop one back on the tray to remove it.
+// Right-click the background, or press Edit on the row or in the settings, to
+// arrange: drag blocks and buttons from the tray (`ControlsTray`, beside the
+// island) into place, pull a corner to resize one, press its badge or drop it
+// back on the tray to remove it, and pull either edge of the panel for more
+// or fewer columns.
 // Tiles that lead to a list (Wi-Fi, Bluetooth) open it as an island panel of
 // its own, sized as a list rather than a block.
 ColumnLayout {
@@ -39,8 +41,6 @@ ColumnLayout {
 
     // Escape leaves arranging first; otherwise it reaches the island, which
     // closes.
-    Component.onCompleted: root.forceActiveFocus()
-
     Keys.onEscapePressed: event => {
         if (!root.editing) {
             event.accepted = false
@@ -49,21 +49,14 @@ ColumnLayout {
         ControlsService.edit(false)
     }
 
-    // Closing the panel ends arranging too, so it never reopens still in that
-    // mode, swallowing clicks.
-    Component.onDestruction: {
-        ControlsService.edit(false)
-        ControlsService.board = null
-    }
-
     // ── TOP ROW ─────────────────────────────────────────────────────────────
-    //
-    // The time and the battery on the left, when they are on, and the
-    // buttons on the right (`ControlsService.topButtons`), arranged in the
-    // settings, or while arranging by choosing the row as a block is chosen.
-    // With neither it is laid out only while arranging.
 
-    Item {
+    Rise {
+        implicitWidth: 0
+        implicitHeight: 0
+        order: 0
+        // Over the grid, for a button's name and a piece being carried.
+        z: 1
         visible: ControlsService.topShown
         Layout.fillWidth: true
         // A Layout nested in a Layout fills by default; without this it takes
@@ -71,105 +64,20 @@ ColumnLayout {
         Layout.fillHeight: false
         Layout.preferredHeight: ControlsService.rowHeight
 
-        readonly property bool chosen: ControlsService.selected === "top"
+        TopRow {
+            id: topRow
 
-        SystemClock {
-            id: openClock
-
-            precision: SettingsService.clockShowsSeconds ? SystemClock.Seconds : SystemClock.Minutes
-        }
-
-        RowLayout {
             anchors.fill: parent
-            spacing: 12
-            // Disabled while arranging, as a block's face is, so a click
-            // chooses the row instead of pressing a button.
-            enabled: !root.editing
+            onClosed: root.closed()
+            onPanelRequested: panel => root.panelRequested(panel)
+            onSettingsRequested: root.settingsRequested()
 
-            // The time stays in view while the island is open.
-            Row {
-                Layout.leftMargin: 4
-                Layout.alignment: Qt.AlignVCenter
-                spacing: Theme.radiusMedium
-                visible: (ControlsService.topClock || ControlsService.topBattery) && !root.editing
-
-                Text {
-                    visible: ControlsService.topClock
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Qt.formatDateTime(openClock.date, SettingsService.clockShowsSeconds
-                        ? SettingsService.clockFormat.replace("mm", "mm:ss")
-                        : SettingsService.clockFormat)
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLarge
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                    color: Theme.text
-                }
-
-                Row {
-                    visible: ControlsService.topBattery
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: BatteryService.icon
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLarge
-                        color: Theme.text
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: `${BatteryService.percent}%`
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                        color: Theme.text
-                    }
-                }
+            Binding {
+                target: ControlsService
+                property: "topStrip"
+                when: presence.present
+                value: topRow
             }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-            }
-
-            TopButtons {
-                entries: ControlsService.topButtons
-                onRan: root.closed()
-                onPanelRequested: panel => root.panelRequested(panel)
-                onSettingsRequested: root.settingsRequested()
-            }
-        }
-
-        // Empty, it is there only while arranging: a place to click and fill.
-        Text {
-            anchors.centerIn: parent
-            visible: root.editing && !ControlsService.hasTop
-            text: Tr.t("The top row: click to choose its buttons")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.textMuted
-        }
-
-        // Outlined and chosen like a block while arranging.
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -3
-            visible: root.editing
-            radius: Theme.radiusMedium + 3
-            color: "transparent"
-            border.color: parent.chosen ? Theme.accent : Theme.hairline
-            border.width: parent.chosen ? 2 : 1
-        }
-
-        TapHandler {
-            enabled: root.editing
-            acceptedButtons: Qt.LeftButton
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: ControlsService.selected = parent.chosen ? "" : "top"
         }
     }
 
@@ -183,11 +91,20 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
 
+        // Closing the panel ends arranging too, so it never reopens still in
+        // that mode, swallowing clicks.
+        Presence {
+            id: presence
+            onBegan: root.forceActiveFocus()
+            onEnded: ControlsService.edit(false)
+        }
+
         // Published for the tray, which lives outside this panel and maps the
         // pointer into these cells.
         Binding {
             target: ControlsService
             property: "board"
+            when: presence.present
             value: surface
         }
 
@@ -209,7 +126,7 @@ ColumnLayout {
             onTapped: ControlsService.selected = ""
         }
 
-        // The cells, only while arranging.
+        // The empty cells, only while arranging.
         Loader {
             anchors.fill: parent
             active: root.editing
@@ -228,9 +145,7 @@ ColumnLayout {
 
             visible: root.editing && landing.showing
             radius: Theme.radiusMedium
-            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
-            border.color: Theme.accent
-            border.width: 2
+            color: Theme.accentTint
 
             onSpotChanged: {
                 if (!landing.spot) {
@@ -247,10 +162,10 @@ ColumnLayout {
                 landing.showing = true
             }
 
-            Behavior on x { id: slide; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on y { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on width { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on height { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
+            Behavior on x { id: slide; Move { duration: Theme.durationMedium } }
+            Behavior on y { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
+            Behavior on width { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
+            Behavior on height { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
         }
 
         // Keyed on block ids rather than rows: a Repeater given a new array
@@ -275,17 +190,28 @@ ColumnLayout {
             anchors.fill: parent
             z: 5
             active: root.editing && ControlsService.selected !== ""
-                && ControlsService.selected !== "top"
             sourceComponent: BlockInspector { board: surface }
         }
 
-        // The top row's, under it at the right.
-        Loader {
-            anchors.right: parent.right
-            y: 0
-            z: 5
-            active: root.editing && ControlsService.selected === "top"
-            sourceComponent: TopRowInspector { limit: surface.height }
+        // Both edges pull, since it grows on both sides alike.
+        Repeater {
+            model: root.editing ? [true, false] : []
+
+            EdgeGrip {
+                required property bool modelData
+
+                x: modelData ? -Theme.panelPadding : surface.width
+                y: (surface.height - height) / 2
+                board: surface
+            }
+        }
+
+        EdgeGrip {
+            visible: root.editing
+            foot: true
+            x: (surface.width - width) / 2
+            y: surface.height
+            board: surface
         }
     }
 
@@ -298,15 +224,17 @@ ColumnLayout {
 
                 Rectangle {
                     required property int index
+                    readonly property int column: index % ControlsService.columns
+                    readonly property int row: Math.floor(index / ControlsService.columns)
 
-                    x: ControlsService.offsetX(index % ControlsService.columns)
-                    y: ControlsService.offsetY(Math.floor(index / ControlsService.columns))
+                    visible: !ControlsService.overlaps(column, row, "1x1", ControlsService.dragging)
+                    x: ControlsService.offsetX(column)
+                    y: ControlsService.offsetY(row)
                     width: Theme.centreCellWidth
                     height: Theme.centreCellHeight
-                    radius: Theme.radiusSmall
-                    color: "transparent"
-                    border.color: Theme.hairline
-                    border.width: 1
+                    radius: Theme.radiusMedium
+                    color: Theme.surfaceIn(QsWindow.window)
+                    opacity: 0.55
                 }
             }
         }

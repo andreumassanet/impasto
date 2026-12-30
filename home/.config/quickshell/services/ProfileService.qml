@@ -50,8 +50,6 @@ Singleton {
         return root.profiles.find(item => item.id === id) ?? null
     }
 
-    readonly property var current: root.entry(root.active)
-
     // What a profile holds right now: the live file for the one in use, the
     // snapshot for the rest.
     function settingsOf(id: string): var {
@@ -231,11 +229,11 @@ Singleton {
         if (typeof path !== "string" || path === "")
             return ""
         const expanded = path.startsWith("~/") ? root.home + path.slice(1) : path
-        const shipped = WallpaperService.wallpapers
-        if (shipped.some(item => item.path === expanded))
+        const kept = WallpaperService.collection
+        if (kept.some(item => item.path === expanded))
             return expanded
         const name = expanded.slice(expanded.lastIndexOf("/") + 1)
-        const same = shipped.find(item => item.path.endsWith("/" + name))
+        const same = kept.find(item => item.path.endsWith("/" + name))
         return same ? same.path : expanded
     }
 

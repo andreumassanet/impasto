@@ -25,7 +25,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -107,8 +107,6 @@ FocusScope {
         height: Math.floor(root.height)
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         // The range: a field of dots, painted once, so the board is a place
         // rather than an empty rectangle.

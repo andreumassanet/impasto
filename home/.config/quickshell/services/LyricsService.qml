@@ -13,8 +13,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-import "."
-
 // Asked for only while something on screen holds a subscribe(), and only
 // with the setting on: every lookup tells lrclib.net what is playing.
 Singleton {
@@ -46,10 +44,6 @@ Singleton {
     // Only timed lyrics have a line being sung.
     readonly property string currentText: root.available && root.synced && root.current >= 0
         ? root.lines[root.current].text : ""
-
-    // The line after it, for faces that show what is coming.
-    readonly property string nextText: root.available && root.synced
-        && root.current + 1 < root.lines.length ? root.lines[root.current + 1].text : ""
 
     // What a face says when there is no line to show, empty when there is
     // one (or the song has not reached its first line yet) and when nothing

@@ -12,50 +12,53 @@ import QtQuick.Layouts
 import Quickshell
 
 import "../theme"
+import "../components"
 
-// Each row is rendered in the family it names.
-Rectangle {
+// The installed families, each row set in the family it names, opening on the
+// one in use. Sits in a `SettingBlock`.
+ColumnLayout {
     id: root
 
     property var families: []
     property string current: ""
     property string sample: ""
-    property string warning: ""
 
     signal picked(string family)
-
-    // Sits in a `SettingBlock`, on the group's card.
-    color: "transparent"
-    clip: true
 
     // The stored value may be a comma-separated stack; the first entry is
     // the one selected.
     readonly property string preferred: root.current.split(",")[0].trim()
 
-    Text {
-        anchors.centerIn: parent
-        visible: root.families.length === 0
-        text: Tr.t("Reading installed fonts…")
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.textMuted
-    }
+    Item {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 1
-        spacing: 0
-        visible: root.families.length > 0
+        Text {
+            anchors.centerIn: parent
+            visible: root.families.length === 0
+            text: Tr.t("Reading installed fonts…")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.textMuted
+        }
 
         ListView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            id: list
+
+            anchors.fill: parent
             clip: true
             model: ScriptModel {
                 values: root.families
             }
             boundsBehavior: Flickable.StopAtBounds
-            currentIndex: root.families.indexOf(root.preferred)
+            onCountChanged: Qt.callLater(list.settle)
+            Component.onCompleted: Qt.callLater(list.settle)
+
+            function settle(): void {
+                const at = root.families.indexOf(root.preferred)
+                if (at >= 0)
+                    list.positionViewAtIndex(at, ListView.Center)
+            }
 
             delegate: Rectangle {
                 id: row
@@ -64,42 +67,46 @@ Rectangle {
                 readonly property bool active: row.modelData === root.preferred
 
                 width: ListView.view.width
-                height: 30
-                radius: Theme.radiusSmall
-                color: row.active ? Theme.islandSurfaceHover
-                    : (rowMouse.containsMouse ? Theme.islandBorder : Qt.alpha(Theme.islandBorder, 0))
+                height: 40
+                radius: Theme.radiusMedium - 6
+                color: row.active ? Theme.accentTint
+                    : rowMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                    : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 11
-                    anchors.rightMargin: 11
-                    spacing: 10
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    spacing: 14
 
                     Text {
+                        Layout.preferredWidth: row.width * 0.45
                         text: row.modelData
-                        font.family: row.modelData
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: row.active ? Theme.accent : Theme.text
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: root.sample
-                        font.family: row.modelData
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
                         elide: Text.ElideRight
+                        font.family: row.modelData
+                        font.pixelSize: Theme.fontSizeRegular
+                        font.weight: row.active ? Font.DemiBold : Font.Normal
+                        color: Theme.text
                     }
 
                     Text {
-                        visible: row.active
-                        text: "󰄬"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 12
-                        color: Theme.accent
+                        Layout.fillWidth: true
+                        text: root.sample
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        font.family: row.modelData
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: row.active ? Theme.accentInk : Theme.textMuted
+                    }
+
+                    // Keeps its place, so the samples line up.
+                    Icon {
+                        opacity: row.active ? 1 : 0
+                        name: "check"
+                        size: Theme.iconSmall
+                        color: Theme.accentInk
                     }
                 }
 
@@ -110,24 +117,6 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.picked(row.modelData)
                 }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: root.warning === "" ? 0 : 24
-            visible: root.warning !== ""
-            radius: Theme.radiusSmall
-            color: Theme.islandSurfaceHover
-
-            Text {
-                anchors.fill: parent
-                anchors.leftMargin: 11
-                verticalAlignment: Text.AlignVCenter
-                text: root.warning
-                font.family: Theme.fontFamily
-                font.pixelSize: 9
-                color: Theme.yellow
             }
         }
     }

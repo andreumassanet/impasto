@@ -110,6 +110,9 @@ Singleton {
             const [device, ...name] = String(event.data).split(",")
             if (root.keyboard === "" || device === root.keyboard)
                 root.layout = name.join(",")
+            // Not one of those read: the configured ones have changed since.
+            if (root.activeIndex < 0)
+                root.refresh()
         }
     }
 }

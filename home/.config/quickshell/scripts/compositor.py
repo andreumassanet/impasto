@@ -458,20 +458,13 @@ def main():
         sys.exit(1)
     elif action == "get":
         print(json.dumps({option: get(option, kind) for option, kind in OPTIONS}))
-    elif action in ("set", "apply"):
-        if action == "set" and len(sys.argv) >= 4:
-            wanted = {sys.argv[2]: sys.argv[3]}
-        elif action == "apply" and len(sys.argv) >= 3:
-            try:
-                wanted = json.loads(sys.argv[2])
-            except ValueError:
-                sys.stderr.write("apply takes a JSON object of option -> value\n")
-                sys.exit(1)
-            if not isinstance(wanted, dict):
-                sys.stderr.write("apply takes a JSON object of option -> value\n")
-                sys.exit(1)
-        else:
-            sys.stderr.write("Usage: compositor.py set <option> <value>\n")
+    elif action == "apply":
+        try:
+            wanted = json.loads(sys.argv[2])
+        except (IndexError, ValueError):
+            wanted = None
+        if not isinstance(wanted, dict):
+            sys.stderr.write("apply takes a JSON object of option -> value\n")
             sys.exit(1)
 
         chunks = []
@@ -495,7 +488,7 @@ def main():
         sys.exit(0)
     else:
         sys.stderr.write(
-            "Usage: compositor.py get | set <option> <value> | apply <json>"
+            "Usage: compositor.py get | apply <json>"
             " | layouts | cursor <#rrggbb|palette> <size> [--seed]"
             " | available plugin:<name>:<option>\n")
         sys.exit(1)

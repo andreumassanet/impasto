@@ -13,6 +13,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import "../theme"
+
 // Backs the packages panel. Everything here is read-only (`packages.py` for
 // installed packages and search, `UpdatesService` for pending updates).
 // Install, Remove and Update run in a terminal so pacman's prompts, the
@@ -25,12 +27,21 @@ Singleton {
 
     // ── PANEL ───────────────────────────────────────────────────────────────
     //
-    // Declared sizes: the field, the rows and the footer.
-    readonly property int panelWidth: 820
-    readonly property int panelHeight: 560
-    readonly property int fieldHeight: 36
-    readonly property int rowHeight: 46
-    readonly property int footerHeight: 30
+    // Declared sizes: the field, then the rows and a footer once there is
+    // something to list. Find is the field alone until it has a search.
+    readonly property int panelWidth: Theme.panelWide
+    readonly property int panelHeight: Theme.panelTop + root.fieldHeight + Theme.panelPadding
+        + (root.listing ? Theme.panelGap + root.listed * root.rowHeight : 0)
+        + (root.footed ? Theme.panelGap + root.footerHeight : 0)
+    readonly property int fieldHeight: Theme.searchHeight
+    readonly property int rowHeight: Theme.resultHeight
+    readonly property int footerHeight: Theme.controlHeight
+
+    readonly property bool listing: root.view !== "find" || root.term.length >= 2
+    // By the updates there are, not by those the filter leaves.
+    readonly property int listed: root.view === "updates"
+        ? Math.max(3, Math.min(8, UpdatesService.count)) : 8
+    readonly property bool footed: root.view !== "find" || (root.listing && root.offline)
 
     // The view persists between openings; the query does not, so a stale
     // filter never hides rows.
@@ -41,9 +52,9 @@ Singleton {
     property string installedFilter: "mine"
 
     readonly property var views: [
-        { id: "updates",   label: "Updates" },
-        { id: "installed", label: "Installed" },
-        { id: "find",      label: "Find" }
+        { id: "updates",   label: "Updates", icon: "update" },
+        { id: "installed", label: "Installed", icon: "package" },
+        { id: "find",      label: "Find", icon: "search" }
     ]
 
     function step(delta: int): void {
@@ -57,9 +68,6 @@ Singleton {
     property bool loading: false
     property var installed: []
     property string helper: ""
-
-    readonly property int mineCount: root.installed.filter(row => row.explicit).length
-    readonly property int aurCount: root.installed.filter(row => row.aur).length
 
     function load(): void {
         if (root.loading)
@@ -95,11 +103,8 @@ Singleton {
 
     property var found: []
     property string foundTerm: ""
-    property int foundRepos: 0
-    property int foundAur: 0
-    // "ok", "prefix" (the AUR matched too much and answered the names that
-    // start with it), "offline", or "short" (under two letters).
-    property string foundNote: ""
+    // The AUR did not answer the last search.
+    property bool offline: false
     property bool searching: false
 
     readonly property string term: root.query.trim().toLowerCase()
@@ -123,7 +128,7 @@ Singleton {
         if (root.term.length < 2) {
             root.found = []
             root.foundTerm = root.term
-            root.foundNote = root.term === "" ? "" : "short"
+            root.offline = false
             return
         }
         // Replaces any search in flight; late answers for an old term are
@@ -150,9 +155,7 @@ Singleton {
                     return
                 root.found = report.results ?? []
                 root.foundTerm = report.term
-                root.foundRepos = report.repos ?? 0
-                root.foundAur = report.aurCount ?? 0
-                root.foundNote = report.aur ?? ""
+                root.offline = report.offline === true
             }
         }
     }

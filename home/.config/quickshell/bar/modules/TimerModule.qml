@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
@@ -23,13 +22,12 @@ Item {
 
     property bool compact: false
 
-    // The duration Start will use, seeded from the last run so restarting is
-    // one click.
+    // The duration Start will use.
     property int hours: 0
     property int minutes: 5
     property int seconds: 0
 
-    // The countdown Start would begin, shown on the idle ring.
+    // The countdown Start would begin, shown while idle.
     readonly property string preview: {
         const pad = value => value < 10 ? `0${value}` : `${value}`
         if (root.hours > 0)
@@ -55,7 +53,6 @@ Item {
 
         Item {
             TimerWidget {
-                id: mark
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 size: Theme.capsuleHeight
@@ -63,134 +60,114 @@ Item {
         }
     }
 
-    // The ring is the mark and the time the figure. Idle, the first row sets
-    // the duration; running, it is the share left. The controls are the
-    // second.
     Component {
         id: detail
 
         ModuleCard {
-            title: TimerService.running ? (TimerService.label || Tr.t("Countdown")) : Tr.t("Timer")
+            id: card
+
+            title: TimerService.running ? (TimerService.label || Tr.t("Countdown")) : Tr.t("Set a countdown")
             subtitle: {
                 if (!TimerService.running)
-                    return Tr.t("Set a countdown")
-                return TimerService.paused ? Tr.t("Held") : Tr.t("Running")
+                    return ""
+                return TimerService.paused ? Tr.t("Held")
+                    : Tr.t("ends %1").arg(Tr.date(new Date(TimerService.endsAt), "HH:mm"))
             }
             figure: TimerService.running ? TimerService.display : root.preview
             figureColor: TimerService.paused ? Theme.textMuted : Theme.text
 
-            mark: TimerWidget {
+            mark: RingIndicator {
                 anchors.fill: parent
-                size: Theme.cardMark
-                thickness: 3
+                thickness: Theme.cardGaugeLine
+                progress: TimerService.running ? TimerService.progress : 0
+                fillColor: TimerService.tint
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: TimerService.paused ? "pause" : "timer"
+                    size: 40
+                    active: TimerService.running
+                    color: TimerService.running && !TimerService.paused ? TimerService.tint : Theme.textMuted
+                }
             }
 
-            CardLimit {
-                visible: TimerService.running
-                name: Tr.t("Time left")
-                fraction: TimerService.progress
-                tint: TimerService.tint
-                note: TimerService.paused
-                    ? Tr.t("held") : Tr.t("ends %1").arg(Tr.date(new Date(TimerService.endsAt), "HH:mm"))
-            }
-
-            // A RowLayout so the three fields split the card's width.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
+            Rise {
+                order: 1
                 visible: !TimerService.running
-                spacing: 9
+                width: parent.width
+                height: Theme.controlHeight
 
-                Stepper {
-                    Layout.fillWidth: true
-                    value: root.hours
-                    maximum: 23
-                    unit: "h"
-                    implicitWidth: 40
-                    implicitHeight: Theme.cardRow
-                    onChanged: value => root.hours = value
-                }
+                Row {
+                    spacing: Theme.panelGap
 
-                Stepper {
-                    Layout.fillWidth: true
-                    value: root.minutes
-                    maximum: 59
-                    unit: "m"
-                    implicitWidth: 40
-                    implicitHeight: Theme.cardRow
-                    onChanged: value => root.minutes = value
-                }
+                    Repeater {
+                        model: [
+                            { unit: "h", maximum: 23, part: "hours" },
+                            { unit: "m", maximum: 59, part: "minutes" },
+                            { unit: "s", maximum: 59, part: "seconds" }
+                        ]
 
-                Stepper {
-                    Layout.fillWidth: true
-                    value: root.seconds
-                    maximum: 59
-                    unit: "s"
-                    implicitWidth: 40
-                    implicitHeight: Theme.cardRow
-                    onChanged: value => root.seconds = value
-                }
-            }
+                        Stepper {
+                            required property var modelData
 
-            // Idle: Start and Clear share the row. Running: Hold takes the
-            // spare width and Restart and Stop stay square, icon only.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
-                spacing: 9
-
-                PillButton {
-                    Layout.fillWidth: true
-                    // Zero preferred width so the buttons split the row
-                    // evenly regardless of their labels.
-                    Layout.preferredWidth: 0
-                    text: {
-                        if (!TimerService.running)
-                            return Tr.tIn("timer", "Start")
-                        return TimerService.paused ? Tr.t("Resume") : Tr.t("Hold")
-                    }
-                    icon: {
-                        if (!TimerService.running)
-                            return "󰐊"
-                        return TimerService.paused ? "󰐊" : "󰏤"
-                    }
-                    active: !TimerService.running || TimerService.paused
-                    enabled: TimerService.running || root.pending > 0
-                    implicitWidth: 88
-                    implicitHeight: Theme.cardRow
-                    onClicked: {
-                        if (TimerService.running)
-                            TimerService.toggle()
-                        else
-                            TimerService.start(root.pending)
-                    }
-                }
-
-                PillButton {
-                    Layout.fillWidth: !TimerService.running
-                    Layout.preferredWidth: TimerService.running ? 46 : 0
-                    text: TimerService.running ? "" : Tr.t("Clear")
-                    icon: "󰜉"
-                    implicitWidth: 46
-                    implicitHeight: Theme.cardRow
-                    onClicked: {
-                        if (TimerService.running)
-                            TimerService.restart()
-                        else {
-                            root.hours = 0
-                            root.minutes = 0
-                            root.seconds = 0
+                            width: (card.width - 2 * Theme.panelGap) / 3
+                            height: Theme.controlHeight
+                            value: root[modelData.part]
+                            maximum: modelData.maximum
+                            unit: modelData.unit
+                            onChanged: value => root[modelData.part] = value
                         }
                     }
                 }
+            }
 
-                PillButton {
-                    Layout.preferredWidth: 46
-                    visible: TimerService.running
-                    icon: "󰓛"
-                    implicitWidth: 46
-                    implicitHeight: Theme.cardRow
-                    onClicked: TimerService.cancel()
+            // Hold or Start takes the spare width; the rest are round.
+            Rise {
+                order: 2
+                width: parent.width
+                height: Theme.controlHeight
+
+                Row {
+                    spacing: Theme.panelGap
+
+                    PillButton {
+                        width: card.width - (TimerService.running ? 2 : 1) * (Theme.controlHeight + Theme.panelGap)
+                        height: Theme.controlHeight
+                        text: {
+                            if (!TimerService.running)
+                                return Tr.tIn("timer", "Start")
+                            return TimerService.paused ? Tr.t("Resume") : Tr.t("Hold")
+                        }
+                        icon: TimerService.running && !TimerService.paused ? "pause" : "play"
+                        active: !TimerService.running || TimerService.paused
+                        enabled: TimerService.running || root.pending > 0
+                        onClicked: {
+                            if (TimerService.running)
+                                TimerService.toggle()
+                            else
+                                TimerService.start(root.pending)
+                        }
+                    }
+
+                    // Running, it starts over; idle, it clears the fields.
+                    RoundButton {
+                        icon: "restart"
+                        onClicked: {
+                            if (TimerService.running)
+                                TimerService.restart()
+                            else {
+                                root.hours = 0
+                                root.minutes = 0
+                                root.seconds = 0
+                            }
+                        }
+                    }
+
+                    RoundButton {
+                        visible: TimerService.running
+                        icon: "stop"
+                        onClicked: TimerService.cancel()
+                    }
                 }
             }
         }

@@ -8,38 +8,32 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../theme"
 
-// A reading that is not a share: a wattage, a count, a place. Monospaced, so
-// digits do not shift as it changes.
-RowLayout {
+// A reading that is not a share: a wattage, a count, a place. The value goes
+// under its name, or, `beside` it, at the end of a shorter row.
+JoinedRow {
     id: root
 
     property string name: ""
     property string value: ""
-    property color valueColor: Theme.text
+    property bool beside: false
 
-    Layout.fillWidth: true
-    Layout.preferredHeight: Theme.cardRow
-    spacing: 10
+    width: parent ? parent.width : 0
+    interactive: false
+    title: root.name
+    detail: root.beside ? "" : root.value
 
     Text {
-        Layout.fillWidth: true
-        text: root.name
+        visible: root.beside
+        width: visible ? Math.min(implicitWidth, root.width / 2) : 0
+        text: root.value
         elide: Text.ElideRight
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
-        color: Theme.textMuted
-    }
-
-    Text {
-        Layout.maximumWidth: 260
-        text: root.value
-        elide: Text.ElideLeft
-        font.family: Theme.fontMono
-        font.pixelSize: Theme.fontSizeSmall
-        color: root.valueColor
+        font.weight: Font.DemiBold
+        font.features: ({ "tnum": 1 })
+        color: Theme.text
     }
 }

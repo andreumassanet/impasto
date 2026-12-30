@@ -56,7 +56,7 @@ Card {
     readonly property string cpu:
         StatsService.cpuModel.replace(/\((R|TM)\)/g, "").replace(/\s+/g, " ").trim()
 
-    Component.onCompleted: MachineService.refresh()
+    Presence { onBegan: MachineService.refresh() }
 
     // One greeting line: glyph and key in the accent, then the value. Keys are
     // padded to the longest so values line up. `note` is a second value that
@@ -73,11 +73,18 @@ Card {
         visible: line.value !== ""
         spacing: 0
 
+        Icon {
+            Layout.rightMargin: 6
+            name: line.icon
+            size: root.type + 2
+            color: Theme.accentInk
+        }
+
         Text {
-            text: `${line.icon} ${line.key.padEnd(6)}  `
+            text: `${line.key.padEnd(6)}  `
             font.family: Theme.fontMono
             font.pixelSize: root.type
-            color: Theme.accent
+            color: Theme.accentInk
         }
 
         Text {
@@ -104,7 +111,8 @@ Card {
     // `user@host` with the `@` muted.
     component Title: Text {
         textFormat: Text.StyledText
-        text: `<font color="${Theme.accent}">󰣇</font> ${root.title}`
+        // The square has no room for the distribution's mark.
+        text: root.wide || root.tall ? `<font color="${Theme.accentInk}">󰣇</font> ${root.title}` : root.title
         elide: Text.ElideRight
         font.family: Theme.fontMono
         font.pixelSize: root.type
@@ -163,15 +171,23 @@ Card {
             horizontalAlignment: Text.AlignHCenter
         }
 
-        Text {
-            width: parent.width
-            textFormat: Text.StyledText
-            text: `<font color="${Theme.accent}">󰅐</font> ${root.uptime}`
-            elide: Text.ElideRight
-            horizontalAlignment: Text.AlignHCenter
-            font.family: Theme.fontMono
-            font.pixelSize: root.type
-            color: Theme.text
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 5
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "clock"
+                size: root.type + 2
+                color: Theme.accentInk
+            }
+
+            Text {
+                text: root.uptime
+                font.family: Theme.fontMono
+                font.pixelSize: root.type
+                color: Theme.text
+            }
         }
 
         Daubs {
@@ -200,11 +216,11 @@ Card {
 
             Title { Layout.fillWidth: true }
             Line { Layout.fillWidth: true; icon: "󰣇"; key: "os"; value: MachineService.os }
-            Line { Layout.fillWidth: true; icon: "󰒓"; key: "kernel"; value: MachineService.kernel }
-            Line { Layout.fillWidth: true; icon: "󰅐"; key: "uptime"; value: root.uptime }
+            Line { Layout.fillWidth: true; icon: "settings"; key: "kernel"; value: MachineService.kernel }
+            Line { Layout.fillWidth: true; icon: "clock"; key: "uptime"; value: root.uptime }
             Line {
                 Layout.fillWidth: true
-                icon: "󰏗"
+                icon: "package"
                 key: "pkgs"
                 value: MachineService.packages === null ? "" : String(MachineService.packages)
             }
@@ -212,11 +228,18 @@ Card {
             RowLayout {
                 spacing: 0
 
+                Icon {
+                    Layout.rightMargin: 6
+                    name: "palette"
+                    size: root.type + 2
+                    color: Theme.accentInk
+                }
+
                 Text {
-                    text: `󰏘 ${"colors".padEnd(6)}  `
+                    text: `${"colors".padEnd(6)}  `
                     font.family: Theme.fontMono
                     font.pixelSize: root.type
-                    color: Theme.accent
+                    color: Theme.accentInk
                 }
 
                 Daubs { Layout.alignment: Qt.AlignVCenter }
@@ -266,9 +289,9 @@ Card {
                 Title { Layout.fillWidth: true }
                 Hairline { Layout.topMargin: 2; Layout.bottomMargin: 2 }
                 Line { Layout.fillWidth: true; icon: "󰣇"; key: "os"; value: MachineService.os }
-                Line { Layout.fillWidth: true; icon: "󰒓"; key: "kernel"; value: MachineService.kernel }
-                Line { Layout.fillWidth: true; icon: "󰖳"; key: "wm"; value: MachineService.wm }
-                Line { Layout.fillWidth: true; icon: "󰆍"; key: "shell"; value: MachineService.shell }
+                Line { Layout.fillWidth: true; icon: "settings"; key: "kernel"; value: MachineService.kernel }
+                Line { Layout.fillWidth: true; icon: "windows"; key: "wm"; value: MachineService.wm }
+                Line { Layout.fillWidth: true; icon: "terminal"; key: "shell"; value: MachineService.shell }
             }
         }
 
@@ -276,7 +299,7 @@ Card {
 
         Line {
             Layout.fillWidth: true
-            icon: "󰘚"
+            icon: "cpu"
             key: "cpu"
             value: root.cpu
             note: StatsService.ready ? `${Math.round(StatsService.cpu)}%` : ""
@@ -284,7 +307,7 @@ Card {
 
         Line {
             Layout.fillWidth: true
-            icon: "󰋊"
+            icon: "disk"
             key: "disk"
             value: root.disk
                 ? `${StatsService.bytes(root.disk.used, 0)} / ${StatsService.bytes(root.disk.total, 0)}`
@@ -296,7 +319,7 @@ Card {
 
         Line {
             Layout.fillWidth: true
-            icon: "󰍛"
+            icon: "memory"
             key: "mem"
             value: StatsService.memoryTotal > 0
                 ? `${StatsService.bytes(StatsService.memoryUsed)} / ${StatsService.bytes(StatsService.memoryTotal)}`
@@ -308,23 +331,30 @@ Card {
 
         Line {
             Layout.fillWidth: true
-            icon: "󰏗"
+            icon: "package"
             key: "pkgs"
             value: MachineService.packages === null ? "" : String(MachineService.packages)
         }
 
         Hairline {}
 
-        Line { Layout.fillWidth: true; icon: "󰅐"; key: "uptime"; value: root.uptime }
+        Line { Layout.fillWidth: true; icon: "clock"; key: "uptime"; value: root.uptime }
 
         RowLayout {
             spacing: 0
 
+            Icon {
+                Layout.rightMargin: 6
+                name: "palette"
+                size: root.type + 2
+                color: Theme.accentInk
+            }
+
             Text {
-                text: `󰏘 ${"colors".padEnd(6)}  `
+                text: `${"colors".padEnd(6)}  `
                 font.family: Theme.fontMono
                 font.pixelSize: root.type
-                color: Theme.accent
+                color: Theme.accentInk
             }
 
             Daubs {

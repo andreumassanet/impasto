@@ -12,25 +12,24 @@ import QtQuick.Dialogs
 import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 
 import "../theme"
 import "../services"
 import "../components"
 import "../lock"
 
-// The lock screen, face unlock and the idle policy, a part each. The shell locks through
-// ext-session-lock and shows the blurred desktop behind the lock. The blur
-// slider previews over the wallpaper, since the lock's own capture of the
-// screen only exists once locked.
+// The lock screen, face unlock and the idle policy, a part each. The shell
+// locks through ext-session-lock and shows the blurred desktop behind the
+// lock. The stage pictures the lock over the wallpaper, since the lock's own
+// capture of the screen only exists once locked.
 SettingsSection {
     id: root
 
     // The visible part; set by `SettingsPanel`.
     property string tab: ""
 
-    // One line on face unlock: what is missing, what is happening, or how
-    // many faces there are.
+    // One line on face unlock: what is missing, what is happening, or where
+    // it works.
     readonly property string faceReading: {
         if (!FaceService.known)
             return Tr.t("Checking…")
@@ -51,11 +50,10 @@ SettingsSection {
         case "too dark": return Tr.t("Too dark for the camera")
         case "failed": return Tr.t("The face was not added")
         }
-        const count = FaceService.faces.length
         if (!FaceService.listed)
             return ""
-        return count === 0 ? Tr.t("No face yet")
-            : Tr.t(count === 1 ? "%1 face" : "%1 faces").arg(count)
+        return FaceService.faces.length === 0 ? Tr.t("No face yet")
+            : Tr.t("On the lock screen; everywhere else asks for the password")
     }
 
     FileDialog {
@@ -77,30 +75,121 @@ SettingsSection {
         visible: root.tab === "lock"
         spacing: root.spacing
 
+        // Each tile is the lock's own clock, drawn small over the wallpaper.
+        SettingGroup {
+            SettingTiles {
+                subject: Tr.t("Clock")
+
+                Repeater {
+                    model: [
+                        { id: "stacked", label: "Stacked" },
+                        { id: "inline", label: "Inline" },
+                        { id: "flip", label: "Flip" }
+                    ]
+
+                    PreviewTile {
+                        id: clockTile
+
+                        required property var modelData
+
+                        stageHeight: 92
+                        caption: Tr.t(clockTile.modelData.label)
+                        selected: SettingsService.lockClock === clockTile.modelData.id
+                        onPicked: SettingsService.set("lockClock", clockTile.modelData.id)
+
+                        Image {
+                            id: clockGround
+
+                            anchors.fill: parent
+                            source: WallpaperService.currentWallpaper
+                                ? `file://${WallpaperService.currentWallpaper}` : ""
+                            fillMode: Image.PreserveAspectCrop
+                            visible: false
+                            asynchronous: true
+                            sourceSize.width: 320
+                        }
+
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: clockGround
+                            visible: clockGround.status === Image.Ready
+                            blurEnabled: true
+                            blur: 1
+                            blurMax: 16
+                        }
+
+                        LockClock {
+                            anchors.centerIn: parent
+                            style: clockTile.modelData.id
+                            at: new Date(2026, 0, 1, 9, 41)
+                            scale: clockTile.modelData.id === "stacked" ? 0.14
+                                : clockTile.modelData.id === "flip" ? 0.14 : 0.18
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                label: Tr.t("Music")
+                reading: SettingsService.lockMusic === "lyrics" && !SettingsService.lyrics
+                    ? Tr.t("Looking up lyrics is off, on Modules") : ""
+
+                SegmentedControl {
+                    options: [
+                        { id: "off", label: Tr.t("Nothing") },
+                        { id: "player", label: Tr.t("The player") },
+                        { id: "lyrics", label: Tr.t("With lyrics") }
+                    ]
+                    current: SettingsService.lockMusic
+                    onSelected: id => SettingsService.set("lockMusic", id)
+                }
+            }
+
+            SettingRow {
+                label: Tr.t("Background")
+                reading: SettingsService.lockMusicGround === "cover"
+                    ? Tr.t("The desktop when nothing plays") : ""
+
+                SegmentedControl {
+                    options: [
+                        { id: "cover", label: Tr.t("The cover") },
+                        { id: "desktop", label: Tr.t("The desktop") },
+                        { id: "wallpaper", label: Tr.t("The wallpaper") }
+                    ]
+                    current: SettingsService.lockMusicGround
+                    onSelected: id => SettingsService.set("lockMusicGround", id)
+                }
+            }
+
+            SettingSlider {
+                label: Tr.t("Blur")
+                value: SettingsService.lockBlur
+                from: 8
+                to: 64
+                unit: " px"
+                onMoved: value => SettingsService.set("lockBlur", Math.round(value))
+            }
+        }
+
         SettingGroup {
             title: Tr.t("You")
-            note: Tr.t("Your account's name and picture, on the lock and login screens.")
-            hint: Tr.t("The name is your account's full name, and the picture is kept where the login screen reads it too, made square. Click the picture or drop an image on the card to change it.")
 
             // Click the picture to choose a file, or drop an image on the row.
             Item {
-                Layout.fillWidth: true
-                implicitHeight: 72
+                id: portrait
 
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: Theme.radiusMedium
-                    color: Theme.islandSurfaceHover
-                    border.color: Theme.accent
-                    border.width: 1
-                    visible: drop.containsDrag
-                }
+                readonly property string subject: Tr.t("Picture")
+                property bool found: false
+
+                Layout.fillWidth: true
+                implicitHeight: 76
+
+                SettingGround { lit: portrait.found || drop.containsDrag }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
+                    anchors.leftMargin: Theme.rowPadding
+                    anchors.rightMargin: Theme.rowPadding
                     spacing: 16
 
                     Item {
@@ -122,14 +211,12 @@ SettingsSection {
                             opacity: faceMouse.containsMouse ? 1 : 0
 
                             Behavior on opacity {
-                                NumberAnimation { duration: Theme.durationFast }
+                                Fade { duration: Theme.durationFast }
                             }
 
-                            Text {
+                            Icon {
                                 anchors.centerIn: parent
-                                text: "󰄄"
-                                font.family: Theme.fontMono
-                                font.pixelSize: 16
+                                name: "camera"
                                 color: Theme.scrimText
                             }
                         }
@@ -164,10 +251,15 @@ SettingsSection {
 
                     PillButton {
                         Layout.alignment: Qt.AlignVCenter
+                        text: Tr.t("Choose…")
+                        enabled: AccountService.busy === ""
+                        onClicked: picker.open()
+                    }
+
+                    PillButton {
+                        Layout.alignment: Qt.AlignVCenter
                         text: Tr.t("Clear")
-                        icon: "󰜉"
-                        implicitWidth: 92
-                        implicitHeight: 30
+                        icon: "trash"
                         visible: SettingsService.userAvatar !== ""
                             || (AccountService.shared && AccountService.systemAvatar !== "")
                         enabled: AccountService.busy === ""
@@ -190,7 +282,7 @@ SettingsSection {
             }
 
             // The account's full name where AccountsService can change it;
-            // otherwise a name for the lock screen alone, as before.
+            // otherwise a name for the lock screen alone.
             SettingField {
                 label: Tr.t("Name")
                 placeholder: AccountService.user
@@ -203,359 +295,6 @@ SettingsSection {
                 onEdited: text => AccountService.setName(text)
             }
         }
-
-        // Each tile is the lock's own clock, drawn small over the wallpaper.
-        SettingGroup {
-            title: Tr.t("Clock")
-            note: Tr.t("The login screen always draws it stacked.")
-            hint: Tr.t("The login screen runs before anyone has signed in, so it cannot read your settings.")
-
-            SettingTiles {
-                label: Tr.t("Style")
-
-                Repeater {
-                    model: [
-                        { id: "stacked", label: "Stacked" },
-                        { id: "inline", label: "Inline" },
-                        { id: "flip", label: "Flip" }
-                    ]
-
-                    PreviewTile {
-                        id: clockTile
-
-                        required property var modelData
-
-                        stageHeight: 120
-                        caption: Tr.t(clockTile.modelData.label)
-                        selected: SettingsService.lockClock === clockTile.modelData.id
-                        onPicked: SettingsService.set("lockClock", clockTile.modelData.id)
-
-                        Image {
-                            id: clockGround
-
-                            anchors.fill: parent
-                            source: WallpaperService.currentWallpaper
-                                ? `file://${WallpaperService.currentWallpaper}` : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: false
-                            asynchronous: true
-                            sourceSize.width: 320
-                        }
-
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: clockGround
-                            visible: clockGround.status === Image.Ready
-                            blurEnabled: true
-                            blur: 1
-                            blurMax: 16
-                        }
-
-                        LockClock {
-                            anchors.centerIn: parent
-                            style: clockTile.modelData.id
-                            at: new Date(2026, 0, 1, 9, 41)
-                            scale: clockTile.modelData.id === "stacked" ? 0.17
-                                : clockTile.modelData.id === "flip" ? 0.16 : 0.2
-                        }
-                    }
-                }
-            }
-        }
-
-        // What is playing, on the lock. Each tile is the lock drawn small:
-        // the clock, and under it nothing, the cover, or the cover and lines.
-        SettingGroup {
-            title: Tr.t("Music")
-            note: Tr.t("Only while something is playing.")
-            hint: Tr.t("The lyrics follow the Lyrics switch on the Modules page, and are looked up on lrclib.net.")
-
-            SettingTiles {
-                label: Tr.t("Show")
-
-                Repeater {
-                    model: [
-                        { id: "off", label: "Nothing" },
-                        { id: "player", label: "The player" },
-                        { id: "lyrics", label: "With lyrics" }
-                    ]
-
-                    PreviewTile {
-                        id: musicTile
-
-                        required property var modelData
-
-                        stageHeight: 120
-                        caption: Tr.t(musicTile.modelData.label)
-                        selected: SettingsService.lockMusic === musicTile.modelData.id
-                        onPicked: SettingsService.set("lockMusic", musicTile.modelData.id)
-
-                        Image {
-                            id: musicGround
-
-                            anchors.fill: parent
-                            source: WallpaperService.currentWallpaper
-                                ? `file://${WallpaperService.currentWallpaper}` : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: false
-                            asynchronous: true
-                            sourceSize.width: 320
-                        }
-
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: musicGround
-                            visible: musicGround.status === Image.Ready
-                            blurEnabled: true
-                            blur: 1
-                            blurMax: 16
-                        }
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: musicTile.modelData.id === "off" ? 38 : 10
-                            text: "9:41"
-                            font.family: Theme.fontDisplay
-                            font.pixelSize: musicTile.modelData.id === "off" ? 30 : 16
-                            font.weight: Font.Bold
-                            color: Theme.text
-                        }
-
-                        Row {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 44
-                            visible: musicTile.modelData.id !== "off"
-                            spacing: 10
-
-                            Rectangle {
-                                width: 44
-                                height: 44
-                                radius: 8
-                                color: Theme.accent
-                            }
-
-                            Column {
-                                visible: musicTile.modelData.id === "lyrics"
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 5
-
-                                Repeater {
-                                    model: [0.35, 1, 0.35]
-
-                                    Rectangle {
-                                        required property real modelData
-                                        required property int index
-
-                                        width: index === 1 ? 52 : 40
-                                        height: 4
-                                        radius: 2
-                                        color: Theme.text
-                                        opacity: modelData
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        SettingGroup {
-            title: Tr.t("Background")
-            note: Tr.t("Just enough to make the text underneath unreadable.")
-            hint: Tr.t("The preview uses the wallpaper, since the lock screen's own capture is taken when it locks. It applies the same blur with the capsule on top, so you can judge how it reads.")
-
-            // The lock drawn small three ways: the cover playing now as a wash
-            // (a stand-in wash when nothing plays), the desktop with its
-            // windows, and the bare wallpaper.
-            SettingTiles {
-                label: Tr.t("Behind it")
-                reading: SettingsService.lockMusicGround === "wallpaper"
-                    ? Tr.t("Nothing that was open shows")
-                    : SettingsService.lockMusicGround === "cover"
-                    ? Tr.t("The cover while music plays, otherwise the desktop")
-                    : Tr.t("The screen as it was, blurred")
-
-                Repeater {
-                    model: [
-                        { id: "cover", label: "The cover" },
-                        { id: "desktop", label: "The desktop" },
-                        { id: "wallpaper", label: "The wallpaper" }
-                    ]
-
-                    PreviewTile {
-                        id: groundTile
-
-                        required property var modelData
-
-                        readonly property bool onCover: groundTile.modelData.id === "cover"
-                        readonly property bool withWindows: groundTile.modelData.id === "desktop"
-
-                        stageHeight: 120
-                        caption: Tr.t(groundTile.modelData.label)
-                        selected: SettingsService.lockMusicGround === groundTile.modelData.id
-                        onPicked: SettingsService.set("lockMusicGround", groundTile.modelData.id)
-
-                        // What the lock blurs: the wallpaper, with two windows
-                        // on it for the desktop; the cover for the cover.
-                        Item {
-                            id: scene
-
-                            anchors.fill: parent
-                            visible: false
-                            layer.enabled: true
-
-                            Image {
-                                id: behind
-
-                                anchors.fill: parent
-                                visible: !groundTile.onCover
-                                source: WallpaperService.currentWallpaper
-                                    ? `file://${WallpaperService.currentWallpaper}` : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                sourceSize.width: 320
-                            }
-
-                            Repeater {
-                                model: groundTile.withWindows
-                                    ? [Qt.rect(0.08, 0.14, 0.5, 0.62), Qt.rect(0.46, 0.3, 0.46, 0.56)] : []
-
-                                Rectangle {
-                                    required property rect modelData
-
-                                    x: modelData.x * scene.width
-                                    y: modelData.y * scene.height
-                                    width: modelData.width * scene.width
-                                    height: modelData.height * scene.height
-                                    radius: Theme.radiusSmall
-                                    color: Theme.surface
-                                    border.color: Theme.border
-                                    border.width: 1
-                                }
-                            }
-
-                            // With nothing playing, the accent stands in for
-                            // the cover's colours.
-                            Rectangle {
-                                anchors.fill: parent
-                                visible: groundTile.onCover
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: Theme.red }
-                                    GradientStop { position: 0.5; color: Theme.accent }
-                                    GradientStop { position: 1; color: Theme.yellow }
-                                }
-                            }
-
-                            Image {
-                                anchors.fill: parent
-                                visible: groundTile.onCover && status === Image.Ready
-                                source: groundTile.onCover ? MediaService.artUrl : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                sourceSize.width: 48
-                            }
-                        }
-
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: scene
-                            blurEnabled: true
-                            blur: 1
-                            blurMax: groundTile.onCover ? 32 : 16
-                            brightness: groundTile.onCover ? -0.28 : -0.05
-                            saturation: groundTile.onCover ? 0.25 : 0
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 44
-                            height: 44
-                            radius: 8
-                            color: groundTile.onCover ? Theme.accent : Theme.island
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: groundTile.onCover ? "󰎈" : "󰌾"
-                                font.family: Theme.fontMono
-                                font.pixelSize: 18
-                                color: groundTile.onCover ? Theme.accentText : Theme.text
-                            }
-                        }
-                    }
-                }
-            }
-
-            SettingSlider {
-                label: Tr.t("Blur")
-                value: SettingsService.lockBlur
-                from: 8
-                to: 64
-                unit: " px"
-                onMoved: value => SettingsService.set("lockBlur", Math.round(value))
-            }
-
-            SettingBlock {
-                ClippingRectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 150
-                    radius: Theme.radiusSmall
-                    color: Theme.island
-                    border.color: Theme.islandBorder
-                    border.width: 1
-                    contentUnderBorder: true
-
-                    Image {
-                        id: sample
-
-                        anchors.fill: parent
-                        source: WallpaperService.currentWallpaper
-                            ? `file://${WallpaperService.currentWallpaper}` : ""
-                        fillMode: Image.PreserveAspectCrop
-                        visible: false
-                        asynchronous: true
-                    }
-
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: sample
-                        visible: sample.status === Image.Ready
-                        blurEnabled: true
-                        blur: 1
-                        blurMax: SettingsService.lockBlur
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: sample.status !== Image.Ready
-                        text: Tr.t("No wallpaper to show")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
-                    }
-
-                    // A capsule on top, to judge legibility at this blur.
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 196
-                        height: 38
-                        radius: height / 2
-                        color: Theme.island
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: Tr.t("Type to unlock")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.textMuted
-                        }
-                    }
-                }
-            }
-        }
-
     }
 
     // ── FACE UNLOCK ─────────────────────────────────────────────────────────
@@ -571,10 +310,6 @@ SettingsSection {
         // one the way the lock does. Everything that needs root goes through
         // FaceService's helper, which asks for the password itself.
         SettingGroup {
-            title: Tr.t("Face unlock")
-            note: Tr.t("The lock screen only, with the infrared camera.")
-            hint: Tr.t("howdy keeps the faces where only root can read them, so adding or removing one asks for your password. The login screen, sudo and polkit still ask for the password.")
-
             SettingRow {
                 label: Tr.t("Face unlock")
                 reading: root.faceReading
@@ -587,11 +322,9 @@ SettingsSection {
                     text: !FaceService.installed ? Tr.t("Set up")
                         : !FaceService.wired ? Tr.t("Finish setting up")
                         : Tr.t("Add a face")
-                    icon: "󰄀"
+                    icon: "scan"
                     active: true
                     enabled: FaceService.busy === "" && !FaceService.installer.running
-                    implicitWidth: 136
-                    implicitHeight: 30
                     onClicked: {
                         if (!FaceService.installed)
                             FaceService.install("face")
@@ -639,66 +372,30 @@ SettingsSection {
                 }
             }
 
-            SettingBlock {
-                visible: FaceService.ready && FaceService.faces.length > 0
-                    && FaceService.busy !== "adding"
-
-                Text {
-                    text: Tr.t("FACES")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 0.6
-                    color: Theme.textMuted
+            // howdy names an unlabelled model "Model #n"; the page counts them
+            // instead.
+            Repeater {
+                model: ScriptModel {
+                    values: FaceService.ready && FaceService.busy !== "adding" ? FaceService.faces : []
+                    objectProp: "id"
                 }
 
-                Repeater {
-                    model: ScriptModel {
-                        values: FaceService.faces
-                        objectProp: "id"
-                    }
+                SettingRow {
+                    id: kept
 
-                    RowLayout {
-                        id: kept
+                    required property var modelData
+                    required property int index
 
-                        required property var modelData
-                        required property int index
+                    label: /^Model #\d+$/.test(kept.modelData.label)
+                        ? Tr.t("Face %1").arg(kept.index + 1) : kept.modelData.label
+                    reading: Tr.date(new Date(kept.modelData.added.replace(" ", "T")), "d MMM yyyy")
 
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                        Text {
-                            text: "󰄀"
-                            font.family: Theme.fontMono
-                            font.pixelSize: 14
-                            color: Theme.accent
-                        }
-
-                        // howdy names an unlabelled model "Model #n"; the
-                        // page counts them instead.
-                        Text {
-                            Layout.fillWidth: true
-                            text: /^Model #\d+$/.test(kept.modelData.label)
-                                ? Tr.t("Face %1").arg(kept.index + 1) : kept.modelData.label
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.text
-                        }
-
-                        Text {
-                            text: Tr.date(new Date(kept.modelData.added.replace(" ", "T")), "d MMM yyyy")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.textMuted
-                        }
-
-                        PillButton {
-                            text: Tr.t("Remove")
-                            enabled: FaceService.busy === ""
-                            implicitHeight: 26
-                            onClicked: FaceService.remove(kept.modelData.id)
-                        }
+                    RoundButton {
+                        icon: "trash"
+                        size: Theme.controlSmall
+                        quiet: true
+                        available: FaceService.busy === ""
+                        onClicked: FaceService.remove(kept.modelData.id)
                     }
                 }
             }
@@ -707,7 +404,7 @@ SettingsSection {
             SettingRow {
                 visible: FaceService.ready && FaceService.faces.length > 0
                     && FaceService.busy !== "adding"
-                label: Tr.t("Try it")
+                label: Tr.t("Test it")
                 reading: FaceService.trial === "looking" ? Tr.t("Looking…")
                     : FaceService.trial === "matched" ? Tr.t("Recognised")
                     : FaceService.trial === "missed" ? Tr.t("Not recognised") : ""
@@ -715,10 +412,8 @@ SettingsSection {
 
                 PillButton {
                     text: Tr.t("Try")
-                    icon: "󰄄"
+                    icon: "camera"
                     enabled: FaceService.trial !== "looking" && FaceService.busy === ""
-                    implicitWidth: 112
-                    implicitHeight: 30
                     onClicked: FaceService.tryFace()
                 }
             }
@@ -729,9 +424,6 @@ SettingsSection {
 
     SettingGroup {
         visible: root.tab === "idle"
-        title: Tr.t("When you leave it alone")
-        note: Tr.t("All three are off by default.")
-        hint: Tr.t("The shell uses the compositor's idle notifications, and media that inhibits idle (mpv, browsers) holds all three off. Set screen off after the lock, since the lock captures the screen as it starts; suspend always locks first and is skipped if the lock does not come up.")
 
         SettingSlider {
             label: Tr.t("Lock after")
@@ -739,7 +431,7 @@ SettingsSection {
             from: 0
             to: 60
             unit: " min"
-            reading: SettingsService.idleLock === 0
+            figure: SettingsService.idleLock === 0
                 ? Tr.t("Never") : `${SettingsService.idleLock} min`
             onMoved: value => SettingsService.set("idleLock", Math.round(value))
         }
@@ -753,14 +445,11 @@ SettingsSection {
             from: 0
             to: 60
             unit: " min"
-            reading: {
-                if (SettingsService.idleScreen === 0)
-                    return Tr.t("Never")
-                if (SettingsService.idleLock === 0
-                        || SettingsService.idleScreen >= SettingsService.idleLock)
-                    return `${SettingsService.idleScreen} min`
-                return `${SettingsService.idleScreen} min · ${Tr.t("before the lock")}`
-            }
+            figure: SettingsService.idleScreen === 0
+                ? Tr.t("Never") : `${SettingsService.idleScreen} min`
+            alarm: SettingsService.idleScreen > 0 && SettingsService.idleLock > 0
+                && SettingsService.idleScreen < SettingsService.idleLock
+            reading: alarm ? Tr.t("Before the lock, which cannot picture a dark screen") : ""
             onMoved: value => SettingsService.set("idleScreen", Math.round(value))
         }
 
@@ -770,7 +459,7 @@ SettingsSection {
             from: 0
             to: 60
             unit: " min"
-            reading: SettingsService.idleSuspend === 0
+            figure: SettingsService.idleSuspend === 0
                 ? Tr.t("Never") : `${SettingsService.idleSuspend} min`
             onMoved: value => SettingsService.set("idleSuspend", Math.round(value))
         }

@@ -23,7 +23,7 @@ import "../components"
 // While the desktop is being arranged the tabs stay out: drag a tab along its
 // edge to reorder, to another edge to move it, onto the grid to make it a
 // widget, or onto the tray to remove it. Clicking a tab opens the deck's
-// inspector.
+// editor.
 //
 // A full-screen surface with a computed input mask (DeckService), like the
 // dock, so it shares the desktop's origin and grid cells line up. It moves to
@@ -301,7 +301,7 @@ PanelWindow {
                 //
                 // While arranging, the grip before the first tab slides the
                 // whole deck along its edge; tabs are dragged one by one. The
-                // inspector closes when the drag starts.
+                // editor closes when the drag starts.
                 Rectangle {
                     id: grip
 
@@ -313,21 +313,20 @@ PanelWindow {
                     width: DeckService.grip
                     height: DeckService.grip
                     radius: width / 2
-                    color: Theme.island
-                    border.color: slide.active ? Theme.accent : Theme.islandBorder
-                    border.width: slide.active ? 2 : 1
+                    color: slide.active ? Theme.accentFill : Theme.island
                     visible: opacity > 0
                     opacity: root.editing ? 1 : 0
                     z: 2
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
 
-                    Text {
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                    Icon {
                         anchors.centerIn: parent
-                        text: deck.edge === "bottom" ? "󰡏" : "󰡎"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 12
-                        color: Theme.scrimText
+                        name: deck.edge === "bottom" ? "stretchh" : "stretchv"
+                        size: Theme.iconSmall
+                        color: slide.active ? Theme.accentOn : Theme.scrimText
                     }
 
                     HoverHandler {
@@ -435,11 +434,11 @@ PanelWindow {
 
                         Behavior on x {
                             enabled: DeckService.dragging !== ""
-                            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+                            Move { duration: Theme.durationMedium }
                         }
                         Behavior on y {
                             enabled: DeckService.dragging !== ""
-                            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+                            Move { duration: Theme.durationMedium }
                         }
 
                         // Rounded on the screen side, square against the edge.
@@ -450,7 +449,7 @@ PanelWindow {
                             bottomLeftRadius: deck.edge === "left" || deck.edge === "bottom" ? 0 : Theme.radiusSmall
                             topRightRadius: deck.edge === "right" ? 0 : Theme.radiusSmall
                             bottomRightRadius: deck.edge === "right" || deck.edge === "bottom" ? 0 : Theme.radiusSmall
-                            border.color: Theme.accent
+                            border.color: Theme.accentFill
                             border.width: root.editing && deck.selected ? 2 : 0
                         }
 
@@ -460,13 +459,12 @@ PanelWindow {
                             anchors.centerIn: parent
                             width: DeckService.tabLength - 16
                             rotation: deck.edge === "right" ? 90 : (deck.edge === "left" ? -90 : 0)
-                            text: tab.note ? NotesService.titleOf(tab.note).toUpperCase() : ""
+                            text: tab.note ? NotesService.titleOf(tab.note) : ""
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignHCenter
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel
                             font.weight: Font.DemiBold
-                            font.letterSpacing: 1
                             color: Theme.paperInk
                             opacity: root.reveal
                         }
@@ -561,11 +559,11 @@ PanelWindow {
                     y: deck.edge === "bottom" ? board.height - 3 : 0
                     width: deck.edge === "bottom" ? board.width : 3
                     height: deck.edge === "bottom" ? 3 : board.height
-                    color: Theme.accent
+                    color: Theme.accentInk
                     opacity: deck.receiving ? 1 : 0
                     visible: opacity > 0
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
                 }
             }
         }
@@ -582,13 +580,13 @@ PanelWindow {
                 y: modelData === "bottom" ? board.height - 3 : 0
                 width: modelData === "bottom" ? board.width : 3
                 height: modelData === "bottom" ? 3 : board.height
-                color: Theme.accent
+                color: Theme.accentInk
                 opacity: (DeckService.receiving === modelData
                     && DeckService.receivingScreen === root.screenName)
                     || board.dropEdge === modelData ? 1 : 0
                 visible: opacity > 0
 
-                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
             }
         }
     }
@@ -630,7 +628,7 @@ PanelWindow {
         opacity: peek.showing ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+            Fade { duration: Theme.durationFast }
         }
 
         layer.enabled: true
@@ -693,6 +691,7 @@ PanelWindow {
             anchors.fill: parent
             note: ghost.note
             padding: 8
+            radius: Theme.radiusSmall
             titleSize: Theme.fontSizeLabel
             bodySize: 11
             showAge: false
@@ -712,8 +711,8 @@ PanelWindow {
 
         sourceComponent: PopMenu {
             rows: [
-                { id: "open", label: Tr.t("Open"), icon: "󰏫", warn: false },
-                { id: "edit", label: Tr.t("Edit"), icon: "󰆾", warn: false }
+                { id: "open", label: Tr.t("Open"), icon: "pencil", warn: false },
+                { id: "edit", label: Tr.t("Edit"), icon: "move", warn: false }
             ]
             onChosen: id => {
                 const menu = root.menu

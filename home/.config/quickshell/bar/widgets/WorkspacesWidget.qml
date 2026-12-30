@@ -21,20 +21,22 @@ import "../../components"
 //
 //     focused    the accent: a wide pill, the tallest bar, the largest ring,
 //                or a pill behind the number
-//     occupied   solid but dim, or the number in full
-//     empty      dimmer still: a grey dot or bar, a hollow ring, a grey number
+//     occupied   white
+//     empty      dim: a grey dot or bar, a hollow ring, a grey number
 //
-// The first few are always shown; the rest appear with use. The dot's pill
-// and the number's pill slide between positions rather than switching. Drawn
-// in the accent: unlike the battery it carries no warning, so it follows the
-// palette.
+// The first few are always shown; the rest appear with use. The focus is one
+// shape, whatever the style, that slides from a workspace to the next rather
+// than switching. Drawn in the accent: unlike the battery it carries no
+// warning, so it follows the palette.
 Rectangle {
     id: root
 
     // Inside the one capsule it drops its own capsule and padding.
     property bool chromeless: false
     property bool overWallpaper: false
-    readonly property color dim: root.overWallpaper ? Theme.barInkDim : Theme.indicatorDim
+    readonly property color dim: root.overWallpaper ? Theme.barInkDim
+        : !Theme.solid ? Qt.alpha(Theme.indicator, Theme.disabled)
+        : root.written ? Theme.textFaint : Theme.indicatorDim
     // `SettingsService.workspaceStyle` unless a picker draws another; plain
     // numbers while Super is held, when `workspaceNumbersOnSuper` says so.
     property string style: SettingsService.workspaceNumbersOnSuper === true && HyprlandService.superHeld
@@ -60,14 +62,14 @@ Rectangle {
     readonly property int slotSpacing: root.written ? 2 : 8
     // Around a number, inside its pill.
     readonly property int glyphPad: 6
-    readonly property int pillHeight: Math.min(20, Theme.capsuleHeight - 10)
+    readonly property int pillHeight: Math.min(24, Theme.capsuleHeight - 8)
     // The focused workspace's applications, one icon per class, after its
     // mark: inside the pill in the written styles, beside the shape in the
     // others (`workspaceApps`).
     property bool apps: SettingsService.workspaceApps
     readonly property int appsShown: 4
     readonly property int appsSpacing: 5
-    readonly property int appIconSize: root.pillHeight - 6
+    readonly property int appIconSize: Math.min(Theme.barMark, root.pillHeight - 6)
 
     // The icons for a workspace: its windows' classes, each once, resolved
     // the way the dock resolves them. The preview borrows the dock's first
@@ -131,41 +133,50 @@ Rectangle {
     // Each slot carries its own gap, so a collapsed one takes no space; the
     // spare gap is subtracted here.
     implicitWidth: layout.implicitWidth - root.slotSpacing
-        + (root.chromeless ? 0 : (root.written ? 12 : 20))
+        + (root.chromeless ? 0 : (root.written ? 10 : 20))
     radius: Theme.radiusPill
 
     color: root.chromeless ? "transparent" : Theme.islandGround
     border.color: Theme.islandRim
-    border.width: root.chromeless ? 0 : 1
+    border.width: Theme.solid || root.chromeless ? 0 : 1
 
     GlassSheen {
         shape: root
         visible: Theme.glass && !root.chromeless
     }
 
-    // The written styles' focus: one pill that slides to the focused number
-    // and takes its width.
+    // The focus. Its place is worked out from the widths the slots are going
+    // to, so it and they move on one clock.
     Rectangle {
+        id: marker
+
         readonly property Item slot: {
             repeater.count
             return repeater.itemAt(root.activeId - 1)
         }
+        readonly property real place: {
+            let total = 0
+            for (let i = 0; i < Math.min(repeater.count, root.activeId - 1); i++)
+                total += repeater.itemAt(i)?.goal ?? 0
+            return total
+        }
+        property bool settled: false
 
-        visible: root.written && slot !== null && slot.shown
-        x: slot ? layout.x + slot.x + root.slotSpacing / 2 : 0
-        width: slot ? Math.max(0, slot.width - root.slotSpacing) : 0
-        height: root.pillHeight
+        visible: slot !== null && slot.shown
+        x: layout.x + marker.place + root.slotSpacing / 2
+        width: !slot ? 0 : root.written ? slot.mark : slot.shape
+        height: root.written ? root.pillHeight
+            : root.style === "dots" ? root.dotSize + 2
+            : root.style === "bars" ? 14 : root.ringSize + 2
         anchors.verticalCenter: parent.verticalCenter
-        radius: height / 2
-        color: Theme.accent
+        radius: Math.min(width, height) / 2
+        color: root.written ? Theme.accentFill : Theme.accentInk
 
-        Behavior on x {
-            enabled: !root.preview
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
-        Behavior on width {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Component.onCompleted: Qt.callLater(() => marker.settled = true)
+
+        Behavior on x { enabled: marker.settled && !root.preview; Move {} }
+        Behavior on width { enabled: marker.settled; Move {} }
+        Behavior on height { enabled: marker.settled; Move {} }
     }
 
     RowLayout {
@@ -207,7 +218,10 @@ Rectangle {
                 }
                 readonly property real mark: slot.shape + slot.iconsWidth
 
-                Layout.preferredWidth: slot.shown ? slot.mark + root.slotSpacing : 0
+                // The width it is going to; the layout follows it.
+                readonly property real goal: slot.shown ? slot.mark + root.slotSpacing : 0
+
+                Layout.preferredWidth: slot.goal
                 Layout.preferredHeight: Theme.capsuleHeight
                 Layout.alignment: Qt.AlignVCenter
                 // A collapsed slot is no width, but a bar, a ring or a number
@@ -215,53 +229,31 @@ Rectangle {
                 opacity: slot.shown ? 1 : 0
                 visible: slot.opacity > 0
 
-                Behavior on Layout.preferredWidth {
-                    NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-                }
-                Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationFast }
-                }
+                Behavior on Layout.preferredWidth { enabled: marker.settled; Move {} }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
 
-                // Dots and bars: the accent when focused or hovered, dimmed
-                // when occupied, grey when empty.
+                // Dots, bars and rings: white when occupied, the accent under
+                // the pointer, dim when empty, and a ring then is hollow. The
+                // focused one is `marker`.
                 Rectangle {
-                    visible: root.style === "dots" || root.style === "bars"
+                    readonly property bool hollow: root.style === "rings" && !slot.occupied && !slot.hovered
+
+                    visible: !root.written
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: -slot.iconsWidth / 2
                     width: root.style === "bars" ? root.barWidth
-                        : Math.max(0, slot.shape)
-                    height: root.style === "dots" ? root.dotSize
-                        : slot.focused ? 14 : slot.occupied ? 9 : 5
-                    radius: Math.min(width, height) / 2
-
-                    color: slot.focused || slot.hovered || slot.occupied
-                        ? Theme.accent : root.dim
-                    // Dimming separates occupied from focused without a third
-                    // shape.
-                    opacity: slot.focused || slot.hovered ? 1 : (slot.occupied ? 0.55 : 1)
-
-                    Behavior on height { NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing } }
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-                }
-
-                // Rings: filled and larger when focused, filled and dim when
-                // occupied, hollow when empty.
-                Rectangle {
-                    visible: root.style === "rings"
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: -slot.iconsWidth / 2
-                    width: slot.focused ? root.ringSize + 2 : root.ringSize
-                    height: width
+                        : root.style === "rings" ? root.ringSize : root.dotSize
+                    height: root.style === "bars" ? (slot.occupied ? 9 : 5) : width
                     radius: width / 2
-
-                    color: slot.focused || slot.hovered ? Theme.accent
-                        : slot.occupied ? Qt.alpha(Theme.accent, 0.55) : "transparent"
+                    color: hollow ? "transparent" : slot.hovered ? Theme.accentInk
+                        : slot.occupied ? Theme.indicator : root.dim
                     border.color: root.dim
-                    border.width: slot.focused || slot.hovered || slot.occupied ? 0 : 1.5
+                    border.width: hollow ? 1.5 : 0
+                    opacity: slot.focused ? 0 : 1
 
-                    Behavior on width { NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing } }
+                    Behavior on height { Move {} }
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
                 }
 
                 // Over the wallpaper, a hovered number takes the chips' own
@@ -275,7 +267,7 @@ Rectangle {
                     color: Theme.surfaceHoverIn(QsWindow.window)
                     opacity: slot.hovered && !slot.focused ? 1 : 0
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
                 }
 
                 // The written styles: on the sliding pill when focused, in full
@@ -304,9 +296,9 @@ Rectangle {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                        color: slot.focused ? Theme.accentText
-                            : slot.hovered && !root.overWallpaper ? Theme.accent
+                        font.features: ({ "tnum": 1 })
+                        color: slot.focused ? Theme.accentOn
+                            : slot.hovered && !root.overWallpaper ? Theme.accentInk
                             : slot.occupied ? Theme.text : root.dim
 
                         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -368,9 +360,7 @@ Rectangle {
             implicitWidth: visible ? specialRow.implicitWidth + 2 * root.glyphPad + 2 : 0
             implicitHeight: root.pillHeight
             radius: height / 2
-            color: Qt.alpha(Theme.accent, 0.22)
-            border.color: Theme.accent
-            border.width: 1
+            color: Theme.accentTintHigh
 
             Row {
                 id: specialRow

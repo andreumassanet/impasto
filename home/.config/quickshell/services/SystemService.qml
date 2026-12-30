@@ -32,10 +32,6 @@ Singleton {
     property bool bluetooth: false
     property bool powerAvailable: false
 
-    // False until the first successful read, so the UI can hold back rather
-    // than showing a plausible-looking default.
-    property bool ready: false
-
     // The daemon's own names. Performance is offered only where the machine
     // has it.
     readonly property var powerProfiles: [
@@ -56,10 +52,10 @@ Singleton {
         && root.powerProfile !== "balanced"
 
     // The power page, declared since the island takes its size before the
-    // panel exists: a heading and one row per profile.
-    readonly property int panelWidth: 440
-    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(root.powerProfiles.length)
+    // panel exists: a header and one row per profile.
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelHeight: Theme.detailBase + Theme.detailGap
+        + root.powerProfiles.length * (Theme.rowTall + Theme.joinGap) - Theme.joinGap
 
     readonly property Process statusProcess: Process {
         command: [root.script, "status"]
@@ -98,7 +94,6 @@ Singleton {
         if (state.wifi !== null) root.wifi = state.wifi
         if (state.bluetooth !== null) root.bluetooth = state.bluetooth
         root.powerAvailable = Boolean(state.powerProfile)
-        root.ready = true
     }
 
     function refresh(): void {

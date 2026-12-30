@@ -31,14 +31,10 @@ Singleton {
     // In board order. A finished task stays on its calendar day, struck
     // through.
     readonly property var states: [
-        { id: "todo",  label: Tr.t("To do"), icon: "󰄰" },
-        { id: "doing", label: Tr.t("Doing"), icon: "󰪡" },
-        { id: "done",  label: Tr.t("Done"),  icon: "󰄲" }
+        { id: "todo",  label: Tr.t("To do"), icon: "circle" },
+        { id: "doing", label: Tr.t("Doing"), icon: "half" },
+        { id: "done",  label: Tr.t("Done"),  icon: "check" }
     ]
-
-    function stateEntry(id: string): var {
-        return root.states.find(item => item.id === id) ?? root.states[0]
-    }
 
     function stateAfter(id: string): string {
         const at = root.states.findIndex(item => item.id === id)
@@ -422,9 +418,10 @@ Singleton {
 
     // ── PANEL ───────────────────────────────────────────────────────────────
     //
-    // Declared so the lanes lay out at the island's final size.
-    readonly property int panelWidth: 760
-    readonly property int panelHeight: 520
+    // Declared so the lanes lay out at the island's final size. A task open is
+    // the height of the month beside it (`DayPicker`).
+    readonly property int panelWidth: Theme.panelWide
+    readonly property int panelHeight: root.opened !== "" ? 478 : 488
 
     property string opened: ""
 
@@ -435,6 +432,21 @@ Singleton {
     function open(key: string, fromBoard = false): void {
         root.opened = root.entry(key) ? key : ""
         root.direct = !fromBoard
+    }
+
+    // When it was added, or finished, in words.
+    function ageLine(task: var): string {
+        if (!task)
+            return ""
+        const finished = task.state === "done" && task.finished > 0
+        const when = finished ? task.finished : task.created
+        const seconds = (Date.now() - when) / 1000
+        const age = NotesService.ageOf(when)
+        if (seconds < 60)
+            return Tr.t(finished ? "Done just now" : "Added just now")
+        if (seconds < 7 * 86400)
+            return Tr.t(finished ? "Done %1 ago" : "Added %1 ago").arg(age)
+        return Tr.t(finished ? "Done on %1" : "Added on %1").arg(age)
     }
 
     // Back to the board, discarding a task that never got a line.

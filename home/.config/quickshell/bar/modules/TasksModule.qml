@@ -8,102 +8,68 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// The next three tasks by due date with their ticks, plus New and Open. A row
-// opens the board on that task; editing happens in the panel.
+// The next three tasks by due date with their ticks, plus New and the board. A
+// row opens the board on that task; editing happens in the panel.
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     readonly property int pending: TasksService.pending
-    readonly property int late: TasksService.overdue.length
-
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
 
     function openOn(key: string): void {
         TasksService.open(key)
         ModuleService.requestPanel("board")
     }
 
-    Component {
-        id: detail
+    ModuleCard {
+        id: card
 
-        ModuleCard {
-            title: Tr.t("Tasks")
-            subtitle: root.pending === 0
-                ? (TasksService.count === 0 ? Tr.t("Nothing on the board") : Tr.t("All done"))
-                : TasksService.summary
-            // The count to do, in red while any is late.
-            figure: root.pending > 0 ? `${root.pending}` : ""
-            figureColor: root.late > 0 ? Theme.red : Theme.text
+        reading: false
+        title: root.pending === 0 ? "" : root.pending === 1 ? Tr.t("1 task") : Tr.t("%1 tasks").arg(root.pending)
+        subtitle: root.pending > 0 ? TasksService.summary : ""
+        subtitleColor: TasksService.overdue.length > 0 ? Theme.red : Theme.textMuted
 
-            mark: RingIndicator {
-                anchors.fill: parent
-                thickness: 3
-                progress: 0
-                trackColor: Theme.indicatorDim
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰄲"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
-                    color: root.late > 0 ? Theme.red : Theme.indicator
+        actions: [
+            RoundButton {
+                icon: "plus"
+                onClicked: {
+                    TasksService.create()
+                    ModuleService.requestPanel("board")
                 }
+            },
+            RoundButton {
+                icon: "tasks"
+                onClicked: root.openOn("")
+            }
+        ]
+
+        CardRows {
+            CardFact {
+                visible: root.pending === 0
+                icon: "check"
+                name: TasksService.count === 0 ? Tr.t("Nothing on the board") : Tr.t("All done")
             }
 
-            // Soonest first. The tick completes a task in place; the rest of
-            // the row opens it.
+            // Soonest first.
             Repeater {
                 model: ScriptModel {
                     values: TasksService.queue.slice(0, 3)
                     objectProp: "key"
                 }
 
-                TaskRow {
+                TaskLine {
                     required property var modelData
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.cardRow
                     task: modelData
                     onOpened: root.openOn(modelData.key)
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
-                spacing: 8
-
-                Item { Layout.fillWidth: true }
-
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("New")
-                    icon: "󰐕"
-                    onClicked: {
-                        TasksService.create()
-                        ModuleService.requestPanel("board")
-                    }
-                }
-
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("Open")
-                    icon: "󰄲"
-                    onClicked: root.openOn("")
                 }
             }
         }

@@ -26,7 +26,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -48,14 +48,13 @@ FocusScope {
     readonly property int columns: 10
     readonly property int rows: 20
 
-    // Side column width, the gap to it, and the vertical margin. A cell is
-    // whatever fits all three; the preview draws at three quarters.
+    // Side column width and the gap to it. A cell is whatever fits both ways;
+    // the preview draws at three quarters.
     readonly property int panel: 120
     readonly property int gap: 20
-    readonly property int air: 40
     readonly property int cell: Math.max(1, Math.floor(Math.min(
         (root.width - root.panel - root.gap) / root.columns,
-        (root.height - 2 * root.air) / root.rows)))
+        root.height / root.rows)))
     readonly property int mini: Math.max(1, Math.floor(root.cell * 0.75))
 
     // Two hundred cells, row-major from the top, each a piece index or 0;
@@ -81,7 +80,7 @@ FocusScope {
     // tint, the rest palette hues, so a palette switch repaints the stack.
     readonly property var paints: [
         null, Theme.blue, Theme.yellow, root.tint, Theme.green, Theme.red,
-        Theme.accentHover, Theme.textMuted
+        Theme.accentInk, Theme.textMuted
     ]
 
     // The active piece: kind, rotated cells and box position. Replaced whole on
@@ -306,26 +305,26 @@ FocusScope {
 
     // ── LAYOUT ──────────────────────────────────────────────────────────────
 
-    // A muted mono caption over a plain number.
+    // A figure over its name.
     component Reading: Column {
         id: reading
 
         property string caption
         property string value
 
-        spacing: 2
-
-        Text {
-            text: reading.caption
-            color: Theme.textMuted
-            font.family: Theme.fontMono
-            font.pixelSize: Theme.fontSizeLabel
-        }
         Text {
             text: reading.value
             color: Theme.text
-            font.family: Theme.fontMono
-            font.pixelSize: Theme.fontSizeLarge
+            font.family: Theme.fontDisplay
+            font.pixelSize: Theme.fontSizeTitle
+            font.weight: Font.DemiBold
+            font.features: ({ "tnum": 1 })
+        }
+        Text {
+            text: reading.caption
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeLabel
         }
     }
 
@@ -342,8 +341,6 @@ FocusScope {
             height: root.cell * root.rows
             radius: Theme.radiusMedium
             color: Theme.surfaceIn(QsWindow.window)
-            border.color: Theme.borderIn(QsWindow.window)
-            border.width: 1
 
             // A sweep flashes the well and says what it paid, over the stack.
             Connections {
@@ -448,8 +445,6 @@ FocusScope {
                 height: root.panel
                 radius: Theme.radiusMedium
                 color: Theme.surfaceIn(QsWindow.window)
-                border.color: Theme.borderIn(QsWindow.window)
-                border.width: 1
 
                 Canvas {
                     id: preview
@@ -479,8 +474,8 @@ FocusScope {
                 }
             }
 
-            Reading { caption: Tr.t("level"); value: String(root.level) }
-            Reading { caption: Tr.t("lines"); value: String(root.lines) }
+            Reading { caption: Tr.t("Level"); value: String(root.level) }
+            Reading { caption: Tr.t("Lines"); value: String(root.lines) }
         }
     }
 }

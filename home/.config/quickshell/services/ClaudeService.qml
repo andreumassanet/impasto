@@ -42,9 +42,32 @@ Singleton {
     property int blockMessages: 0
     property int weekTokens: 0
     property int weekMessages: 0
-    property int peakBlockTokens: 0
     property int peakWeekTokens: 0
 
+    // ── FOLDER ──────────────────────────────────────────────────────────────
+    //
+    // The one named in Settings, or the program's own when that is empty.
+    readonly property string folder: SettingsService.claudeFolder.trim()
+    readonly property var folderEnvironment: root.folder === "" ? ({}) : ({ CLAUDE_CONFIG_DIR: root.folder })
+
+    // The folder holds nothing to read. False until the first answer.
+    property bool missing: false
+
+    onFolderChanged: root.settle.restart()
+
+    // The field writes on every letter. A run already going starts once more
+    // when it ends.
+    readonly property Timer settle: Timer {
+        interval: 700
+        onTriggered: {
+            root.limitsKnown = false
+            root.plan = ""
+            root.models = []
+            root.refresh()
+            if (root.watchers > 0)
+                root.askLimits()
+        }
+    }
 
     // ── PERCENTAGES ─────────────────────────────────────────────────────────
     //
@@ -106,10 +129,10 @@ Singleton {
     readonly property color tint: {
         if (!root.available && !root.limitsKnown)
             return Theme.indicatorDim
-        if (root.limited)
-            return Theme.indicatorBad
         if (!root.measured)
             return Theme.indicator
+        if (root.limited)
+            return Theme.indicatorBad
         const worst = Math.max(root.sessionFraction, root.weeklyFraction,
             ...root.models.map(model => model.used))
         if (worst >= 0.85)
@@ -125,10 +148,6 @@ Singleton {
         ? Math.max(root.sessionFraction, root.weeklyFraction)
         : root.elapsed
 
-    // The rows of its card: each limit and the session's count, or the
-    // session's and the week's counts when the limits are unknown.
-    readonly property int rows: root.limitsKnown ? 3 + root.models.length : 2
-
     // "84 messages", "1.2k messages".
     function messages(count: int): string {
         return Tr.t(count === 1 ? "%1 message" : "%1 messages").arg(root.compact(count))
@@ -141,10 +160,6 @@ Singleton {
         if (tokens >= 1000)
             return `${Math.round(tokens / 1000)}k`
         return `${tokens}`
-    }
-
-    function percent(fraction: real): string {
-        return `${Math.round(fraction * 100)}%`
     }
 
     function subscribe(): void {
@@ -183,7 +198,6 @@ Singleton {
     property real weekUsed: 0
     property real sessionResets: 0
     property real weekResets: 0
-    property string claim: ""
     property string plan: ""
     // A week per model, where the plan has one: `{ name, used, resets }`.
     property var models: []
@@ -200,6 +214,7 @@ Singleton {
 
     readonly property Process limitsQuery: Process {
         command: [Quickshell.shellPath("scripts/claude_usage.py"), "limits"]
+        environment: root.folderEnvironment
         stdout: StdioCollector {
             onStreamFinished: {
                 let report = null
@@ -223,7 +238,6 @@ Singleton {
                     root.weekUsed = report.week.used
                     root.weekResets = report.week.resets
                 }
-                root.claim = report.claim ?? ""
                 root.plan = report.plan ?? ""
                 root.models = report.models ?? []
                 root.limited = report.status === "rate_limited"
@@ -236,6 +250,7 @@ Singleton {
 
     readonly property Process query: Process {
         command: [Quickshell.shellPath("scripts/claude_usage.py")]
+        environment: root.folderEnvironment
         stdout: StdioCollector {
             // Per stream, not per chunk: partial JSON doesn't parse.
             onStreamFinished: {
@@ -247,6 +262,7 @@ Singleton {
                     return
                 }
                 root.available = report.available === true
+                root.missing = !root.available
                 if (!root.available)
                     return
                 root.blockStart = report.blockStart
@@ -255,7 +271,6 @@ Singleton {
                 root.blockMessages = report.blockMessages
                 root.weekTokens = report.weekTokens
                 root.weekMessages = report.weekMessages
-                root.peakBlockTokens = report.peakBlockTokens
                 root.peakWeekTokens = report.peakWeekTokens
             }
         }

@@ -1,217 +1,168 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   P E T   P A N E L                                                      │
-// │   pet panel · the active pet and the family                              │
+// │   pet panel · the pet that is out and its family                         │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// The pet: the creature that is out (feed, play, name it) and, below, the
-// family, where the one that is out is swapped.
-ColumnLayout {
+// The pet: the creature that is out, fed, played with and named, and under it
+// the family, where another is brought out. The module's detail is this too.
+Item {
     id: root
 
     signal closed()
 
-    spacing: 14
-
     Component.onCompleted: PetService.subscribe()
     Component.onDestruction: PetService.release()
 
-    // ── CURRENT ─────────────────────────────────────────────────────────────
+    Column {
+        anchors.fill: parent
+        spacing: Theme.panelGap
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: false
-        spacing: 18
+        Rise {
+            order: 0
+            width: root.width
+            height: PetService.heroHeight
 
-        Item {
-            Layout.preferredWidth: 84
-            Layout.preferredHeight: 84
-            Layout.alignment: Qt.AlignVCenter
+            Card {
+                anchors.fill: parent
+                padding: 0
 
-            PetFace {
-                id: face
+                PetFace {
+                    id: face
 
-                anchors.centerIn: parent
-                size: 76
-                lively: true
-
-                // An idle bob, and a hop when played with that pauses the bob
-                // for its duration. Same as the module's detail.
-                SequentialAnimation {
-                    running: !hop.running && PetService.mood !== "asleep"
-                    loops: Animation.Infinite
-
-                    NumberAnimation {
-                        target: face; property: "anchors.verticalCenterOffset"
-                        to: -3; duration: 1400; easing.type: Easing.InOutSine
-                    }
-                    NumberAnimation {
-                        target: face; property: "anchors.verticalCenterOffset"
-                        to: 0; duration: 1400; easing.type: Easing.InOutSine
-                    }
+                    x: 22
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 112
+                    lively: true
+                    bobs: true
                 }
 
-                SequentialAnimation {
-                    id: hop
+                Column {
+                    anchors.left: face.right
+                    anchors.leftMargin: 24
+                    anchors.right: parent.right
+                    anchors.rightMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
 
-                    NumberAnimation {
-                        target: face; property: "anchors.verticalCenterOffset"
-                        to: -12; duration: 130; easing.type: Easing.OutQuad
-                    }
-                    NumberAnimation {
-                        target: face; property: "anchors.verticalCenterOffset"
-                        to: 0; duration: 190; easing.type: Easing.OutBounce
-                    }
-                }
+                    // The name is edited in place. An egg has none and says so.
+                    Item {
+                        width: parent.width
+                        height: 34
 
-                Connections {
-                    target: PetService
-                    function onPlayed(): void { hop.restart() }
-                    function onCelebrated(level: int): void { hop.restart() }
-                    function onBrought(index: int): void { hop.restart() }
-                }
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 5
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-
-                // The name is edited in place. An egg has none and says so.
-                Item {
-                    Layout.fillWidth: true
-                    implicitHeight: 24
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !PetService.hatched
-                        text: Tr.t("Egg")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLarge
-                        font.weight: Font.DemiBold
-                        color: Theme.text
-                    }
-
-                    TextInput {
-                        id: named
-
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: PetService.hatched
-                        text: PetService.name
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLarge
-                        font.weight: Font.DemiBold
-                        color: Theme.text
-                        selectByMouse: true
-                        selectionColor: Theme.accent
-                        selectedTextColor: Theme.accentText
-                        clip: true
-
-                        onTextEdited: PetService.rename(named.text)
-                        Keys.onEscapePressed: {
-                            named.text = ""
-                            PetService.rename("")
-                        }
-
-                        // Unnamed, the species as a greyed placeholder.
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: named.text === ""
-                            text: PetService.speciesInfo.label
+                            visible: !PetService.hatched
+                            text: Tr.t("Egg")
                             font: named.font
-                            color: Theme.textMuted
+                            color: Theme.text
+                        }
+
+                        TextInput {
+                            id: named
+
+                            // What Escape goes back to.
+                            property string before: ""
+
+                            anchors.left: parent.left
+                            anchors.right: pencil.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: PetService.hatched
+                            text: PetService.name
+                            maximumLength: 24
+                            font.family: Theme.fontDisplay
+                            font.pixelSize: Theme.fontSizeTitle
+                            font.weight: Font.DemiBold
+                            color: Theme.text
+                            selectByMouse: true
+                            selectionColor: Theme.accentFill
+                            selectedTextColor: Theme.accentOn
+                            clip: true
+
+                            onActiveFocusChanged: if (named.activeFocus) named.before = PetService.name
+                            onTextEdited: PetService.rename(named.text)
+                            onAccepted: named.focus = false
+                            Keys.onEscapePressed: {
+                                PetService.rename(named.before)
+                                named.text = Qt.binding(() => PetService.name)
+                                named.focus = false
+                            }
+
+                            // Unnamed, the species as a greyed placeholder.
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: named.text === ""
+                                text: PetService.speciesInfo.label
+                                font: named.font
+                                color: named.activeFocus ? Theme.textFaint : Theme.text
+                            }
+
+                            HoverHandler { cursorShape: Qt.IBeamCursor }
+                        }
+
+                        IconButton {
+                            id: pencil
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: PetService.hatched
+                            icon: "pencil"
+                            iconColor: named.activeFocus ? Theme.accentInk : Theme.textMuted
+                            onClicked: {
+                                named.forceActiveFocus()
+                                named.selectAll()
+                            }
                         }
                     }
-                }
 
-                Text {
-                    visible: PetService.hatched
-                    text: Tr.t("Lv %1").arg(PetService.level)
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-            }
+                    Text {
+                        width: parent.width
+                        text: PetService.statusLine
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeRegular
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.textMuted
+                    }
 
-            Text {
-                Layout.fillWidth: true
-                text: PetService.moodLine
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.textMuted
-            }
+                    Item {
+                        visible: PetService.hatched
+                        width: 1
+                        height: 16
+                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                UsageBar {
-                    Layout.fillWidth: true
-                    progress: PetService.progress
-                    fillColor: face.coat
-                }
-
-                Text {
-                    text: `${PetService.xp}/${PetService.threshold}`
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
+                    // How far to the next level.
+                    UsageBar {
+                        visible: PetService.hatched
+                        width: parent.width
+                        progress: PetService.progress
+                        fillColor: face.coat
+                    }
                 }
             }
         }
 
-        ColumnLayout {
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 8
+        Rise {
+            order: 1
+            width: root.width
+            height: Theme.controlHeight
 
-            PillButton {
-                Layout.fillWidth: true
-                implicitWidth: 88
-                text: Tr.t(PetService.canFeed ? "Feed" : "Fed")
-                enabled: PetService.canFeed
-                onClicked: PetService.feed()
-            }
+            PetCare { width: root.width }
+        }
 
-            PillButton {
-                Layout.fillWidth: true
-                implicitWidth: 88
-                text: Tr.t(PetService.canPlay ? "Play" : "Played")
-                enabled: PetService.canPlay
-                onClicked: PetService.play()
-            }
+        PetFamily {
+            width: root.width
+            height: PetService.familyHeight
+            order: 2
         }
     }
-
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.hairline
-    }
-
-    // ── FAMILY ──────────────────────────────────────────────────────────────
-
-    PetFamily {
-        Layout.fillWidth: true
-    }
-
-    Item { Layout.fillHeight: true }
 }

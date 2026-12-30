@@ -16,7 +16,7 @@ import "../../../theme"
 Text {
     id: root
 
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
     property int span: 640
     property real rise: 26
 
@@ -30,8 +30,9 @@ Text {
 
     visible: root.phase < 1
     opacity: Math.min(1, (1 - root.phase) * 2.4)
-    font.family: Theme.fontMono
-    font.pixelSize: Theme.fontSizeSmall
+    font.family: Theme.fontFamily
+    font.pixelSize: Theme.fontSizeMedium
+    font.features: ({ "tnum": 1 })
     font.weight: Font.DemiBold
     color: root.tint
     scale: 1 + 0.35 * Math.max(0, 1 - root.phase * 5)

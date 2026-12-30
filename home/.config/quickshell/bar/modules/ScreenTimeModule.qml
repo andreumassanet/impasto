@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
@@ -19,73 +18,72 @@ import "../../components"
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     Component.onCompleted: ScreenTimeService.follow()
     Component.onDestruction: ScreenTimeService.unfollow()
 
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
+    ModuleCard {
+        id: card
 
-    Component {
-        id: detail
+        figure: ScreenTimeService.duration(ScreenTimeService.todayTotal)
+        title: Tr.t("Today")
+        subtitle: ScreenTimeService.todayLead ? ScreenTimeService.todayAgainst : ScreenTimeService.todayNote
 
-        ModuleCard {
-            title: ScreenTimeService.duration(ScreenTimeService.todayTotal)
-            subtitle: ScreenTimeService.todayCompared !== ""
-                ? `${Tr.t("Today")} · ${ScreenTimeService.todayCompared} ${Tr.t("on average")}`
-                : Tr.t("Today")
+        mark: UsageRing {
+            anchors.fill: parent
+            parts: ScreenTimeService.todayParts
+            thickness: Theme.cardGaugeLine
 
-            mark: UsageRing {
-                anchors.fill: parent
-                anchors.margins: 4
-                parts: ScreenTimeService.todayParts
-                thickness: 4
+            Icon {
+                anchors.centerIn: parent
+                name: "hourglass"
+                size: 36
+                active: true
             }
+        }
 
-            UsageBars {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                stacks: ScreenTimeService.todayDigest.stacks
-                ceiling: 3600
-                gap: 2
+        Rise {
+            order: 1
+            width: parent.width
+            height: Theme.cardStrip
+
+            Card {
+                width: parent.width
+                height: parent.height
+
+                UsageBars {
+                    anchors.fill: parent
+                    stacks: ScreenTimeService.todayDigest.stacks
+                    ceiling: 3600
+                    gap: 3
+                }
             }
+        }
+
+        // Modules can't reach the island, so this requests the panel.
+        CardRows {
+            order: 2
+            title: Tr.t("Most used")
+            action: Tr.t("Open")
+            onActed: ModuleService.requestPanel("screentime")
 
             Repeater {
                 model: ScreenTimeService.todayDigest.apps.slice(0, 3)
 
                 CardFact {
                     required property var modelData
+
+                    beside: true
                     name: modelData.name
                     value: ScreenTimeService.duration(modelData.seconds)
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: ScreenTimeService.todayNote === "" || ScreenTimeService.todayLead
-                        ? "" : ScreenTimeService.todayNote
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-
-                // Modules can't reach the island, so this requests the panel.
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("Open")
-                    onClicked: ModuleService.requestPanel("screentime")
-                }
+            CardFact {
+                visible: ScreenTimeService.todayDigest.apps.length === 0
+                name: ScreenTimeService.todayNote
             }
         }
     }

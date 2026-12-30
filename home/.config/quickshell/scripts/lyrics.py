@@ -18,9 +18,8 @@ Prints {"available": true, "synced": bool, "instrumental": bool, "lines":
 {"available": false, "reason": "missing" | "network"}.
 
 Answers are cached in the state directory, a miss for a week and untimed
-lyrics for a day, so a track
-asked for again costs nothing. A failure is not cached: the shell asks
-again on its own schedule.
+lyrics for a day, so a track asked for again costs nothing. A failure is not
+cached: the shell asks again on its own schedule.
 """
 
 import hashlib

@@ -208,7 +208,7 @@ Row {
             radius: height / 2
             color: group.chromeless ? "transparent" : Theme.islandGround
             border.color: Theme.islandRim
-            border.width: group.chromeless || group.bare ? 0 : 1
+            border.width: Theme.solid || group.chromeless || group.bare ? 0 : 1
 
             GlassSheen {
                 shape: parent

@@ -93,10 +93,14 @@ def fetch(place):
     )
     if result.returncode != 0 or not result.stdout.strip():
         raise RuntimeError(result.stderr.strip() or "no answer from wttr.in")
-    # An unknown place comes back as 200 with plain text instead of JSON; it
-    # is reported apart from a network failure so the settings can show it.
+    # Plain text instead of JSON: an unknown place, reported apart so the
+    # settings can show it, or wttr.in out of order, which says nothing about
+    # the place.
     if not result.stdout.lstrip().startswith("{"):
-        raise PlaceNotFound(result.stdout.strip()[:120])
+        answer = result.stdout.strip()[:120]
+        if place and "location" in answer.lower():
+            raise PlaceNotFound(answer)
+        raise RuntimeError(answer)
     return json.loads(result.stdout)
 
 

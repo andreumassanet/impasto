@@ -27,6 +27,10 @@ Item {
     Component.onCompleted: CodexService.subscribe()
     Component.onDestruction: CodexService.release()
 
+    function tintOf(used: real): color {
+        return used >= 0.85 ? Theme.indicatorBad : used >= 0.6 ? Theme.indicatorWarn : Theme.accentInk
+    }
+
     Loader {
         id: holder
         anchors.fill: parent
@@ -49,8 +53,8 @@ Item {
 
                 CodexMark {
                     anchors.centerIn: parent
-                    width: Math.round(Theme.capsuleHeight * 0.53)
-                    height: Math.round(Theme.capsuleHeight * 0.53)
+                    width: Math.round(Theme.capsuleHeight * 0.5)
+                    height: width
                     color: Theme.indicator
                 }
             }
@@ -61,38 +65,38 @@ Item {
         id: detail
 
         ModuleCard {
-            title: "Codex"
+            figure: CodexService.figure
+            title: CodexService.fullest ? Tr.t(CodexService.fullest.name) : "Codex"
             subtitle: [CodexService.plan, CodexService.age].filter(part => part !== "").join(" · ")
 
             mark: RingIndicator {
                 anchors.fill: parent
-                thickness: 3
+                thickness: Theme.cardGaugeLine
                 progress: CodexService.gauge
-                trackColor: Theme.indicatorDim
-                fillColor: CodexService.tint
+                fillColor: root.tintOf(CodexService.gauge)
 
                 CodexMark {
                     anchors.centerIn: parent
-                    width: 24
-                    height: 24
+                    width: 36
+                    height: width
                     color: Theme.indicator
                 }
             }
 
-            Repeater {
-                model: CodexService.limits
+            CardRows {
+                Repeater {
+                    model: CodexService.limits
 
-                CardLimit {
-                    required property var modelData
+                    CardLimit {
+                        required property var modelData
 
-                    readonly property bool running: CodexService.current(modelData)
-
-                    name: Tr.t(modelData.name)
-                    fraction: modelData.used
-                    known: running
-                    resets: modelData.resets
-                    tint: modelData.used >= 0.85 ? Theme.indicatorBad
-                        : modelData.used >= 0.6 ? Theme.indicatorWarn : Theme.indicator
+                        glyph: "hourglass"
+                        name: Tr.t(modelData.name)
+                        fraction: modelData.used
+                        known: CodexService.current(modelData)
+                        resets: modelData.resets
+                        tint: root.tintOf(modelData.used)
+                    }
                 }
             }
         }

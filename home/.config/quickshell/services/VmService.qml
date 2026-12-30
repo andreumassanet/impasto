@@ -14,6 +14,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import "../theme"
+
 // The machines `vms.py` keeps, read once at start (one may be running from
 // before the shell) and then while one runs or the panel is open. The
 // catalogue is read on the first open of the New tab; a fetch streams its
@@ -38,6 +40,22 @@ Singleton {
 
     // The last thing that went wrong, said once on the panel.
     property string error: ""
+
+    // ── PANEL ───────────────────────────────────────────────────────────────
+    //
+    // "machines" or "new", the one asked for since the panel opened or else
+    // the one with something in it. The catalogue is as tall as its form; the
+    // machines leave room for one opened out, up to seven rows, and scroll
+    // past that.
+    property string picked: ""
+    readonly property string view: root.picked !== "" ? root.picked
+        : root.machines.length === 0 && root.fetching === null ? "new" : "machines"
+    readonly property int rowHeight: 64
+    readonly property int fetchHeight: root.rowHeight + 12
+    readonly property int panelHeight: Theme.panelTop + Theme.searchHeight + Theme.panelGap + Theme.panelPadding
+        + (root.view === "new" ? 472
+            : Theme.listHeight(Math.max(4, Math.min(7, root.machines.length + 3)), root.rowHeight)
+              + (root.fetching !== null ? root.fetchHeight + Theme.panelGap : 0))
 
     // Panels and glances that want live numbers.
     property int watchers: 0
@@ -96,6 +114,14 @@ Singleton {
         const hours = Math.floor(seconds / 3600)
         const minutes = Math.floor(seconds / 60) % 60
         return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")} h` : `${minutes} min`
+    }
+
+    // The same in the island's width: 0:14, 26:05.
+    function clock(started: int): string {
+        if (started <= 0)
+            return ""
+        const minutes = Math.floor(Math.max(0, Date.now() / 1000 - started) / 60)
+        return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
     }
 
     function find(name: string): var {

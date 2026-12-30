@@ -8,12 +8,14 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
+import Quickshell
+import Quickshell.Widgets
 
 import "../theme"
 
-// The sparkline sits behind the reading as the card's background.
-Card {
+// A reading, large, over the shape of its last minutes, which runs to the
+// card's own edges. Children go beside the figure, on the right.
+ClippingRectangle {
     id: root
 
     property string icon: ""
@@ -21,80 +23,101 @@ Card {
     property string reading: ""
     property string detail: ""
     property var series: []
+    // A second line on the same axis, without a wash.
+    property var against: []
     property real maximum: 1
-    property color accent: Theme.accent
+    property color accent: Theme.accentInk
 
-    default property alias extra: extraHolder.data
+    default property alias extra: beside.data
 
-    padding: 0
+    radius: Theme.radiusMedium
+    color: Theme.surfaceIn(QsWindow.window)
 
-    // Stops above the extra row, so it never overlaps the per-core bars.
     Sparkline {
+        id: line
+
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 1
-        anchors.rightMargin: 1
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: extraHolder.implicitHeight > 0
-            ? extraHolder.implicitHeight + 20 : 1
-        height: Math.max(28, parent.height * 0.58 - extraHolder.implicitHeight)
+        height: parent.height * 0.48
         values: root.series
-        maximum: root.maximum
+        filled: true
+        // One ceiling for the two lines, so they can be compared.
+        maximum: root.maximum > 0 ? root.maximum
+            : root.series.concat(root.against).reduce((most, value) => Math.max(most, value), 0)
         stroke: root.accent
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 14
-        spacing: 8
+    Sparkline {
+        anchors.fill: line
+        visible: root.against.length > 1
+        values: root.against
+        filled: true
+        wash: 0
+        maximum: line.maximum
+        stroke: Theme.textFaint
+    }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 9
+    Icon {
+        id: mark
 
-            Text {
-                text: root.icon
-                font.family: Theme.fontMono
-                font.pixelSize: 15
-                color: root.accent
-            }
+        x: Theme.rowPadding
+        y: 14
+        name: root.icon
+        size: Theme.iconLarge
+        active: true
+        color: root.accent
+    }
 
-            Text {
-                text: root.title
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
+    Text {
+        id: name
 
-            Item { Layout.fillWidth: true }
+        anchors.left: mark.right
+        anchors.leftMargin: 8
+        anchors.verticalCenter: mark.verticalCenter
+        text: root.title
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+        font.weight: Font.DemiBold
+        color: Theme.textMuted
+    }
 
-            Text {
-                text: root.reading
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLarge
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
-        }
+    Text {
+        anchors.left: name.right
+        anchors.leftMargin: 12
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.rowPadding
+        anchors.verticalCenter: mark.verticalCenter
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+        text: root.detail
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+        font.features: ({ "tnum": 1 })
+        color: Theme.textFaint
+    }
 
-        Text {
-            Layout.fillWidth: true
-            text: root.detail
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeLabel
-            color: Theme.textMuted
-        }
+    Text {
+        id: figure
 
-        Item { Layout.fillHeight: true }
+        x: Theme.rowPadding
+        y: 42
+        text: root.reading
+        font.family: Theme.fontDisplay
+        font.pixelSize: Theme.fontSizeFigure
+        font.weight: Font.DemiBold
+        font.features: ({ "tnum": 1 })
+        color: Theme.text
+    }
 
-        // A ColumnLayout, not an Item: children need a width, and a bare
-        // Item's childrenRect gives them none.
-        ColumnLayout {
-            id: extraHolder
-            Layout.fillWidth: true
-            spacing: 6
-        }
+    Item {
+        id: beside
+
+        anchors.left: figure.right
+        anchors.leftMargin: 24
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.rowPadding
+        anchors.verticalCenter: figure.verticalCenter
+        height: 30
     }
 }

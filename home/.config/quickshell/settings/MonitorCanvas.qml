@@ -7,10 +7,13 @@
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 import "../theme"
 import "../services"
+import "../components"
 
 // The compositor's coordinate space, scaled to fit. Screens are dragged into
 // place and, on release, snap to the nearest edge of another screen within
@@ -31,18 +34,17 @@ Item {
     // Disabled screens report zero geometry; the section lists them below.
     readonly property var lit: root.monitors.filter(m => !m.disabled)
 
-    readonly property int spanX: {
-        let far = 1
-        for (const m of root.lit)
-            far = Math.max(far, m.x + m.width)
-        return far
+    // What a screen takes up in that space. Its width and height are its
+    // mode's, in pixels and upright; positions are after scale and rotation.
+    function sizeOf(monitor: var): size {
+        const scale = monitor.scale > 0 ? monitor.scale : 1
+        const turned = (monitor.transform ?? 0) % 2 === 1
+        return Qt.size(Math.round((turned ? monitor.height : monitor.width) / scale),
+            Math.round((turned ? monitor.width : monitor.height) / scale))
     }
-    readonly property int spanY: {
-        let far = 1
-        for (const m of root.lit)
-            far = Math.max(far, m.y + m.height)
-        return far
-    }
+
+    readonly property int spanX: root.lit.reduce((far, m) => Math.max(far, m.x + root.sizeOf(m).width), 1)
+    readonly property int spanY: root.lit.reduce((far, m) => Math.max(far, m.y + root.sizeOf(m).height), 1)
 
     // ── FIT ─────────────────────────────────────────────────────────────────
     //
@@ -67,11 +69,6 @@ Item {
     // canvas so it feels the same at any scale.
     readonly property int reach: Math.round(80 / Math.max(root.factor, 0.0001))
 
-    function positionOf(description: string): var {
-        const found = root.lit.find(m => m.description === description)
-        return found ? { x: found.x, y: found.y } : null
-    }
-
     // Where a screen dropped at (x, y) snaps to. Each axis is decided on its
     // own, against four candidates per other screen: butted against either
     // side, or aligned with either edge. The nearest within `reach` wins.
@@ -80,6 +77,7 @@ Item {
         if (!me)
             return { x: Math.round(wantedX), y: Math.round(wantedY) }
 
+        const mine = root.sizeOf(me)
         let x = Math.round(wantedX)
         let y = Math.round(wantedY)
         let nearestX = root.reach
@@ -89,8 +87,9 @@ Item {
             if (other.description === description)
                 continue
 
-            for (const candidate of [other.x - me.width, other.x + other.width,
-                                     other.x, other.x + other.width - me.width]) {
+            const theirs = root.sizeOf(other)
+            for (const candidate of [other.x - mine.width, other.x + theirs.width,
+                                     other.x, other.x + theirs.width - mine.width]) {
                 const gap = Math.abs(candidate - wantedX)
                 if (gap < nearestX) {
                     nearestX = gap
@@ -98,8 +97,8 @@ Item {
                 }
             }
 
-            for (const candidate of [other.y - me.height, other.y + other.height,
-                                     other.y, other.y + other.height - me.height]) {
+            for (const candidate of [other.y - mine.height, other.y + theirs.height,
+                                     other.y, other.y + theirs.height - mine.height]) {
                 const gap = Math.abs(candidate - wantedY)
                 if (gap < nearestY) {
                     nearestY = gap
@@ -134,13 +133,11 @@ Item {
         return places
     }
 
-    // A well in the group's card, like the other previews on these pages.
+    // A well in the group's card.
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusSmall
+        radius: Theme.radiusMedium - 6
         color: Theme.island
-        border.color: Theme.islandBorder
-        border.width: 1
     }
 
     Item {
@@ -161,17 +158,17 @@ Item {
 
                 readonly property bool chosen:
                     plate.modelData.description === root.selected
+                readonly property size space: root.sizeOf(plate.modelData)
 
                 // Bound to the compositor's position except while dragging.
                 x: drag.active ? x : root.originX + plate.modelData.x * root.factor
                 y: drag.active ? y : root.originY + plate.modelData.y * root.factor
-                width: plate.modelData.width * root.factor
-                height: plate.modelData.height * root.factor
+                width: plate.space.width * root.factor
+                height: plate.space.height * root.factor
 
                 radius: Theme.radiusSmall
-                color: plate.chosen ? Theme.accent : Theme.islandSurfaceHover
-                border.color: plate.chosen ? Theme.accent : Theme.islandBorder
-                border.width: 1
+                color: plate.chosen ? Theme.accentFill
+                    : drag.containsMouse ? Theme.islandRaised : Theme.islandSurfaceHover
                 z: drag.active ? 2 : (plate.chosen ? 1 : 0)
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -184,37 +181,40 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: plate.modelData.name
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.fontSizeMedium
                         font.weight: Font.DemiBold
-                        color: plate.chosen ? Theme.accentText : Theme.text
+                        color: plate.chosen ? Theme.accentOn : Theme.text
                     }
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: `${plate.modelData.width}×${plate.modelData.height}`
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: plate.chosen ? Theme.accentText : Theme.textMuted
+                        text: `${plate.modelData.width} × ${plate.modelData.height}`
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
+                        color: plate.chosen ? Theme.accentOn : Theme.textMuted
                         opacity: 0.8
                     }
                 }
 
                 // Marks the screen carrying the island.
-                Text {
+                Icon {
                     anchors.top: parent.top
                     anchors.right: parent.right
-                    anchors.margins: 5
+                    anchors.margins: 8
                     visible: MonitorService.primaryName === plate.modelData.name
-                    text: "★"
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: plate.chosen ? Theme.accentText : Theme.accent
+                    name: "star"
+                    active: true
+                    size: Theme.iconSmall
+                    color: plate.chosen ? Theme.accentOn : Theme.accentInk
                 }
 
                 MouseArea {
                     id: drag
 
                     anchors.fill: parent
-                    cursorShape: Qt.OpenHandCursor
+                    hoverEnabled: true
+                    cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                     property bool active: false
                     property real grabX: 0

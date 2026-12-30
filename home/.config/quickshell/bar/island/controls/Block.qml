@@ -9,9 +9,9 @@
 
 import QtQuick
 
-import Quickshell
 import "../../../theme"
 import "../../../services"
+import "../../../components"
 
 // One block on the control centre grid: position, size, face, and the drag
 // that moves it while arranging. Draws nothing itself; the face is already a
@@ -47,7 +47,6 @@ Item {
     readonly property bool editing: ControlsService.editing
     readonly property bool held: ControlsService.dragging === root.key
     readonly property bool selected: ControlsService.selected === root.key
-    readonly property bool hovered: hover.hovered
 
     width: root.box.width
     height: root.box.height
@@ -72,23 +71,10 @@ Item {
     }
 
     // Animates the snap to the nearest cell after a drop or resize.
-    Behavior on x {
-        enabled: !drag.active
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-    }
-
-    Behavior on y {
-        enabled: !drag.active
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-    }
-
-    Behavior on width {
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-    }
-
-    Behavior on height {
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-    }
+    Behavior on x { enabled: !drag.active; Move { duration: Theme.durationMedium } }
+    Behavior on y { enabled: !drag.active; Move { duration: Theme.durationMedium } }
+    Behavior on width { Move { duration: Theme.durationMedium } }
+    Behavior on height { Move { duration: Theme.durationMedium } }
 
     // The held block draws above the others, and the selected one above the
     // rest, so its outline isn't cut by a neighbour.
@@ -112,14 +98,15 @@ Item {
     //
     // Inactive outside editing mode.
 
+    // Round the one in hand or chosen, as round a chosen picture.
     Rectangle {
         anchors.fill: parent
-        anchors.margins: -3
-        visible: root.editing
-        radius: Theme.radiusMedium + 3
+        anchors.margins: -4
+        visible: root.editing && (root.held || root.selected)
+        radius: Theme.radiusMedium + 4
         color: "transparent"
-        border.color: root.held || root.selected ? Theme.accent : Theme.hairline
-        border.width: root.held || root.selected ? 2 : 1
+        border.color: Theme.accentInk
+        border.width: 2
     }
 
     // Click to select and open the inspector. Declared before the drag so a
@@ -219,85 +206,28 @@ Item {
 
     // ── BADGE AND HANDLE ────────────────────────────────────────────────────
     //
-    // Shown on hover and on the selected block. The badge removes the block;
-    // the handle resizes it, snapping between the sizes it offers.
-    readonly property bool dressed: root.editing && !root.held && (root.hovered || root.selected)
+    // The badge removes the block; the handle resizes it, snapping between
+    // the sizes it offers.
+    readonly property bool dressed: root.editing && !root.held
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.leftMargin: -7
-        anchors.topMargin: -7
-        width: 20
-        height: 20
-        radius: 10
-        color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
-        visible: opacity > 0
-        opacity: root.dressed ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast }
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: 8
-            height: 2
-            radius: 1
-            color: Theme.scrimText
-        }
-
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: ControlsService.remove(root.key)
-        }
+    EditBadge {
+        visible: root.dressed
+        onClicked: ControlsService.remove(root.key)
     }
 
     Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.rightMargin: -7
-        anchors.bottomMargin: -7
-        width: 20
-        height: 20
-        radius: 10
-        color: Theme.island
-        border.color: resize.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-        border.width: resize.active ? 2 : 1
-        visible: opacity > 0
-        opacity: root.dressed || resize.active ? 1 : 0
+        anchors.rightMargin: -8
+        anchors.bottomMargin: -8
+        width: 24
+        height: 24
+        radius: width / 2
+        color: resize.active ? Theme.accentFill : Theme.islandRaised
+        visible: root.dressed || resize.active
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast }
-        }
-
-        Item {
-            anchors.centerIn: parent
-            width: 8
-            height: 8
-
-            Rectangle {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: 8
-                height: 2
-                radius: 1
-                color: Theme.scrimText
-            }
-
-            Rectangle {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: 2
-                height: 8
-                radius: 1
-                color: Theme.scrimText
-            }
-        }
+        CornerMark { anchors.centerIn: parent }
 
         HoverHandler { cursorShape: Qt.SizeFDiagCursor }
 

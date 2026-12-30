@@ -33,7 +33,15 @@ BLOCK_HOURS = 5
 WEEK_HOURS = 24 * 7
 
 HOME = Path(os.path.expanduser("~"))
-TRANSCRIPTS = HOME / ".claude" / "projects"
+# Claude Code keeps everything under CLAUDE_CONFIG_DIR when it is set, its
+# account record included, which is otherwise beside ~/.claude.
+CONFIGURED = os.environ.get("CLAUDE_CONFIG_DIR")
+CONFIG = Path(CONFIGURED).expanduser() if CONFIGURED else HOME / ".claude"
+TRANSCRIPTS = CONFIG / "projects"
+CREDENTIALS = CONFIG / ".credentials.json"
+ACCOUNT = CONFIG / ".claude.json"
+if not ACCOUNT.exists() and CONFIG == HOME / ".claude":
+    ACCOUNT = HOME / ".claude.json"
 
 STATE = Path(
     os.environ.get("XDG_STATE_HOME") or (HOME / ".local" / "state")
@@ -178,12 +186,9 @@ def main():
     block_tokens, block_messages = total_over(block_start, this_hour)
     week_tokens, week_messages = total_over(this_hour - WEEK_HOURS + 1, this_hour)
 
-    # The busiest block and week on record: the scale the shell uses when the
-    # account's limits are unavailable.
-    peak_block = 0
+    # The busiest week on record: the scale the shell uses when the account's
+    # limits are unavailable.
     peak_week = 0
-    for hour in range(ordered[0], ordered[-1] + 1):
-        peak_block = max(peak_block, total_over(hour, hour + BLOCK_HOURS - 1)[0])
     for hour in range(ordered[0], ordered[-1] + 1, 12):
         peak_week = max(peak_week, total_over(hour, hour + WEEK_HOURS - 1)[0])
 
@@ -195,14 +200,9 @@ def main():
         "blockMessages": block_messages,
         "weekTokens": week_tokens,
         "weekMessages": week_messages,
-        "peakBlockTokens": peak_block,
         "peakWeekTokens": peak_week,
     }))
 
-
-CREDENTIALS = Path(
-    os.environ.get("CLAUDE_CONFIG_DIR") or (HOME / ".claude")
-) / ".credentials.json"
 
 USAGE_ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
 
@@ -215,8 +215,6 @@ LIMITS_BODY = json.dumps({
     "messages": [{"role": "user", "content": "."}],
 })
 LIMITS_TIMEOUT = 12
-
-ACCOUNT = HOME / ".claude.json"
 
 # The last answer from the usage endpoint, which rate-limits a client that
 # asks often: reused as it is for a few minutes, and for the week per model
@@ -240,10 +238,11 @@ def plan():
     return PLANS.get(tier, "")
 
 
-def curl(*arguments):
+def curl(token, *arguments):
+    # The token goes in on stdin: an argument is readable in /proc.
     return subprocess.run(
-        ["curl", "-sS", "--max-time", str(LIMITS_TIMEOUT), *arguments],
-        capture_output=True, text=True,
+        ["curl", "-sS", "--max-time", str(LIMITS_TIMEOUT), "-H", "@-", *arguments],
+        input=f"authorization: Bearer {token}\n", capture_output=True, text=True,
     )
 
 
@@ -254,8 +253,7 @@ def from_usage(token):
     model where the plan has one, named by the model.
     """
     result = curl(
-        USAGE_ENDPOINT,
-        "-H", f"authorization: Bearer {token}",
+        token, USAGE_ENDPOINT,
         "-H", "anthropic-beta: oauth-2025-04-20",
     )
     if result.returncode != 0:
@@ -301,9 +299,7 @@ def from_usage(token):
 def from_headers(token):
     """The session and the week, from the headers of a minimal request."""
     result = curl(
-        "-o", os.devnull, "-D", "-",
-        LIMITS_ENDPOINT,
-        "-H", f"authorization: Bearer {token}",
+        token, "-o", os.devnull, "-D", "-", LIMITS_ENDPOINT,
         "-H", "anthropic-version: 2023-06-01",
         "-H", "anthropic-beta: oauth-2025-04-20",
         "-H", "content-type: application/json",
@@ -363,7 +359,9 @@ def limits():
         kept = json.loads(LIMITS_CACHE.read_text())
     except (OSError, ValueError):
         kept = None
-    if not isinstance(kept, dict) or not isinstance(kept.get("report"), dict):
+    # Another folder is another account, whose figures are not these.
+    if (not isinstance(kept, dict) or not isinstance(kept.get("report"), dict)
+            or kept.get("config") != str(CONFIG)):
         kept = None
     now = time.time()
     if kept and now - kept.get("at", 0) < LIMITS_FRESH:
@@ -374,7 +372,8 @@ def limits():
     if report is not None:
         try:
             STATE.mkdir(parents=True, exist_ok=True)
-            LIMITS_CACHE.write_text(json.dumps({"at": now, "report": report}))
+            LIMITS_CACHE.write_text(json.dumps(
+                {"at": now, "config": str(CONFIG), "report": report}))
         except OSError as error:
             print(f"Cannot keep the limits: {error}", file=sys.stderr)
     else:

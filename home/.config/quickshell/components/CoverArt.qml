@@ -35,8 +35,7 @@ Item {
     // Whether a picture is on show, for a parent that draws its own stand-in.
     readonly property bool ready: MediaService.artUrl !== "" && art.status === Image.Ready
 
-    Component.onCompleted: MediaService.subscribe()
-    Component.onDestruction: MediaService.release()
+    Presence { service: MediaService }
 
     // ClippingRectangle, because `clip` is rectangular and would square the
     // artwork's corners.
@@ -69,25 +68,26 @@ Item {
             width: 0
             height: 0
 
-            // Paused with the music, from where it stopped.
+            // Paused with the music, from where it stopped; still in game mode
+            // and with no motion.
             NumberAnimation on angle {
                 from: 0
                 to: 360
                 duration: 24000
                 loops: Animation.Infinite
-                running: root.spin && root.circle
+                running: root.visible && root.spin && root.circle && Theme.lively && Theme.motion > 0
                 // Only while it runs: pausing a stopped animation warns.
                 paused: running && !MediaService.playing
             }
         }
 
-        Text {
+        Icon {
             anchors.centerIn: parent
             visible: !root.ready
-            text: "󰎇"
-            font.family: Theme.fontMono
-            font.pixelSize: Math.round(root.size * 0.38)
-            color: Theme.accent
+            name: "music"
+            size: Math.round(root.size * (root.size < 32 ? 0.6 : 0.42))
+            active: true
+            color: Theme.accentInk
         }
     }
 }

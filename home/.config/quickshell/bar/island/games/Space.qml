@@ -26,7 +26,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -371,6 +371,9 @@ FocusScope {
     // Left and right are held, not tapped: the tick reads them. Auto-repeat is
     // ignored; only a real release clears them.
     Keys.onPressed: event => {
+        // The panel's keys once the round is over.
+        if (root.over)
+            return
         switch (event.key) {
         case Qt.Key_Left:  case Qt.Key_A: root.leftHeld = true; break
         case Qt.Key_Right: case Qt.Key_D: root.rightHeld = true; break
@@ -398,8 +401,6 @@ FocusScope {
         height: root.boardHeight
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         Canvas {
             id: board

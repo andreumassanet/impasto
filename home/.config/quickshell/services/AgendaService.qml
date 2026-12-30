@@ -14,10 +14,11 @@ import Quickshell
 import Quickshell.Io
 
 // The events of the calendars linked in Settings (`calendarLinks`) and of
-// those khal reads (`scripts/agenda.py`), for the calendar card: a dot on each day that has any, and a day's in its list.
-// Read while a card is subscribed, around the month it shows, and every
-// five minutes while it stays open; with no khal, or no calendar set up for
-// it, there are none and nothing changes.
+// those khal reads (`scripts/agenda.py`), for the calendar card: a dot on
+// each day that has any, and a day's in its list. Read while a card is
+// subscribed, around the month it shows, and every five minutes while it
+// stays open; with no khal, or no calendar set up for it, there are none and
+// nothing changes.
 Singleton {
     id: root
 
@@ -31,6 +32,16 @@ Singleton {
     property var links: ({})
     // The events by day, `yyyy-MM-dd`, each list in the order they start.
     property var byDay: ({})
+
+    // The day under the month in the calendar's own card, "" for today, and
+    // whether it is open hour by hour. Kept here because the island is sized
+    // before the card exists.
+    property string chosen: ""
+    property bool hourly: false
+    readonly property string listed: root.chosen !== "" ? root.chosen : TasksService.todayKey
+    // Up to three rows before they scroll; the hours take the room of three.
+    readonly property int listedRows: root.hourly ? 3
+        : Math.max(1, Math.min(3, root.on(root.listed).length + TasksService.on(root.listed).length))
 
     property int subscribers: 0
 

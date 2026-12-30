@@ -12,10 +12,10 @@ import Quickshell
 
 import "../theme"
 
-// GitHub contribution graph, shared by the island detail and both desktop
-// themes. Cell size follows the height (seven rows); the width decides how
-// many of the most recent weeks are shown. Colours are fixed GitHub greens,
-// not palette tokens.
+// GitHub contribution graph, for the island's detail and the desktop's faces.
+// Cell size follows the height (seven rows); the width decides how many of the
+// most recent weeks are shown. The colours are GitHub's own greens, the same
+// in every palette.
 Item {
     id: root
 
@@ -29,11 +29,7 @@ Item {
     property real spacing: 3
     property real radius: 2
 
-    property var levels: Theme.githubLevels
     property real maxCell: 18
-
-    // Analogue theme: embossed tiles instead of flat squares.
-    property bool raised: false
 
     // Height alone sets the cell, capped by `maxCell`.
     readonly property real cell: {
@@ -85,10 +81,7 @@ Item {
                         visible: root.cell > 0
                         color: modelData === null || modelData === undefined
                             ? "transparent"
-                            : root.levels[modelData]
-
-                        border.width: root.raised && color.a > 0 ? 1 : 0
-                        border.color: Qt.lighter(color, 1.45)
+                            : Theme.githubLevels[modelData]
                     }
                 }
             }

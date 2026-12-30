@@ -202,25 +202,16 @@ Singleton {
     // `workspaceApps` is on, so it needs the list as well.
     readonly property bool stripApps: SettingsService.workspaceApps
 
+    readonly property bool watched: root.enabled || root.decksExist || root.stripApps
+    onWatchedChanged: {
+        if (root.watched)
+            HyprlandService.loadClients()
+    }
+
     readonly property Binding watching: Binding {
         target: HyprlandService
         property: "watchClients"
-        value: root.enabled || root.decksExist || root.stripApps
-    }
-
-    onEnabledChanged: {
-        if (root.enabled)
-            HyprlandService.loadClients()
-    }
-
-    onStripAppsChanged: {
-        if (root.stripApps)
-            HyprlandService.loadClients()
-    }
-
-    Component.onCompleted: {
-        if (root.enabled || root.stripApps)
-            HyprlandService.loadClients()
+        value: root.watched
     }
 
     // One group per application in first-opened order. Windows without a
@@ -299,7 +290,7 @@ Singleton {
     // A window on the workspace a screen is showing, or a special workspace
     // shown over it — what the dock gets out of the way of when it dodges.
     function busyOn(name: string): bool {
-        if (HyprlandService.specialShown(name))
+        if (HyprlandService.specialOn(name) !== "")
             return true
         const workspace = HyprlandService.activeOn(name)
         return workspace > 0 && HyprlandService.clients.some(

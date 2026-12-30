@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../theme"
@@ -50,11 +49,13 @@ Item {
         if (root.known) {
             rows.push({
                 id: "launch",
+                icon: "plus",
                 label: root.item.running ? Tr.t("New window") : Tr.t("Open"),
                 warn: false
             })
             rows.push({
                 id: "pin",
+                icon: "pin",
                 label: root.item.pinned
                     ? Tr.t("Remove from the dock")
                     : Tr.t("Keep in the dock"),
@@ -64,6 +65,7 @@ Item {
         if (root.item.running) {
             rows.push({
                 id: "close",
+                icon: "close",
                 label: root.multiple ? Tr.t("Close all windows") : Tr.t("Close"),
                 warn: true
             })
@@ -76,15 +78,28 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
+    // Grows out of the dock's side as it opens.
+    property bool shown: false
+
+    Component.onCompleted: root.shown = true
+
+    opacity: root.shown ? 1 : 0
+    scale: root.shown ? 1 : Theme.pressed
+    transformOrigin: DockService.edge === "left" ? Item.Left
+        : DockService.edge === "right" ? Item.Right : Item.Bottom
+
+    Behavior on opacity { Fade {} }
+    Behavior on scale { Move {} }
+
     // The dock's ground.
     Rectangle {
         id: ground
 
         anchors.fill: parent
-        radius: Theme.radiusMedium
+        radius: Theme.radiusMedium + Theme.dockMenuPadding
         color: Theme.groundOf(Theme.dockStyle)
         border.color: Theme.rimOf(Theme.dockStyle)
-        border.width: 1
+        border.width: Theme.dockGlass ? 1 : 0
 
         GlassSheen {
             shape: ground
@@ -93,77 +108,62 @@ Item {
         }
     }
 
-    ColumnLayout {
+    component Entry: JoinedRow {
+        id: entry
+
+        property string glyph: ""
+        // Closing cannot be undone, so it turns red on hover instead of
+        // asking for confirmation.
+        property bool warn: false
+
+        width: column.width
+        height: Theme.controlHeight
+        padding: 12
+
+        media: Icon {
+            name: entry.glyph
+            size: Theme.iconBar
+            active: entry.active
+            color: entry.active ? Theme.accentInk
+                : entry.warn && entry.hovered ? Theme.red : Theme.textMuted
+
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+        }
+    }
+
+    Column {
         id: column
 
-        anchors.fill: parent
-        anchors.margins: Theme.dockMenuPadding
-        spacing: 0
+        x: Theme.dockMenuPadding
+        y: Theme.dockMenuPadding
+        width: root.width - 2 * Theme.dockMenuPadding
+        spacing: Theme.panelGap
 
         // ── WINDOWS ─────────────────────────────────────────────────────────
 
-        Repeater {
-            model: ScriptModel {
-                values: root.item.windows
-                objectProp: "address"
-            }
+        Column {
+            width: parent.width
+            visible: root.item.windows.length > 0
+            spacing: Theme.joinGap
 
-            Rectangle {
-                id: window
-
-                required property var modelData
-
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dockMenuRow
-                radius: Theme.radiusSmall
-                color: windowMouse.containsMouse ? Theme.veilHoverOf(Theme.dockStyle) : Qt.alpha(Theme.veilHoverOf(Theme.dockStyle), 0)
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 8
-
-                    // Marks the focused window; hyprctl's order carries no
-                    // meaning.
-                    Rectangle {
-                        Layout.preferredWidth: Theme.dockDot
-                        Layout.preferredHeight: Theme.dockDot
-                        Layout.alignment: Qt.AlignVCenter
-                        radius: Theme.radiusPill
-                        color: Theme.accent
-                        opacity: window.modelData.front ? 1 : 0
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: window.modelData.title
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.text
-                    }
-
-                    // The window's workspace, since choosing it also switches
-                    // workspace.
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        // A minimized window has no workspace to name.
-                        text: window.modelData.minimized ? "󰖰" : `${window.modelData.workspace}`
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: Theme.textMuted
-                    }
+            Repeater {
+                model: ScriptModel {
+                    values: root.item.windows
+                    objectProp: "address"
                 }
 
-                MouseArea {
-                    id: windowMouse
+                Entry {
+                    id: window
 
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    required property var modelData
+                    required property int index
+
+                    first: window.index === 0
+                    last: window.index === root.item.windows.length - 1
+                    // The focused one; hyprctl's order carries no meaning.
+                    active: window.modelData.front === true
+                    glyph: window.modelData.minimized ? "minimize" : "window"
+                    title: window.modelData.title
                     onClicked: {
                         if (window.modelData.minimized)
                             HyprlandService.restoreWindow(window.modelData.address)
@@ -171,56 +171,42 @@ Item {
                             HyprlandService.focusWindow(window.modelData.address)
                         root.closed()
                     }
+
+                    // The window's workspace, since choosing it also switches
+                    // workspace. A minimized window has none to name.
+                    Text {
+                        visible: !window.modelData.minimized
+                        text: `${window.modelData.workspace}`
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
+                        color: window.active ? Theme.accentInk : Theme.textMuted
+                    }
                 }
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            Layout.topMargin: 5
-            Layout.bottomMargin: 5
-            visible: root.item.running && root.actions.length > 0
-            color: Theme.hairline
-        }
-
         // ── APPLICATION ─────────────────────────────────────────────────────
 
-        Repeater {
-            model: root.actions
+        Column {
+            width: parent.width
+            visible: root.actions.length > 0
+            spacing: Theme.joinGap
 
-            Rectangle {
-                id: action
+            Repeater {
+                model: root.actions
 
-                required property var modelData
+                Entry {
+                    id: action
 
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dockMenuRow
-                radius: Theme.radiusSmall
-                color: actionMouse.containsMouse ? Theme.veilHoverOf(Theme.dockStyle) : Qt.alpha(Theme.veilHoverOf(Theme.dockStyle), 0)
+                    required property var modelData
+                    required property int index
 
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    // Aligned with the window titles, not the dots.
-                    anchors.leftMargin: 16 + Theme.dockDot
-                    text: action.modelData.label
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    // Closing cannot be undone, so it turns red on hover
-                    // instead of asking for confirmation.
-                    color: action.modelData.warn && actionMouse.containsMouse
-                        ? Theme.red : Theme.text
-                }
-
-                MouseArea {
-                    id: actionMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    first: action.index === 0
+                    last: action.index === root.actions.length - 1
+                    glyph: action.modelData.icon
+                    title: action.modelData.label
+                    warn: action.modelData.warn
                     onClicked: {
                         switch (action.modelData.id) {
                         case "launch":

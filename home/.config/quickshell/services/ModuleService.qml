@@ -31,41 +31,42 @@ Singleton {
 
     //   bar      whether it can go on the bar (board, deck and arcade live on
     //            the desktop and behind their panels instead)
-    //   desk     false for the one module with no desktop face
-    //   width    detail size; none for the spectrum, which has no detail and
-    //   height   lives only on the desktop, on the grid or along an edge, nor
-    //            for the lyrics, whose detail is the player's
+    //   desk     false for a module with no desktop face
+    //
+    // The detail's size is `openSize`'s; the spectrum has none, nor have the
+    // lyrics, whose detail is the player's.
     //
     // The chip look is global (`SettingsService.chipShape`, `chipFigure`);
-    // desktop faces are listed per theme in `DesktopService.faces`.
+    // the desktop faces are listed in `DesktopService.faces`.
     readonly property var catalogue: [
-        { id: "media",         name: "Media",         bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, Theme.cardRowGap + 34) },
-        { id: "timer",         name: "Timer",         bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
-        { id: "claude",        name: "Claude",        bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(3, 0) },
-        { id: "codex",         name: "Codex",         bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
-        { id: "battery",       name: "Battery",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(3, 0) },
-        { id: "volume",        name: "Volume",        bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
-        { id: "brightness",    name: "Brightness",    bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, 0) },
-        { id: "network",       name: "Network",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
-        { id: "netspeed",      name: "Network speed", bar: true,  desk: false, width: Theme.cardWidth, height: Theme.cardHeight(3, Theme.cardRowGap + 36) },
-        { id: "keyboard",      name: "Keyboard layout", bar: true, desk: false, width: Theme.cardWidth, height: Theme.cardHeight(1, 0) },
-        { id: "bluetooth",     name: "Bluetooth",     bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(3, 0) },
-        { id: "devices",       name: "Devices",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
-        { id: "notifications", name: "Notifications", bar: true,  desk: false, width: Theme.cardWidth, height: Theme.cardHeight(7, 0) },
-        { id: "weather",       name: "Weather",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(0, 50) },
-        { id: "markets",       name: "Markets",       bar: true,  width: Theme.cardWidth, height: MarketsService.cardHeight },
-        { id: "screentime",    name: "Screen time",   bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(4, Theme.cardRowGap + 44) },
-        { id: "github",        name: "GitHub",        bar: false, width: Theme.cardWidth, height: Theme.cardHeight(0, GithubService.cardGrid) },
-        { id: "stats",         name: "System",        bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, Theme.cardRowGap + 36) },
-        { id: "updates",       name: "Updates",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(4, 0) },
-        { id: "pet",           name: "Pet",           bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, Theme.cardRowGap + 32) },
-        { id: "games",         name: "Games",         bar: false, width: Theme.cardWidth, height: Theme.cardHeight(4, 0) },
-        { id: "calendar",      name: "Calendar",      bar: true,  width: 400, height: 500 },
-        { id: "notes",         name: "Notes",         bar: false, width: Theme.cardWidth, height: Theme.cardHeight(4, 0) },
-        { id: "tasks",         name: "Tasks",         bar: false, width: Theme.cardWidth, height: Theme.cardHeight(4, 0) },
-        { id: "photo",         name: "Photo",         bar: false, width: 356, height: 150 },
-        { id: "spectrum",      name: "Spectrum",      bar: false, width: 0,   height: 0 },
-        { id: "lyrics",        name: "Lyrics",        bar: false, width: 0,   height: 0 },
+        { id: "media",         name: "Media",         bar: true },
+        { id: "timer",         name: "Timer",         bar: true },
+        { id: "claude",        name: "Claude",        bar: true },
+        { id: "codex",         name: "Codex",         bar: true },
+        { id: "battery",       name: "Battery",       bar: true },
+        { id: "volume",        name: "Volume",        bar: true },
+        { id: "brightness",    name: "Brightness",    bar: true },
+        { id: "network",       name: "Network",       bar: true },
+        { id: "netspeed",      name: "Network speed", bar: true,  desk: false },
+        { id: "keyboard",      name: "Keyboard layout", bar: true, desk: false },
+        { id: "bluetooth",     name: "Bluetooth",     bar: true },
+        { id: "devices",       name: "Devices",       bar: true },
+        { id: "notifications", name: "Notifications", bar: true,  desk: false },
+        { id: "weather",       name: "Weather",       bar: true },
+        { id: "markets",       name: "Markets",       bar: true },
+        { id: "screentime",    name: "Screen time",   bar: true },
+        { id: "github",        name: "GitHub",        bar: false },
+        { id: "stats",         name: "System",        bar: true },
+        { id: "updates",       name: "Updates",       bar: true },
+        { id: "pet",           name: "Pet",           bar: true },
+        { id: "games",         name: "Games",         bar: false },
+        { id: "calendar",      name: "Calendar",      bar: true },
+        { id: "notes",         name: "Notes",         bar: false },
+        { id: "tasks",         name: "Tasks",         bar: false },
+        { id: "photo",         name: "Photo",         bar: false },
+        { id: "spectrum",      name: "Spectrum",      bar: false },
+        { id: "lyrics",        name: "Lyrics",        bar: false },
+        // Its width is the resting island's, which the bar's preview reads.
         { id: "clock",         name: "Clock",         bar: false,
           width: SettingsService.clockShowsDate ? 240 : 150, height: Theme.capsuleHeight }
     ]
@@ -94,11 +95,11 @@ Singleton {
         const out = {}
         for (const id of root.buttonIds) {
             if (id === "controls") {
-                out[id] = { name: "Control centre", glyph: "󰨚", panel: "controls" }
+                out[id] = { name: "Control centre", glyph: "sliders", panel: "controls" }
                 continue
             }
             if (id === "capture") {
-                out[id] = { name: "Capture", glyph: "󰹑",
+                out[id] = { name: "Capture", glyph: "camera",
                             action: () => CaptureService.open("", "", "", 0) }
                 continue
             }
@@ -124,40 +125,43 @@ Singleton {
             || root.catalogue.some(item => item.id === id && item.bar)
     }
 
+    // The services that poll, by the module they fill. Named in a switch and
+    // not in a map, which would build all of them.
+    function polled(id: string): var {
+        switch (id) {
+        case "claude":
+            return ClaudeService
+        case "codex":
+            return CodexService
+        case "github":
+            return GithubService
+        case "markets":
+            return MarketsService
+        case "updates":
+            return UpdatesService
+        case "weather":
+            return WeatherService
+        }
+        return null
+    }
+
     // A reading that polls keeps polling while a piece on the bar or a widget
     // on the desk shows it.
     function watch(id: string, on: bool): void {
-        if (id === "claude") {
-            if (on)
-                ClaudeService.subscribe()
-            else
-                ClaudeService.release()
-        } else if (id === "codex") {
-            if (on)
-                CodexService.subscribe()
-            else
-                CodexService.release()
-        } else if (id === "weather") {
-            if (on)
-                WeatherService.subscribe()
-            else
-                WeatherService.release()
-        } else if (id === "markets") {
-            if (on)
-                MarketsService.subscribe()
-            else
-                MarketsService.release()
-        } else if (id === "screentime") {
+        if (id === "screentime") {
             if (on)
                 ScreenTimeService.follow()
             else
                 ScreenTimeService.unfollow()
-        } else if (id === "updates") {
-            if (on)
-                UpdatesService.subscribe()
-            else
-                UpdatesService.release()
+            return
         }
+        const service = root.polled(id)
+        if (!service)
+            return
+        if (on)
+            service.subscribe()
+        else
+            service.release()
     }
 
     // Buttons cannot see the island, so they ask here and the bar listens.
@@ -204,13 +208,13 @@ Singleton {
         case "network":
             return NetworkService.icon
         case "netspeed":
-            return "󰓅"
+            return "traffic"
         case "keyboard":
-            return "󰌌"
+            return "keyboard"
         case "bluetooth":
             return BluetoothService.icon
         case "devices":
-            return "󰂯"
+            return "bluetooth"
         case "volume":
             return AudioService.icon
         case "brightness":
@@ -218,27 +222,27 @@ Singleton {
         case "battery":
             return BatteryService.icon
         case "weather":
-            return WeatherService.glyph || "󰖐"
+            return WeatherService.glyph || "cloud"
         case "markets":
             return MarketsService.glyph(MarketsService.lead)
         case "screentime":
-            return "󰔛"
+            return "hourglass"
         case "updates":
-            return "󰏖"
+            return "update"
         case "notifications":
-            return NotificationService.doNotDisturb ? "󰂛" : "󰂚"
+            return NotificationService.doNotDisturb ? "󰂛" : "bell"
         case "media":
-            return "󰎇"
+            return "music"
         case "lyrics":
-            return "󰍰"
+            return "mic"
         case "timer":
-            return "󰔛"
+            return "timer"
         case "stats":
-            return "󰍛"
+            return "cpu"
         case "calendar":
-            return "󰃭"
+            return "calendar"
         case "codex":
-            return "\uf489"
+            return "terminal"
         }
         return ""
     }
@@ -459,9 +463,9 @@ Singleton {
             Tr.date(new Date(2000, 0, 1, 20, 48, 58), SettingsService.clockFormat))))
         : 0
     readonly property FontMetrics timeMetrics: FontMetrics {
-        font.family: Theme.fontFamily
-        font.pixelSize: 62
-        font.weight: Font.Black
+        font.family: Theme.fontDisplay
+        font.pixelSize: Theme.fontSizeDisplay
+        font.weight: Font.DemiBold
     }
     readonly property int summaryHeight: root.glanceFaceHeight
         + (root.glanceStrip.length > 0 ? root.glanceStripHeight : 0)
@@ -505,54 +509,76 @@ Singleton {
         root.openHost = ""
     }
 
-    // The catalogue size, except network and Bluetooth, which open the
-    // control centre's lists, an empty notification list, which is short,
-    // and the cards whose rows come and go, sized from their count.
+    // Declared from the blocks the detail is made of (`ModuleCard`): the
+    // reading card or the title, then its lists. A module the control centre
+    // has a page for opens that, at the page's size
+    // (`DynamicIsland.moduleSize`).
     function openSize(id: string): var {
-        if (id === "network" || id === "bluetooth")
-            return { width: 420, height: 500 }
-        const item = root.entry(id)
-        if (id === "keyboard")
-            return { width: item.width, height: Theme.cardHeight(Math.max(1, KeyboardService.layoutList.length), 0) }
-        if (id === "notifications")
-            return { width: item.width,
-                     height: Theme.cardHeight(Math.min(6, NotificationService.history.length) + 1, 0) }
-        if (id === "updates")
-            return { width: item.width, height: Theme.cardHeight(Math.min(3, UpdatesService.updates.length) + 1, 0) }
-        if (id === "devices")
-            return { width: item.width, height: Theme.cardHeight(Math.max(1, DeviceService.devices.length), 0) }
-        if (id === "games")
-            return { width: item.width, height: Theme.cardHeight(Math.min(3, GamesService.ranked.length) + 1, 0) }
-        if (id === "notes")
-            return { width: item.width, height: Theme.cardHeight(Math.min(3, NotesService.live.length) + 1, 0) }
-        if (id === "tasks")
-            return { width: item.width, height: Theme.cardHeight(Math.min(3, TasksService.queue.length) + 1, 0) }
-        if (id === "claude")
-            return { width: item.width, height: Theme.cardHeight(ClaudeService.rows, 0) }
-        if (id === "battery")
-            return { width: item.width, height: Theme.cardHeight(BatteryService.healthKnown ? 3 : 2,
-                SystemService.powerAvailable ? Theme.cardRowGap + Theme.segmentHeight : 0) }
-        if (id === "volume")
-            return { width: item.width, height: Theme.cardHeight(AudioService.cardRows, 0) }
-        if (id === "codex")
-            return { width: item.width, height: Theme.cardHeight(Math.max(1, CodexService.limits.length), 0) }
-        if (id === "brightness")
-            return { width: item.width,
-                     height: Theme.cardHeight(Math.max(1, BrightnessService.dimmable.length), 0) }
-        if (id === "media" && LyricsService.available)
-            return { width: 880, height: 440 }
-        if (id === "media")
-            return { width: item.width, height: MediaService.seekable
-                ? Theme.cardHeight(1, Theme.cardRowGap + 34) : Theme.cardHeight(0, 34) }
-        return { width: item.width, height: item.height }
+        return { width: Theme.panelWidth, height: Theme.stackHeight(root.blocksOf(id)) }
     }
 
-    // A module that becomes unavailable closes its open detail.
+    function titled(height: int): int {
+        return height > 0 ? Theme.cardTitled + height : 0
+    }
+
+    function blocksOf(id: string): var {
+        const reading = Theme.cardReading
+        const title = Theme.panelHeader
+        const tall = Theme.rowTall
+        const row = Theme.rowHeight
+        switch (id) {
+        case "timer":
+            return [reading, TimerService.running ? 0 : Theme.controlHeight, Theme.controlHeight]
+        case "claude":
+            return [reading, Theme.listHeight(ClaudeService.limitsKnown ? 1 + ClaudeService.models.length : 1, tall)]
+        case "codex":
+            return [reading, Theme.listHeight(CodexService.limits.length, tall)]
+        case "battery":
+            return [reading, SystemService.powerAvailable ? Theme.segmentHeight : 0]
+        case "netspeed":
+            return [reading]
+        case "keyboard":
+            return [Theme.listHeight(Math.max(1, KeyboardService.layoutList.length), row)]
+        case "devices":
+            return [Theme.listHeight(Math.max(1, DeviceService.devices.length), tall)]
+        case "notifications":
+            return [title, Theme.listHeight(Math.max(1, Math.min(6, NotificationService.history.length)), tall)]
+        case "weather":
+            return [reading, (WeatherService.hourly ?? []).length > 0 ? Theme.cardStrip : 0]
+        case "markets":
+            return [reading, Theme.listHeight(MarketsService.others.length, row)]
+        case "screentime":
+            return [reading, Theme.cardStrip, root.titled(Theme.listHeight(
+                Math.max(1, Math.min(3, ScreenTimeService.todayDigest.apps.length)), row))]
+        case "github":
+            return [reading, GithubService.cardGrid + 32]
+        case "stats":
+            return [reading]
+        case "updates":
+            return [title, Theme.listHeight(Math.min(3, UpdatesService.updates.length) + 1, row)]
+        case "pet":
+            return [PetService.heroHeight, Theme.controlHeight, PetService.familyHeight]
+        case "games":
+            return [Theme.listHeight(Math.min(3, GamesService.ranked.length) + 1, row)]
+        case "notes":
+            return [title, Theme.listHeight(Math.max(1, Math.min(3, NotesService.live.length)), row)]
+        case "tasks":
+            return [title, Theme.listHeight(Math.max(1, Math.min(3, TasksService.queue.length)), row)]
+        case "calendar":
+            return [Theme.calendarHeight(AgendaService.listedRows)]
+        }
+        return [reading]
+    }
+
+    // A module that becomes unavailable closes its open detail. Deferred, since
+    // closing writes the very property this one reads.
     readonly property bool openGone: root.openId !== "" && !root.has(root.openId)
 
     onOpenGoneChanged: {
-        if (root.openGone)
-            root.close()
+        Qt.callLater(() => {
+            if (root.openGone)
+                root.close()
+        })
     }
 
     // Chips cannot see their bar, so they ask here and every bar listens. The
@@ -640,8 +666,7 @@ Singleton {
             // Builds the service, which runs its first fetch.
             return WeatherService.available
         case "markets":
-            // Builds the service, which runs its first fetch; false with an
-            // empty list.
+            // False with an empty list.
             return MarketsService.available
         case "github":
             // False until a name is set and a grid comes back, so nothing

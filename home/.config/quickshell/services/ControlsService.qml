@@ -20,11 +20,12 @@ import "../theme"
 // the settings page read it.
 //
 // The session's actions and the shortcuts ("doors", each opening another
-// island panel or the settings) are small buttons in a top row chosen in the
-// settings, and blocks on the grid as well.
+// island panel or the settings) are small buttons in a top row, with the time
+// and the battery, and blocks on the grid as well. All of it is arranged in
+// one place, on the panel itself.
 //
-// The grid is `columns` × `rows` cells, chosen in the settings up to
-// `Theme.centreColumns` × `Theme.centreRows`. Blocks span
+// The grid is `columns` across, up to `Theme.centreColumns`, and as many rows
+// down as its blocks take, up to `Theme.centreRows`. Blocks span
 // whole cells, only offer sizes they have a face for, and never overlap: a
 // drop on an occupied cell moves to the nearest free fit, or is cancelled.
 // Toggles are a single block holding its own paged list of tiles.
@@ -40,9 +41,10 @@ Singleton {
     //   icon    glyph on the button
     //   label   display name
     //   detail  subtitle in the launcher's `>` mode; also searched
-    //   panel   island panel it opens, or "" for the settings window
+    //   panel   island panel it opens, or "" for the settings window;
+    //           "arrange" is the control centre being edited
     readonly property var doors: [
-        { id: "stats",      icon: "󰕬", label: Tr.t("System statistics"),
+        { id: "stats",      icon: "chart", label: Tr.t("System statistics"),
           detail: Tr.t("Processor, memory, disks, the network"), panel: "stats" },
         { id: "settings",   icon: "󰒓", label: Tr.t("Settings"),
           detail: Tr.t("The whole desk, in a window"),           panel: "" },
@@ -71,14 +73,19 @@ Singleton {
         { id: "screentime", icon: "󰔛", label: Tr.t("Screen time"),
           detail: Tr.t("Where the day went, app by app"),        panel: "screentime" },
         { id: "camera",     icon: "󰄀", label: Tr.t("Camera"),
-          detail: Tr.t("Effects and reactions for your calls"),  panel: "camera" }
+          detail: Tr.t("Effects and reactions for your calls"),  panel: "camera" },
+        { id: "arrange",    icon: "pencil", label: Tr.t("Edit control centre"),
+          detail: Tr.t("Move, add and remove what is on it"),    panel: "arrange" }
     ]
 
     readonly property var defaultButtons: ["stats", "settings", "pet", "games", "notes", "board"]
 
-    // The grid when nothing is chosen, which the default layout fills.
-    readonly property int defaultColumns: 6
-    readonly property int defaultRows: 8
+    // The top row's when neither it nor `centreButtons` was ever chosen.
+    readonly property var defaultTop: ["arrange", "pet", "settings", "session"]
+
+    // The grid when nothing is chosen, which the default layout fills. A
+    // layout stored without a grid was made on the largest one.
+    readonly property int defaultColumns: root.stored(SettingsService.centreBlocks) ? Theme.centreColumns : 3
 
     // Not `Array.isArray`: lists read back from the settings file are wrapped
     // sequences that behave like arrays but fail that check.
@@ -100,64 +107,76 @@ Singleton {
 
     // ── TOP ROW ─────────────────────────────────────────────────────────────
     //
-    // Small buttons over the grid, on the right, arranged by dragging
-    // (`TopRowEditor`, in the settings and while arranging); the left is the
-    // time and the battery's, when they are on. `centreTop` is
-    // `{ left, right }`, lists of session action and door ids, read as one
-    // list: a row stored with two sides keeps its order, left first. Null is
-    // the session's actions and the doors the row had (`buttons`); no
-    // buttons and nothing on the left takes the row away, space and all.
-    readonly property var topCatalogue: SessionService.actions
-        .map(action => Object.assign({ session: true }, action))
+    // What sits over the grid: the time, the battery, and buttons, each on the
+    // side it was dragged to (`TopRow`). `centreTop` is `{ left, right }`,
+    // lists of ids of `topCatalogue`. One stored without `pieces` is from when
+    // the row was only buttons, and reads as them on the right with the time
+    // and the battery where they were. Null is `defaultTop`, or the session's
+    // actions and the doors the row had where those were chosen (`buttons`).
+    // Empty, there is no row.
+    readonly property var topCatalogue: [
+        { id: "clock",   icon: "clock",   label: Tr.t("Clock"),   piece: true },
+        { id: "battery", icon: "battery", label: Tr.t("Battery"), piece: true }
+    ].concat(SessionService.actions.map(action => Object.assign({ session: true }, action)))
         .concat(root.doors.map(door => Object.assign({ session: false }, door)))
+        .filter(entry => entry.id !== "battery" || BatteryService.available)
 
     function topEntry(id: string): var {
         return root.topCatalogue.find(entry => entry.id === id) ?? null
     }
 
-    readonly property var topIds: {
+    readonly property var topRow: {
         const kept = SettingsService.centreTop
-        const clean = list => (root.stored(list) ? Array.from(list) : [])
-            .filter(id => root.topEntry(id) !== null)
+        const seen = []
+        const clean = list => (root.stored(list) ? Array.from(list) : []).filter(id => {
+            if (root.topEntry(id) === null || seen.indexOf(id) >= 0)
+                return false
+            seen.push(id)
+            return true
+        })
         if (kept && root.stored(kept.left) && root.stored(kept.right))
-            return clean(kept.left).concat(clean(kept.right))
-        return SessionService.actions.map(action => action.id).concat(clean(root.buttons))
+            return kept.pieces === true
+                ? { left: clean(kept.left), right: clean(kept.right) }
+                : { left: clean(["clock"]), right: clean(["battery"].concat(Array.from(kept.left), Array.from(kept.right))) }
+        const ids = root.stored(SettingsService.centreButtons)
+            ? SessionService.actions.map(action => action.id).concat(root.buttons) : root.defaultTop
+        return { left: clean(["clock"]), right: clean(["battery"].concat(ids)) }
     }
 
-    readonly property var topButtons: root.topIds.map(id => root.topEntry(id))
-    readonly property bool hasTop: root.topButtons.length > 0
-    // The time and the battery on the row's left.
-    readonly property bool topClock: true
-    readonly property bool topBattery: BatteryService.available
-    // While arranging the row is there even empty, as something to click and
-    // fill (`TopRowInspector`); `selected` is "top" while it is chosen.
-    readonly property bool topShown: root.hasTop || root.topClock || root.topBattery
-        || root.editing
+    readonly property var topIds: root.topRow.left.concat(root.topRow.right)
+    // While arranging the row is there even empty, as somewhere to drop.
+    readonly property bool topShown: root.topIds.length > 0 || root.editing
 
-    // Those off the row, for the editor's tray.
+    // Those off the row, for the tray.
     readonly property var topSpare: root.topCatalogue.filter(entry => root.topIds.indexOf(entry.id) < 0)
 
-    function onTop(id: string): bool {
-        return root.topIds.indexOf(id) >= 0
+    // Takes `id` off the row and puts it on `side` ("left" or "right") at
+    // `index`; no side leaves it off.
+    function placeTop(id: string, side: string, index: int): void {
+        const next = {
+            left: root.topRow.left.filter(other => other !== id),
+            right: root.topRow.right.filter(other => other !== id),
+            pieces: true
+        }
+        if (side !== "")
+            next[side].splice(Math.max(0, Math.min(index, next[side].length)), 0, id)
+        SettingsService.set("centreTop", next)
     }
 
-    // On or off the row; on lands at its end.
-    function toggleTop(id: string): void {
-        root.placeTop(id, root.onTop(id) ? -1 : root.topIds.length)
-    }
+    // The one being dragged, on the row or out of the tray, and where it would
+    // land, as `{ side, index }`; null off the row. `topStrip` is the row
+    // itself, which works the landing out from where its pieces stand.
+    property string topHeld: ""
+    property var topLanding: null
+    property Item topStrip: null
 
-    // Along the row.
-    function nudgeTop(id: string, delta: int): void {
-        if (root.onTop(id))
-            root.placeTop(id, root.topIds.indexOf(id) + delta)
-    }
-
-    // Takes `id` off the row and puts it back at `index`; -1 leaves it off.
-    function placeTop(id: string, index: int): void {
-        const ids = root.topIds.filter(other => other !== id)
-        if (index >= 0)
-            ids.splice(Math.min(index, ids.length), 0, id)
-        SettingsService.set("centreTop", { left: [], right: ids })
+    function dropTop(): void {
+        const held = root.topHeld
+        const spot = root.topLanding
+        root.topHeld = ""
+        root.topLanding = null
+        if (held !== "" && spot)
+            root.placeTop(held, spot.side, spot.index)
     }
 
     // Doors for one shortcuts block, from its own `doors` field (set in the
@@ -195,6 +214,8 @@ Singleton {
         property string icon: ""
         property string label: ""
         property string detail: ""
+        // Under a pill, which has one word: the label unless it says more.
+        property string brief: label
         property bool active: false
         property bool available: true
         // False takes the tile out of every list, for a tile whose tools are
@@ -260,6 +281,7 @@ Singleton {
         Toggle {
             key: "power"; icon: SystemService.powerIcon; label: Tr.t("Power")
             detail: Tr.t(SystemService.powerLabel || "Unknown")
+            brief: detail
             active: SystemService.powerShifted
             available: SystemService.powerAvailable
             expandable: SystemService.powerAvailable; panel: "power"
@@ -273,6 +295,7 @@ Singleton {
         },
         Toggle {
             key: "microphone"; icon: AudioService.sourceIcon; label: Tr.t("Microphone")
+            brief: Tr.t("Mic")
             detail: AudioService.sourceMuted ? Tr.t("Muted") : Tr.t("Live")
             active: !AudioService.sourceMuted
             available: AudioService.sourceReady
@@ -280,13 +303,14 @@ Singleton {
             action: () => AudioService.toggleSourceMute()
         },
         Toggle {
-            key: "keepawake"; icon: IdleService.keepAwake ? "󰅶" : "󰾪"; label: Tr.t("Keep awake")
+            key: "keepawake"; icon: "󰅶"; label: Tr.t("Keep awake")
+            brief: Tr.t("Awake")
             detail: IdleService.keepAwake ? Tr.t("No idle lock") : Tr.t("Idle as set")
             active: IdleService.keepAwake
             action: () => IdleService.keepAwake = !IdleService.keepAwake
         },
         Toggle {
-            key: "airplane"; icon: root.airborne ? "󰀝" : "󰀞"; label: Tr.t("Airplane")
+            key: "airplane"; icon: "󰀝"; label: Tr.t("Airplane")
             detail: root.airborne ? Tr.t("Radios off") : Tr.t("Radios on")
             active: root.airborne
             action: () => {
@@ -299,6 +323,7 @@ Singleton {
         },
         Toggle {
             key: "nightlight"; icon: SunsetService.icon; label: Tr.t("Night light")
+            brief: Tr.t("Night")
             detail: SunsetService.detail
             active: SunsetService.on
             available: SunsetService.available
@@ -341,6 +366,7 @@ Singleton {
         },
         Toggle {
             key: "game"; icon: "󰺵"; label: Tr.t("Game mode")
+            brief: Tr.t("Game")
             detail: SettingsService.gameMode ? Tr.t("No effects") : Tr.t("Off")
             active: SettingsService.gameMode
             action: () => SettingsService.set("gameMode", !SettingsService.gameMode)
@@ -394,6 +420,7 @@ Singleton {
         },
         Toggle {
             key: "clearClipboard"; icon: "󰅍"; label: Tr.t("Clear clipboard")
+            brief: Tr.t("Clear")
             detail: ClipboardService.count === 1
                 ? Tr.t("1 entry kept") : Tr.t("%1 entries kept").arg(ClipboardService.count)
             available: SettingsService.clipboardHistory
@@ -434,7 +461,10 @@ Singleton {
     // Tiles for one block, from its own `toggles` field (set in the
     // inspector), so two toggle blocks can carry different sets.
     function toggleKeysOf(key: string): var {
-        const block = root.entryOf(key)
+        return root.toggleKeysIn(root.entryOf(key))
+    }
+
+    function toggleKeysIn(block: var): var {
         const own = block ? block.toggles : undefined
         const list = root.stored(own) ? Array.from(own) : root.toggleKeys
         return list.filter(tile => root.tileOf(tile) !== null)
@@ -442,6 +472,19 @@ Singleton {
 
     function tilesOf(key: string): var {
         return root.toggleKeysOf(key).map(tile => root.tileOf(tile))
+    }
+
+    // How a toggles block of that many cells draws `count` of them. Tiles
+    // where they all fit as tiles; else tiles on every row but the last, which
+    // is a line of pills, paged past what it holds. One row is all pills.
+    function toggleFace(cols: int, rows: int, count: int): var {
+        const across = cols === 3 ? 2 : Math.min(3, cols)
+        if (rows > 1 && count <= across * rows)
+            return { across: across, tiles: count, tileRows: rows, pills: 0, pages: 1 }
+        const tiles = Math.min(count, across * (rows - 1))
+        const pills = cols * 2
+        return { across: across, tiles: tiles, tileRows: rows - 1, pills: pills,
+            pages: Math.max(1, Math.ceil((count - tiles) / pills)) }
     }
 
     // Inspector model: carried tiles in order, then the rest.
@@ -497,11 +540,12 @@ Singleton {
     //
     // Cells are wider than tall, so 1×2 and 2×4 are the square sizes.
     readonly property var catalogue: [
-        { id: "toggles",       name: "Toggles",       icon: "󰨚", sizes: ["2x2", "2x3", "2x4", "3x2", "3x3", "4x2", "4x3"] },
+        { id: "connectivity",  name: "Connectivity",  icon: "wifi", sizes: ["1x2", "2x2", "3x2"] },
+        { id: "toggles",       name: "Toggles",       icon: "󰨚", sizes: ["2x1", "3x1", "4x1", "2x2", "2x3", "2x4", "3x2", "3x3", "4x2", "4x3"] },
         { id: "volume",        name: "Volume",        icon: "󰕾", sizes: ["2x1", "3x1", "4x1"] },
         { id: "brightness",    name: "Brightness",    icon: "󰃠", sizes: ["2x1", "3x1", "4x1"] },
         { id: "appearance",    name: "Appearance",    icon: "󰏘", sizes: ["2x2", "2x3", "2x4", "3x3", "4x2"] },
-        { id: "media",         name: "Media",         icon: "󰝚", sizes: ["2x2", "2x3", "3x2", "4x2"] },
+        { id: "media",         name: "Media",         icon: "󰝚", sizes: ["1x2", "2x2", "2x3", "3x2", "4x2"] },
         { id: "weather",       name: "Weather",       icon: "󰖐", sizes: ["2x1", "2x2", "2x3", "4x2"] },
         { id: "calendar",      name: "Calendar",      icon: "󰃭", sizes: ["2x3", "2x4", "3x4"] },
         { id: "notifications", name: "Notifications", icon: "󰂚", sizes: ["3x2", "3x3", "2x4", "3x4", "2x6", "2x8", "3x8"] },
@@ -515,18 +559,17 @@ Singleton {
         { id: "shortcuts",     name: "Shortcuts",     icon: "󰕰", sizes: ["1x1", "2x1", "3x1", "1x2", "2x2", "4x1", "6x1"] }
     ]
 
-    // Toggles, sliders, appearance and the session on the left; media,
-    // weather, calendar and the shortcuts in the middle; notifications on the
-    // right.
+    // One narrow column, most used first: how the machine is connected and
+    // what is playing, the switches, the levels, the notifications.
     readonly property var defaultBlocks: [
-        { id: "toggles",       col: 0, row: 0, size: "2x3" },
-        { id: "volume",        col: 0, row: 3, size: "2x1" },
-        { id: "brightness",    col: 0, row: 4, size: "2x1" },
-        { id: "appearance",    col: 0, row: 5, size: "2x3" },
-        { id: "media",         col: 2, row: 0, size: "2x2" },
-        { id: "weather",       col: 2, row: 2, size: "2x2" },
-        { id: "calendar",      col: 2, row: 4, size: "2x4" },
-        { id: "notifications", col: 4, row: 0, size: "2x8" }
+        { id: "connectivity",  col: 0, row: 0, size: "2x2" },
+        { id: "media",         col: 2, row: 0, size: "1x2" },
+        { id: "toggles",       col: 0, row: 2, size: "3x1", toggles: root.stored(SettingsService.centreToggles)
+            ? Array.from(SettingsService.centreToggles).filter(key => key !== "wifi" && key !== "bluetooth")
+            : ["focus", "microphone", "nightlight", "power", "airplane", "record"] },
+        { id: "brightness",    col: 0, row: 3, size: "3x1" },
+        { id: "volume",        col: 0, row: 4, size: "3x1" },
+        { id: "notifications", col: 0, row: 5, size: "3x3" }
     ]
 
     function entry(id: string): var {
@@ -568,24 +611,86 @@ Singleton {
     // itself before the panel exists.
     readonly property int columns: Math.max(2, Math.min(Theme.centreColumns,
         SettingsService.centreColumns > 0 ? SettingsService.centreColumns : root.defaultColumns))
-    readonly property int rows: Math.max(2, Math.min(Theme.centreRows,
-        SettingsService.centreRows > 0 ? SettingsService.centreRows : root.defaultRows))
+
+    // As many rows as the blocks take. Arranging, as many as the foot was
+    // pulled to, and down to wherever what is carried would land.
+    readonly property int filled: root.blocks.reduce((most, block) =>
+        Math.max(most, (block.row ?? 0) + root.parse(root.sizeOf(block)).rows), 0)
+    readonly property int rows: Math.min(Theme.centreRows, !root.editing ? Math.max(1, root.filled)
+        : Math.max(1, root.filled, root.arranged, root.landing
+            ? root.landing.row + root.parse(root.landing.size).rows : 0))
+
+    // The rows the panel is arranged at, from the foot's grip.
+    property int arranged: 0
 
     readonly property int boardWidth:
         root.columns * Theme.centreCellWidth + (root.columns - 1) * Theme.centreGutter
-    readonly property int boardHeight:
-        root.rows * Theme.centreCellHeight + (root.rows - 1) * Theme.centreGutter
+
+    // Every row is a cell tall while the grid is arranged. At rest a row is as
+    // tall as the tallest thing on it wants (`wants`), so levels are slim and
+    // pills have room for their labels.
+    readonly property var rowHeights: {
+        const heights = new Array(root.rows).fill(0)
+        if (!root.editing) {
+            for (const block of root.blocks) {
+                const shape = root.parse(root.sizeOf(block))
+                const top = Math.max(0, Math.min(root.rows - shape.rows, block.row ?? 0))
+                const wanted = root.wants(block, shape)
+                for (let row = 0; row < shape.rows && top + row < root.rows; row++)
+                    heights[top + row] = Math.max(heights[top + row], wanted[row])
+            }
+        }
+        return heights.map(height => height || Theme.centreCellHeight)
+    }
+
+    // Where each row starts, and, last, where one more would.
+    readonly property var rowTops: {
+        const tops = [0]
+        for (const height of root.rowHeights)
+            tops.push(tops[tops.length - 1] + height + Theme.centreGutter)
+        return tops
+    }
+
+    readonly property int boardHeight: root.rowTops[root.rows] - Theme.centreGutter
+
+    // The height a block wants for each of its rows.
+    function wants(block: var, shape: var): var {
+        const all = height => new Array(shape.rows).fill(height)
+        switch (block.id) {
+        case "volume":
+        case "brightness":
+            return all(Theme.centreLevel)
+        case "session":
+        case "shortcuts":
+            return all(shape.rows === 1 ? Theme.centreLevel : Theme.centreCellHeight)
+        case "connectivity":
+            return all(Theme.centreNet)
+        case "media":
+            return all(shape.rows === 2 ? Theme.centreNet : Theme.centreCellHeight)
+        case "notifications":
+            // Two rows hold its heading and two whole notifications.
+            return all(shape.rows === 2 ? Theme.centreNet : Theme.centreCellHeight)
+        case "toggles": {
+            const face = root.toggleFace(shape.cols, shape.rows, root.toggleKeysIn(block).length)
+            const heights = all(Theme.centreCellHeight)
+            if (face.pills > 0)
+                heights[shape.rows - 1] = Theme.centrePills + (face.pages > 1 ? Theme.centrePagerLane : 0)
+            return heights
+        }
+        }
+        return all(Theme.centreCellHeight)
+    }
 
     // The top row and the gap under it, when it has anything.
-    readonly property int rowHeight: 28
-    readonly property int rowGap: 14
+    readonly property int rowHeight: Theme.panelHeader
+    readonly property int rowGap: 12
 
     readonly property int panelWidth: root.boardWidth + 2 * Theme.panelPadding
     readonly property int panelHeight: root.boardHeight + 2 * Theme.panelPadding
         + (root.topShown ? root.rowHeight + root.rowGap : 0)
 
     // The panel at its largest, rows and top row: the fixed height of the
-    // cards beside it while it is arranged.
+    // card beside it while it is arranged.
     readonly property int tallestPanel: Theme.centreRows * Theme.centreCellHeight
         + (Theme.centreRows - 1) * Theme.centreGutter + 2 * Theme.panelPadding
         + root.rowHeight + root.rowGap
@@ -595,7 +700,7 @@ Singleton {
     }
 
     function offsetY(row: int): real {
-        return row * Theme.centreStrideY
+        return root.editing ? row * Theme.centreStrideY : root.rowTops[Math.min(row, root.rows)]
     }
 
     function pixels(size: string): var {
@@ -613,11 +718,12 @@ Singleton {
         const box = root.pixels(size)
         const lastColumn = Math.max(0, root.columns - shape.cols)
         const lastRow = Math.max(0, root.rows - shape.rows)
+        const top = Math.max(0, Math.min(lastRow, block.row ?? 0))
         return {
             x: root.offsetX(Math.max(0, Math.min(lastColumn, block.col ?? 0))),
-            y: root.offsetY(Math.max(0, Math.min(lastRow, block.row ?? 0))),
+            y: root.offsetY(top),
             width: box.width,
-            height: box.height
+            height: root.offsetY(top + shape.rows) - root.offsetY(top) - Theme.centreGutter
         }
     }
 
@@ -662,7 +768,13 @@ Singleton {
 
     readonly property Timer saver: Timer {
         interval: 120
-        onTriggered: SettingsService.set("centreBlocks", root.blocks)
+        // Its width goes with it: a stored layout without one is read as the
+        // largest (`defaultColumns`).
+        onTriggered: {
+            if (!(SettingsService.centreColumns > 0))
+                SettingsService.set("centreColumns", root.columns)
+            SettingsService.set("centreBlocks", root.blocks)
+        }
     }
 
     // Block keys, reassigned only when the set changes. The panel's Repeater
@@ -682,14 +794,6 @@ Singleton {
 
     function entryOf(key: string): var {
         return root.blocks.find(block => block.key === key) ?? null
-    }
-
-    function countOf(id: string): int {
-        return root.blocks.filter(block => block.id === id).length
-    }
-
-    function placed(id: string): bool {
-        return root.countOf(id) > 0
     }
 
     // ── COLLISIONS ──────────────────────────────────────────────────────────
@@ -713,7 +817,7 @@ Singleton {
         const shape = root.parse(size)
         return col >= 0 && row >= 0
             && col + shape.cols <= root.columns
-            && row + shape.rows <= root.rows
+            && row + shape.rows <= Theme.centreRows
     }
 
     function free(col: int, row: int, size: string, exceptKey: string): bool {
@@ -728,7 +832,7 @@ Singleton {
         let best = null
         let bestDistance = Infinity
         for (let c = 0; c < root.columns; c++) {
-            for (let r = 0; r < root.rows; r++) {
+            for (let r = 0; r < Theme.centreRows; r++) {
                 if (!root.free(c, r, size, exceptKey))
                     continue
                 const distance = (c - col) * (c - col) + (r - row) * (r - row)
@@ -743,7 +847,7 @@ Singleton {
 
     // First free cell in reading order.
     function firstFree(size: string, exceptKey: string): var {
-        for (let r = 0; r < root.rows; r++) {
+        for (let r = 0; r < Theme.centreRows; r++) {
             for (let c = 0; c < root.columns; c++) {
                 if (root.free(c, r, size, exceptKey))
                     return { col: c, row: r }
@@ -752,7 +856,7 @@ Singleton {
         return null
     }
 
-    // Nearest cell to a point on the board.
+    // Nearest cell to a point on the board, which is all cells while arranged.
     function cellX(position: real): int {
         return Math.round(position / Theme.centreStrideX)
     }
@@ -880,58 +984,110 @@ Singleton {
         return best
     }
 
-    // Stored as null so the shipped default applies, on the grid it was made
-    // for.
+    // Stored as null so the shipped default applies, top row and all.
     function restore(): void {
-        SettingsService.set("centreColumns", 0)
-        SettingsService.set("centreRows", 0)
         SettingsService.set("centreBlocks", null)
+        SettingsService.set("centreColumns", 0)
+        SettingsService.set("centreTop", null)
+        SettingsService.set("centreButtons", null)
     }
 
-    // A new grid. Columns come and go on both sides alike, so what is placed
-    // stays in the middle of the island, which is centred; rows at the
-    // bottom. A block the new grid cuts moves to the nearest free cell, and
-    // one with nowhere to go is taken off.
-    function resize(columns: int, rows: int): void {
+    // ── WIDTH ───────────────────────────────────────────────────────────────
+    //
+    // Pulled by either edge of the panel (`EdgeGrip`), which grows on both
+    // sides alike since the island is centred. Every width is worked out from
+    // the layout the pull began with, so going out and back loses nothing. A
+    // block too wide for it takes the nearest size it offers, one that is cut
+    // moves to the nearest free cell, and a width that would leave one out is
+    // refused.
+    property var pulled: null
+    readonly property bool pulling: root.pulled !== null
+
+    function beginPull(): void {
+        root.pulled = { columns: root.columns, blocks: root.blocks }
+        root.selected = ""
+    }
+
+    function pull(columns: int): void {
         columns = Math.max(2, Math.min(Theme.centreColumns, columns))
-        rows = Math.max(2, Math.min(Theme.centreRows, rows))
-        if (columns === root.columns && rows === root.rows)
+        if (!root.pulled || columns === root.columns)
             return
-        const shift = Math.trunc((columns - root.columns) / 2)
+        const kept = root.fitted(root.pulled.blocks, root.pulled.columns, columns)
+        if (kept === null)
+            return
+        SettingsService.set("centreColumns", columns)
+        root.write(kept)
+    }
+
+    function endPull(): void {
+        root.pulled = null
+    }
+
+    // The foot, pulled like a side: down makes room to drop onto, up moves
+    // what is cut into the free cells, and stops when there are none. Empty
+    // rows go as arranging ends.
+    function pullRows(rows: int): void {
+        rows = Math.max(1, Math.min(Theme.centreRows, rows))
+        if (!root.pulled || rows === root.rows)
+            return
+        const kept = root.fitted(root.pulled.blocks, root.columns, root.columns, rows)
+        if (kept === null)
+            return
+        root.arranged = rows
+        root.write(kept)
+    }
+
+    // `blocks` moved from one width to another, within `rows`, or null when
+    // one fits nowhere.
+    function fitted(blocks: var, from: int, columns: int, rows = Theme.centreRows): var {
+        const shift = Math.trunc((columns - from) / 2)
         const kept = []
-        const clash = (col, row, shape) => kept.some(other => {
-            const theirs = root.parse(root.sizeOf(other))
-            return col < other.col + theirs.cols && other.col < col + shape.cols
-                && row < other.row + theirs.rows && other.row < row + shape.rows
-        })
         const fits = (col, row, shape) => col >= 0 && row >= 0
-            && col + shape.cols <= columns && row + shape.rows <= rows && !clash(col, row, shape)
-        for (const block of root.blocks) {
-            const shape = root.parse(root.sizeOf(block))
-            let col = (block.col ?? 0) + shift
-            let row = block.row ?? 0
-            if (!fits(col, row, shape)) {
-                let best = null
-                let bestDistance = Infinity
-                for (let c = 0; c < columns; c++) {
-                    for (let r = 0; r < rows; r++) {
-                        const distance = (c - col) * (c - col) + (r - row) * (r - row)
-                        if (distance < bestDistance && fits(c, r, shape)) {
-                            bestDistance = distance
-                            best = { col: c, row: r }
-                        }
+            && col + shape.cols <= columns && row + shape.rows <= rows
+            && !kept.some(other => {
+                const theirs = root.parse(root.sizeOf(other))
+                return col < other.col + theirs.cols && other.col < col + shape.cols
+                    && row < other.row + theirs.rows && other.row < row + shape.rows
+            })
+        for (const block of blocks) {
+            const size = root.narrowed(block, columns)
+            if (size === "")
+                return null
+            const shape = root.parse(size)
+            const wantedCol = Math.max(0, Math.min(columns - shape.cols, (block.col ?? 0) + shift))
+            const wantedRow = block.row ?? 0
+            let best = null
+            let bestDistance = Infinity
+            for (let c = 0; c < columns; c++) {
+                for (let r = 0; r < rows; r++) {
+                    const distance = (c - wantedCol) * (c - wantedCol) + (r - wantedRow) * (r - wantedRow)
+                    if (distance < bestDistance && fits(c, r, shape)) {
+                        bestDistance = distance
+                        best = { col: c, row: r }
                     }
                 }
-                if (best === null)
-                    continue
-                col = best.col
-                row = best.row
             }
-            kept.push(Object.assign({}, block, { col: col, row: row }))
+            if (best === null)
+                return null
+            kept.push(Object.assign({}, block, best, { size: size }))
         }
-        SettingsService.set("centreColumns", columns)
-        SettingsService.set("centreRows", rows)
-        root.write(kept)
+        return kept
+    }
+
+    // The block's own size, or the widest it offers within `columns`, as tall
+    // as it was where it can be; "" when it offers none.
+    function narrowed(block: var, columns: int): string {
+        const own = root.sizeOf(block)
+        if (root.parse(own).cols <= columns)
+            return own
+        const rows = root.parse(own).rows
+        const offered = root.sizesFor(block.id).filter(size => root.parse(size).cols <= columns)
+        offered.sort((left, right) => {
+            const a = root.parse(left)
+            const b = root.parse(right)
+            return b.cols - a.cols || Math.abs(a.rows - rows) - Math.abs(b.rows - rows)
+        })
+        return offered[0] ?? ""
     }
 
     // ── ARRANGING ───────────────────────────────────────────────────────────
@@ -969,11 +1125,15 @@ Singleton {
     }
 
     function edit(on: bool): void {
+        root.arranged = root.filled
         root.editing = on
         root.selected = ""
         if (!on) {
             root.dragging = ""
             root.landing = null
+            root.topHeld = ""
+            root.topLanding = null
+            root.pulled = null
         }
     }
 }

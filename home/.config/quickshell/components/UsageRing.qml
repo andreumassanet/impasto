@@ -24,7 +24,7 @@ Item {
     property var parts: []
     property real fill: 1
     property real thickness: 6
-    property color accent: Theme.accent
+    property color accent: Theme.accentInk
     property color ink: Theme.text
     property color track: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.1)
 

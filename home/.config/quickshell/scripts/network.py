@@ -123,7 +123,7 @@ def connect(ssid, password=None):
 
 def main():
     if len(sys.argv) < 2:
-        sys.stderr.write("Usage: network.py list | connect <ssid> [password] | disconnect <ssid> | forget <ssid>\n")
+        sys.stderr.write("Usage: network.py list | rescan | connect <ssid> [password] | disconnect <ssid> | forget <ssid>\n")
         sys.exit(1)
 
     action = sys.argv[1]

@@ -1,7 +1,7 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   P E T   P I X E L                                                      │
-// │   the pet as a sprite · sixteen cells across, lit from the left          │
+// │   a pet as a sprite · sixteen cells across                               │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
@@ -11,145 +11,166 @@ import QtQuick
 
 import "../../theme"
 
-// A 16×16 sprite: one map per species for the body, and the face painted over
-// it a cell at a time, so a mood is a handful of blocks rather than a map of
+// A 16 × 16 sprite: one map per species for the body, and the face painted
+// over it a cell at a time, so a mood is a handful of blocks and not a map of
 // its own.
 //
 // The cell is a whole number of pixels and the grid is centred, so the sprite
-// never lands on half a pixel. Each row is drawn as runs of one colour rather
-// than as cells, which is a dozen rectangles instead of two hundred.
+// never lands on half a pixel. Each row is drawn as runs of one tone rather
+// than as cells.
 Item {
     id: root
 
-    property var kind: ({ id: "dot", ears: "round" })
+    property var kind: ({ id: "dot" })
     property color coat: Theme.petDot
     property real size: 40
     property string mood: "content"
     property bool egg: false
     property real blink: 1
+    property real chew: 0
+    property bool starred: false
 
-    readonly property real cell: Math.max(1, Math.round(root.size / 16))
+    // A cell more than fits by a hair is taken, rather than a third lost.
+    readonly property int cell: Math.max(1, Math.floor(root.size * 1.07 / 16))
     readonly property bool asleep: root.mood === "asleep"
 
-    // `#` coat · `l` lit · `o` shaded · `a` the crown · `.` nothing
+    PetCoat {
+        id: dye
+        coat: root.coat
+    }
+
+    // `#` coat · `l` lit · `o` shaded · `m` dark · `p` pale · `b` blush
+    readonly property var tones: ({
+        "#": "coat", l: "light", o: "shade", m: "mid", p: "pale", b: "blush"
+    })
+
+    // Where each face goes: the left column of either eye, the top of the eyes
+    // and of the mouth, and the star's middle.
+    readonly property var faces: ({
+        dot:    { left: 3, right: 11, eyes: 6, mouth: 9, star: [12, 3] },
+        sprout: { left: 3, right: 11, eyes: 8, mouth: 11, star: [8, 4] },
+        ember:  { left: 4, right: 10, eyes: 8, mouth: 12, star: [12, 5] },
+        sol:    { left: 3, right: 11, eyes: 5, mouth: 8, star: [12, 3] },
+        drift:  { left: 4, right: 10, eyes: 7, mouth: 11, star: [12, 3] }
+    })
+    readonly property var face: root.faces[root.kind.id] ?? root.faces.dot
+
     readonly property var bodies: ({
         dot: [
-            "................",
-            "...##......##...",
-            "..####....####..",
-            "..############..",
+            "..l#........##..",
+            "..lb#......#b#..",
+            "..lbb#....#bb#..",
+            "..l###m##m###o..",
+            ".l####m##m####o.",
             ".l############o.",
             ".l############o.",
             ".l############o.",
             ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".o############o.",
-            "..oooooooooooo..",
-            "...oo......oo...",
-            "................"
+            ".lbb########bbo.",
+            "..o##########o..",
+            "...oooooooooo...",
+            "...l########o.mm",
+            "...l##pppp##o.mm",
+            "...l##pppp##ommm",
+            "...ll#o##o#llmm."
         ],
         sprout: [
-            "....aa....aa....",
-            ".....aa..aa.....",
-            "......a##a......",
-            "..############..",
+            "..........ooom..",
+            "..ooo...oo#oom..",
+            ".oo#ooo.o#oom...",
+            ".mooo#oooomm....",
+            "...mmmmmm.......",
+            ".....llm###.....",
+            "...ll########...",
+            "..l###########..",
             ".l############o.",
             ".l############o.",
             ".l############o.",
+            ".lbb########bbo.",
             ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".o############o.",
-            "..oooooooooooo..",
-            "...oo......oo...",
-            "................"
+            "..o##########o..",
+            "...oooooooooo...",
+            "...mmm....mmm..."
         ],
         ember: [
-            ".......aa.......",
-            "......aaaa......",
-            ".....aa##aa.....",
-            "..############..",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            ".o############o.",
-            "..oooooooooooo..",
-            "...oo......oo...",
-            "................"
+            "........l.......",
+            ".......ll.......",
+            ".......l##......",
+            "..l...l###......",
+            ".l#..l#####.....",
+            ".l##l######o....",
+            ".l####p#####o...",
+            ".l###ppp#####o..",
+            ".l#pppppppp##oo.",
+            ".l#pppppppppp#o.",
+            ".l#pppppppppp#o.",
+            ".l#pppppppppp#o.",
+            ".o#bpppppppbb#o.",
+            "..o#pppppppp#o..",
+            "...oo######oo...",
+            ".....oooooo....."
         ],
         sol: [
-            "...a..a..a..a...",
-            "................",
-            "..############..",
-            ".l############o.",
-            ".l############o.",
-            "al############oa",
-            ".l############o.",
-            ".l############o.",
-            ".l############o.",
-            "al############oa",
-            ".l############o.",
-            ".l############o.",
-            ".o############o.",
-            "..oooooooooooo..",
-            "...oo......oo...",
-            "...a..a..a..a..."
+            ".......mm.......",
+            "..mm..mmmm..mm..",
+            "..mmmmllllmmmm..",
+            "...ml######om...",
+            "..ml########om..",
+            "..l##########o..",
+            ".ml##########om.",
+            "mml##########omm",
+            "mmlbb######bbomm",
+            ".ml##########om.",
+            "..l##########o..",
+            "..mo########om..",
+            "...mo######om...",
+            "..mmmmoooommmm..",
+            "..mm..mmmm..mm..",
+            ".......mm......."
         ],
         drift: [
             "................",
-            "..############..",
+            ".....lll..ll....",
+            "...lll##ll###...",
+            "..l###########..",
             ".l############o.",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            "ol############oo",
-            ".l############o.",
-            ".o############o.",
+            ".l###########oo.",
+            "mm##pp#pp#pp##mm",
+            "mmm#pppppppp#mmm",
+            "mmm#pppppppp#mmm",
+            "mmm#pppppppp#mmm",
+            ".m#bbppppppbb#m.",
+            ".l##pppppppp##o.",
+            ".l###pppppp###o.",
             "..oooooooooooo..",
-            "...oo......oo...",
-            "................"
+            "....mm....mm....",
+            "....mm....mm...."
         ]
     })
 
-    // The shell, speckled in the coat the species inside will wear.
+    // The shell, spotted in the coat the species inside will wear.
     readonly property var shell: [
-        "................",
-        "......l##o......",
-        ".....l####o.....",
-        "....l######o....",
-        "...l#a######o...",
-        "..l##########o..",
-        "..l#######a##o..",
-        ".l############o.",
-        ".l############o.",
-        ".l##a#########o.",
-        ".l############o.",
-        "..l##########o..",
-        "..l####a#####o..",
-        "...l########o...",
-        ".....l####o.....",
-        "................"
+        "......pppp......",
+        ".....pppppp.....",
+        "....pppppppp....",
+        "...pp##pppppp...",
+        "...p####pp##p...",
+        "..pp####pp##pl..",
+        "..ppp##ppppppl..",
+        ".pppppppppppppl.",
+        ".ppppppp###pppl.",
+        ".pp##pp#####ppl.",
+        ".pp##pp#####ppl.",
+        ".ppppppp###pppl.",
+        "..pppppppppppl..",
+        "..lppp##pppppl..",
+        "...lll##lllll...",
+        ".....llllll....."
     ]
 
-    readonly property var map: root.egg
-        ? root.shell : (root.bodies[root.kind.id] ?? root.bodies.dot)
-
-    // Rows as runs of one colour: `{ x, y, w, c }`.
-    function runsOf(map: var): var {
+    // Rows as runs of one tone: `{ x, y, w, c }`.
+    readonly property var runs: {
+        const map = root.egg ? root.shell : (root.bodies[root.kind.id] ?? root.bodies.dot)
         const out = []
         for (let y = 0; y < map.length; y++) {
             const row = map[y]
@@ -160,31 +181,36 @@ Item {
                 while (x + n < row.length && row[x + n] === c)
                     n += 1
                 if (c !== ".")
-                    out.push({ x: x, y: y, w: n, c: c })
+                    out.push({ x: x, y: y, w: n, c: root.tones[c] })
                 x += n
             }
         }
         return out
     }
 
-    function inkOf(c: string): color {
-        const ground = root.egg ? Theme.indicator : root.coat
-        switch (c) {
-        case "l": return Qt.lighter(ground, 1.3)
-        case "o": return Qt.darker(ground, root.egg ? 1.22 : 1.5)
-        case "a": return root.egg ? root.coat : Qt.lighter(ground, 1.45)
-        }
-        return ground
-    }
-
-    // The mouth, a cell at a time: `{ x, y, w }`.
-    readonly property var mouth: ({
-        beaming: [{ x: 5, y: 9, w: 6 }, { x: 6, y: 10, w: 4 }],
-        content: [{ x: 5, y: 9, w: 1 }, { x: 10, y: 9, w: 1 }, { x: 6, y: 10, w: 4 }],
-        peckish: [{ x: 6, y: 10, w: 4 }],
-        lonely:  [{ x: 6, y: 9, w: 4 }, { x: 5, y: 10, w: 1 }, { x: 10, y: 10, w: 1 }],
-        asleep:  [{ x: 7, y: 10, w: 2 }]
+    // The mouth, from the top of the one the species has.
+    readonly property var mouths: ({
+        content: [{ x: 6, y: 0, w: 1 }, { x: 9, y: 0, w: 1 }, { x: 7, y: 1, w: 2 }],
+        beaming: [{ x: 6, y: 0, w: 4 }, { x: 6, y: 1, w: 4 }, { x: 7, y: 1, w: 2, c: "blush" }],
+        peckish: [{ x: 6, y: 0, w: 4 }, { x: 8, y: 1, w: 1, c: "blush" }],
+        lonely:  [{ x: 7, y: 0, w: 2 }, { x: 6, y: 1, w: 1 }, { x: 9, y: 1, w: 1 }],
+        asleep:  [{ x: 7, y: 1, w: 2 }],
+        full:    [{ x: 7, y: 0, w: 2 }, { x: 7, y: 1, w: 2 }],
+        chewing: [{ x: 6, y: 1, w: 4 }]
     })
+    readonly property var mouth: root.chew > 0
+        ? (root.chew > 0.5 ? root.mouths.full : root.mouths.chewing)
+        : (root.mouths[root.mood] ?? root.mouths.content)
+
+    component Cells: Rectangle {
+        property var run
+
+        x: run.x * root.cell
+        y: run.y * root.cell
+        width: run.w * root.cell
+        height: (run.h ?? 1) * root.cell
+        color: dye.tone(run.c ?? "ink")
+    }
 
     Item {
         anchors.centerIn: parent
@@ -192,31 +218,27 @@ Item {
         height: root.cell * 16
 
         Repeater {
-            model: root.runsOf(root.map)
+            model: root.runs
 
-            Rectangle {
+            Cells {
                 required property var modelData
 
-                x: modelData.x * root.cell
-                y: modelData.y * root.cell
-                width: modelData.w * root.cell
-                height: root.cell
-                color: root.inkOf(modelData.c)
+                run: modelData
             }
         }
 
         // ── THE FACE ────────────────────────────────────────────────────────
 
         Repeater {
-            model: (root.egg || root.asleep) ? [] : [-1, 1]
+            model: (root.egg || root.asleep) ? [] : [root.face.left, root.face.right]
 
             Item {
                 id: eye
 
                 required property int modelData
 
-                x: root.cell * (eye.modelData < 0 ? 4 : 10)
-                y: root.cell * 6
+                x: root.cell * eye.modelData
+                y: root.cell * root.face.eyes
                 width: root.cell * 2
                 height: root.cell * 3
 
@@ -225,44 +247,55 @@ Item {
                     yScale: root.blink
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.island
-                }
-
-                Rectangle {
-                    width: root.cell
-                    height: root.cell
-                    color: Theme.indicator
-                }
+                Cells { run: ({ x: 0, y: 0, w: 2, h: 3 }) }
+                Cells { run: ({ x: 0, y: 0, w: 1, c: "white" }) }
             }
         }
 
+        // Shut, and curved the way an eye closes.
         Repeater {
-            model: (!root.egg && root.asleep) ? [-1, 1] : []
+            model: (!root.egg && root.asleep) ? [root.face.left, root.face.right] : []
 
-            Rectangle {
+            Item {
                 required property int modelData
 
-                x: root.cell * (modelData < 0 ? 3 : 10)
-                y: root.cell * 7
-                width: root.cell * 3
-                height: root.cell
-                color: Theme.island
+                x: root.cell * modelData
+                y: root.cell * (root.face.eyes + 1)
+
+                Cells { run: ({ x: -1, y: 0, w: 1 }) }
+                Cells { run: ({ x: 0, y: 1, w: 2 }) }
+                Cells { run: ({ x: 2, y: 0, w: 1 }) }
             }
         }
 
         Repeater {
-            model: root.egg ? [] : (root.mouth[root.mood] ?? root.mouth.content)
+            model: root.egg ? [] : root.mouth
 
-            Rectangle {
+            Cells {
                 required property var modelData
 
-                x: modelData.x * root.cell
-                y: modelData.y * root.cell
-                width: modelData.w * root.cell
+                run: Object.assign({}, modelData, { y: root.face.mouth + modelData.y })
+            }
+        }
+
+        // The star of level fifteen, pinned on.
+        Item {
+            visible: root.starred
+            x: root.cell * (root.face.star[0] - 1)
+            y: root.cell * (root.face.star[1] - 1)
+
+            Rectangle {
+                x: root.cell
+                width: root.cell
+                height: root.cell * 3
+                color: Theme.indicatorWarn
+            }
+
+            Rectangle {
+                y: root.cell
+                width: root.cell * 3
                 height: root.cell
-                color: Theme.island
+                color: Theme.indicatorWarn
             }
         }
     }

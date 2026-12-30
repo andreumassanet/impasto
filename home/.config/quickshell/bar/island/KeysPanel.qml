@@ -7,6 +7,8 @@
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -25,15 +27,22 @@ ColumnLayout {
 
     signal closed()
 
-    spacing: 10
+    spacing: Theme.panelGap
 
     readonly property var entries: ShortcutService.sheetFind(field.text)
-    readonly property int shown: root.entries.filter(entry => !entry.heading).length
+
+    // The first rows are up, and the rest can follow.
+    property bool built: false
 
     // Reloaded on open, so rebinds made since startup show up.
     Component.onCompleted: {
+        Qt.callLater(() => root.built = true)
         HyprlandService.loadBinds()
-        field.forceActiveFocus()
+        field.input.forceActiveFocus()
+    }
+
+    function heightOf(entry: var): int {
+        return entry.heading ? ShortcutService.sheetHeadingHeight : ShortcutService.sheetRowHeight
     }
 
     // Nothing on the sheet is pressed, so the arrows scroll rather than select.
@@ -42,96 +51,43 @@ ColumnLayout {
         list.contentY = Math.max(0, Math.min(bottom, list.contentY + pixels))
     }
 
-    // A key drawn as a keycap: the settings page's, one step smaller.
-    component Cap: Rectangle {
-        property string label: ""
-
-        implicitWidth: Math.max(24, capText.implicitWidth + 14)
-        implicitHeight: 22
-        radius: Theme.radiusSmall - 2
-        color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
-
-        Text {
-            id: capText
-            anchors.centerIn: parent
-            text: parent.label
-            // An arrow is a glyph from the icon font, which only the mono
-            // face carries; everything else is a word or a letter.
-            readonly property bool glyph: parent.label.codePointAt(0) >= 0xE000
-            font.family: capText.glyph ? Theme.fontMono : Theme.fontFamily
-            font.pixelSize: capText.glyph ? Theme.fontSizeRegular : Theme.fontSizeSmall
-            font.weight: Font.DemiBold
-            color: Theme.text
+    function press(event: var): void {
+        switch (event.key) {
+        case Qt.Key_Up: root.scroll(-ShortcutService.sheetRowHeight); break
+        case Qt.Key_Down: root.scroll(ShortcutService.sheetRowHeight); break
+        case Qt.Key_PageUp: root.scroll(-list.height * 0.8); break
+        case Qt.Key_PageDown: root.scroll(list.height * 0.8); break
+        default: return
         }
+        event.accepted = true
     }
 
     // ── FIELD ───────────────────────────────────────────────────────────────
 
-    RowLayout {
+    Rise {
+        order: 0
+        implicitWidth: 0
+        implicitHeight: 0
+        Layout.topMargin: Theme.panelTop - Theme.panelPadding
         Layout.fillWidth: true
         Layout.preferredHeight: ShortcutService.sheetFieldHeight
-        spacing: 12
 
-        Text {
-            text: "󰌌"
-            font.family: Theme.fontMono
-            font.pixelSize: 17
-            color: Theme.accent
-        }
-
-        TextInput {
+        SearchField {
             id: field
 
-            Layout.fillWidth: true
-            font.family: Theme.fontFamily
-            font.pixelSize: 16
-            color: Theme.text
-            clip: true
-            selectByMouse: true
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.accentText
-
+            anchors.fill: parent
+            placeholder: Tr.t("Find a key, or what it does…")
             onTextChanged: list.contentY = 0
-            Keys.onUpPressed: root.scroll(-ShortcutService.sheetRowHeight)
-            Keys.onDownPressed: root.scroll(ShortcutService.sheetRowHeight)
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-                    root.scroll((event.key === Qt.Key_PageUp ? -1 : 1) * list.height * 0.8)
-                    event.accepted = true
-                }
-            }
-            // Escape is handled by the island for every panel.
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: field.text === ""
-                text: Tr.t("Find a key, or what it does…")
-                color: Theme.textMuted
-                font: field.font
-            }
+            onPressed: event => root.press(event)
         }
-
-        Text {
-            text: field.text === "" ? Tr.t("%1 keys").arg(ShortcutService.sheetCount)
-                : Tr.t("%1 of %2").arg(root.shown).arg(ShortcutService.sheetCount)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.textMuted
-        }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.borderIn(QsWindow.window)
     }
 
     // impasto's keys and the user's own, when there are any of the second.
     SegmentedControl {
         visible: ShortcutService.sheetTabbed
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
+        stretch: true
+        onCard: false
         options: ShortcutService.sheetTabs
         current: ShortcutService.sheetTab
         onSelected: id => {
@@ -142,7 +98,10 @@ ColumnLayout {
 
     // ── LIST ────────────────────────────────────────────────────────────────
 
-    Item {
+    Rise {
+        order: 1
+        implicitWidth: 0
+        implicitHeight: 0
         Layout.fillWidth: true
         Layout.fillHeight: true
 
@@ -155,10 +114,13 @@ ColumnLayout {
             color: Theme.textMuted
         }
 
-        // A few dozen rows, so a plain column rather than a view that builds
-        // them as they scroll in.
+        // A plain column, since every row's height is known. In runs of a few
+        // rows, each built on its own after the first, so the panel shows
+        // without waiting for what is below the fold.
         Flickable {
             id: list
+
+            readonly property int run: 16
 
             anchors.fill: parent
             clip: true
@@ -169,69 +131,72 @@ ColumnLayout {
                 id: column
 
                 width: list.width
+                spacing: Theme.joinGap
 
                 Repeater {
-                    model: ScriptModel {
-                        values: root.entries
-                    }
+                    model: root.built ? Math.ceil(root.entries.length / list.run)
+                        : Math.min(1, root.entries.length)
 
-                    Item {
-                        id: entry
+                    Loader {
+                        id: stretch
 
-                        required property var modelData
+                        required property int index
 
+                        readonly property var entries: root.entries.slice(
+                            stretch.index * list.run, (stretch.index + 1) * list.run)
+
+                        asynchronous: stretch.index > 0
                         width: column.width
-                        height: entry.modelData.heading
-                            ? ShortcutService.sheetHeadingHeight : ShortcutService.sheetRowHeight
+                        height: stretch.entries.reduce((sum, entry) => sum + root.heightOf(entry), 0)
+                            + Math.max(0, stretch.entries.length - 1) * Theme.joinGap
 
-                        Text {
-                            visible: entry.modelData.heading
-                            anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 6
-                            text: entry.modelData.heading ? entry.modelData.name.toUpperCase() : ""
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.8
-                            color: Theme.accent
-                        }
+                        sourceComponent: Column {
+                            spacing: Theme.joinGap
 
-                        Rectangle {
-                            visible: !entry.modelData.heading
-                            anchors.fill: parent
-                            radius: Theme.radiusSmall
-                            color: rowHover.hovered ? Theme.surfaceIn(QsWindow.window) : Qt.alpha(Theme.surfaceIn(QsWindow.window), 0)
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                            HoverHandler { id: rowHover }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
-                                spacing: 16
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: entry.modelData.action ?? ""
-                                    elide: Text.ElideRight
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeRegular
-                                    color: Theme.text
+                            Repeater {
+                                model: ScriptModel {
+                                    values: stretch.entries
                                 }
 
-                                Row {
-                                    spacing: 4
+                                Loader {
+                                    id: entry
 
-                                    Repeater {
-                                        model: entry.modelData.caps ?? []
+                                    required property var modelData
 
-                                        Cap {
-                                            required property string modelData
-                                            label: modelData
+                                    width: column.width
+                                    height: root.heightOf(entry.modelData)
+                                    sourceComponent: entry.modelData.heading ? heading : line
+
+                                    Component {
+                                        id: heading
+
+                                        Item {
+                                            Text {
+                                                x: 6
+                                                anchors.bottom: parent.bottom
+                                                anchors.bottomMargin: 8
+                                                text: Tr.t(entry.modelData.name)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.fontSizeSmall
+                                                font.weight: Font.DemiBold
+                                                color: Theme.textMuted
+                                            }
+                                        }
+                                    }
+
+                                    Component {
+                                        id: line
+
+                                        JoinedRow {
+                                            interactive: false
+                                            first: entry.modelData.first
+                                            last: entry.modelData.last
+                                            title: entry.modelData.action
+
+                                            KeyChords {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                chords: entry.modelData.chords
+                                            }
                                         }
                                     }
                                 }

@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
@@ -20,96 +19,44 @@ import "../../components"
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
-    readonly property string last: GamesService.lastPlayed
-    readonly property var lastEntry: GamesService.entry(root.last)
+    ModuleCard {
+        id: card
 
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
+        reading: false
 
-    Component {
-        id: detail
-
-        ModuleCard {
-            title: Tr.t("Games")
-            subtitle: GamesService.totalPlays === 0
-                ? Tr.t("Nothing played yet")
-                : Tr.t(GamesService.totalPlays === 1 ? "%1 round" : "%1 rounds").arg(GamesService.totalPlays)
-                    + " · " + Tr.t(GamesService.catalogue.length === 1 ? "%1 game" : "%1 games").arg(GamesService.catalogue.length)
-
-            mark: RingIndicator {
-                anchors.fill: parent
-                thickness: 3
-                progress: 0
-                trackColor: Theme.indicatorDim
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰊗"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
-                    color: Theme.indicator
-                }
-            }
-
-            // The last three, most recent first, with their bests.
+        // The last three, most recent first, with their bests.
+        CardRows {
             Repeater {
                 model: ScriptModel {
                     values: GamesService.ranked.slice(0, 3)
                 }
 
-                RowLayout {
-                    id: row
-
+                CardFact {
                     required property var modelData
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.cardRow
-                    spacing: 10
-
-                    Text {
-                        Layout.preferredWidth: 16
-                        horizontalAlignment: Text.AlignHCenter
-                        text: row.modelData.icon
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeRegular
-                        color: GamesService.tintOf(row.modelData.id)
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: row.modelData.name
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.text
-                    }
-
-                    Text {
-                        text: `${GamesService.bestOf(row.modelData.id)} ${Tr.t(row.modelData.unit)}`
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
-                    }
+                    beside: true
+                    icon: modelData.icon
+                    iconColor: GamesService.tintOf(modelData.id)
+                    name: modelData.name
+                    value: modelData.unit === "seconds" ? GamesService.bestText(modelData.id)
+                        : `${GamesService.bestText(modelData.id)} ${Tr.t(modelData.unit)}`
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardRow
+            JoinedRow {
+                width: parent.width
+                icon: "play"
+                title: Tr.t("Play")
+                active: true
+                onClicked: ModuleService.requestPanel("games")
 
-                Item { Layout.fillWidth: true }
-
-                PillButton {
-                    implicitHeight: Theme.cardRow
-                    text: Tr.t("Play")
-                    icon: "󰐊"
-                    onClicked: ModuleService.requestPanel("games")
+                Icon {
+                    name: "right"
+                    size: Theme.iconMedium
+                    color: Theme.textMuted
                 }
             }
         }

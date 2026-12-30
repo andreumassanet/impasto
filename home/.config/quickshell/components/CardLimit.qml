@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../theme"
@@ -17,15 +16,16 @@ import "../theme"
 // share is a dash and an empty bar, never 0 %. `resets` (epoch seconds) is
 // said as short as it can be — "2 h 05" within the day, "Thu 14:00" past it —
 // unless a `note` says something else.
-RowLayout {
+JoinedRow {
     id: root
 
+    property string glyph: ""
     property string name: ""
     property real fraction: 0
     property bool known: true
     property real resets: 0
     property string note: ""
-    property color tint: Theme.indicator
+    property color tint: Theme.accentInk
 
     readonly property string when: {
         if (root.resets <= 0)
@@ -48,44 +48,70 @@ RowLayout {
         enabled: root.resets > 0
     }
 
-    Layout.fillWidth: true
-    Layout.preferredHeight: Theme.cardRow
-    spacing: 10
+    width: parent ? parent.width : 0
+    implicitHeight: Theme.rowTall
+    interactive: false
 
-    Text {
-        Layout.preferredWidth: Theme.cardLabel
-        text: root.name
-        elide: Text.ElideRight
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.text
-    }
+    media: Item {
+        id: line
 
-    UsageBar {
-        Layout.fillWidth: true
-        Layout.alignment: Qt.AlignVCenter
-        implicitWidth: 40
-        implicitHeight: 6
-        progress: root.known ? root.fraction : 0
-        fillColor: root.tint
-    }
+        readonly property int start: root.glyph !== "" ? mark.width + Theme.rowGap : 0
 
-    Text {
-        Layout.preferredWidth: 36
-        horizontalAlignment: Text.AlignRight
-        text: root.known ? `${Math.round(root.fraction * 100)}%` : "—"
-        font.family: Theme.fontMono
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.text
-    }
+        width: root.width - 2 * root.padding
+        height: 32
 
-    Text {
-        Layout.preferredWidth: 66
-        horizontalAlignment: Text.AlignRight
-        text: root.note !== "" ? root.note : root.when
-        elide: Text.ElideRight
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLabel
-        color: Theme.textMuted
+        Icon {
+            id: mark
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.glyph !== ""
+            name: root.glyph
+            size: Theme.iconLarge
+            color: Theme.textMuted
+        }
+
+        Text {
+            x: line.start
+            width: parent.width - x - share.width - (note.width > 0 ? note.width + 10 : 0) - 10
+            text: root.name
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeRegular
+            font.weight: Font.Medium
+            color: Theme.text
+        }
+
+        Text {
+            id: note
+
+            anchors.right: share.left
+            anchors.rightMargin: 10
+            anchors.baseline: share.baseline
+            text: root.note !== "" ? root.note : root.when
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.features: ({ "tnum": 1 })
+            color: Theme.textFaint
+        }
+
+        Text {
+            id: share
+
+            anchors.right: parent.right
+            text: root.known ? `${Math.round(root.fraction * 100)}%` : "—"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeRegular
+            font.weight: Font.DemiBold
+            font.features: ({ "tnum": 1 })
+            color: Theme.text
+        }
+
+        UsageBar {
+            x: line.start
+            anchors.bottom: parent.bottom
+            width: parent.width - x
+            progress: root.known ? root.fraction : 0
+            fillColor: root.tint
+        }
     }
 }

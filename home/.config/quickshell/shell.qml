@@ -11,8 +11,8 @@
 // transparent surface.
 //@ pragma Env QSG_DISTANCEFIELD_ANTIALIASING=gray
 
-// Application icons: one set, the same shape for every app.
-//@ pragma IconTheme WhiteSur-dark
+// Behind the application icons `IconService` reads: what that theme lacks.
+//@ pragma IconTheme Papirus-Dark
 
 import QtQuick
 import Quickshell
@@ -229,6 +229,18 @@ ShellRoot {
         }
     }
 
+    // What changed, on the side, while either setting puts it there.
+    Variants {
+        model: OsdService.levelStyle === "edge" || OsdService.noticeStyle === "edge" ? Quickshell.screens : []
+
+        EdgeLevel {
+            required property var modelData
+
+            screen: modelData
+            live: modelData.name === root.liveScreenName
+        }
+    }
+
     Osk {}
 
     // A normal window rather than an island panel, so the island stays
@@ -363,38 +375,56 @@ ShellRoot {
     // ── CAPS LOCK ───────────────────────────────────────────────────────────
     //
     // The key is bound without being taken (`keybinds.lua`), so the shell
-    // hears it; the state is then read from the keyboard, a moment after the
-    // key comes up, since Hyprland updates it on the release. The lock says
-    // it its own way.
+    // hears it. Hyprland updates the state it reports only as the key comes
+    // up, so the press says the opposite of what was last read, and the
+    // release reads it again and corrects it. The lock says it its own way.
+    property bool capsOn: false
+
+    function sayCaps(): void {
+        OsdService.requested(root.capsOn ? "󰪛" : "󰬶",
+            root.capsOn ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"), -1)
+    }
+
     GlobalShortcut {
         name: "capsLock"
         description: "Say when Caps Lock turns on or off"
-        onReleased: {
+        onPressed: {
+            capsSettle.stop()
+            root.capsOn = !root.capsOn
             if (!LockService.locked)
-                capsSettle.restart()
+                root.sayCaps()
         }
+        onReleased: capsSettle.restart()
     }
 
     Timer {
         id: capsSettle
 
         interval: 80
-        onTriggered: capsReader.running = true
+        onTriggered: {
+            capsReader.asked = true
+            capsReader.running = true
+        }
     }
 
     Process {
         id: capsReader
 
+        // Whether a key asked, or only the start.
+        property bool asked: false
+
+        running: true
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const keyboards = JSON.parse(text).keyboards ?? []
                     const main = keyboards.find(keyboard => keyboard.main) ?? keyboards[0]
-                    if (!main)
+                    if (!main || main.capsLock === root.capsOn)
                         return
-                    OsdService.requested(main.capsLock ? "󰪛" : "󰬶",
-                        main.capsLock ? Tr.t("Caps Lock is on") : Tr.t("Caps Lock is off"), -1)
+                    root.capsOn = main.capsLock
+                    if (capsReader.asked && !LockService.locked)
+                        root.sayCaps()
                 } catch (error) {
                     console.warn("Cannot read the keyboards:", error)
                 }
@@ -575,7 +605,7 @@ ShellRoot {
         onPressed: root.island?.toggle("player")
     }
 
-    // Wi-Fi first; Bluetooth and Sound are its tabs.
+    // Wi-Fi first; Bluetooth is its other tab.
     GlobalShortcut {
         name: "connectivity"
         description: "Open Wi-Fi, Bluetooth and Sound"

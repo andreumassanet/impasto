@@ -70,16 +70,12 @@ Singleton {
         }
     }
 
-    // The dpms dispatcher toggles and ignores the state it is given, so this
-    // sends a Lua chunk that reads the monitor and toggles only on mismatch,
-    // making both directions idempotent.
+    // Every screen at once. `action` is the key Hyprland reads: any other name
+    // for it is ignored and the call toggles.
     //
     // Waking matters: `key_press_enables_dpms` and `mouse_move_enables_dpms`
     // are off, so only this and `SUPER + SHIFT + D` turn the panel back on.
-    // Only the first monitor is handled.
     function screen(on: bool): void {
-        const disagrees = on ? "not m.dpms_status" : "m.dpms_status"
-        Hyprland.dispatch(`function() local m = hl.get_monitors()[1]`
-            + ` if m and ${disagrees} then hl.dispatch(hl.dsp.dpms()) end end`)
+        Hyprland.dispatch(`hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`)
     }
 }

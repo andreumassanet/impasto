@@ -36,9 +36,6 @@ Item {
         ? root.items.slice(0, root.fold - 1) : root.items
 
     readonly property int slot: Theme.capsuleHeight - 6
-    // The box a glyph gets on the bar (`ChipFace`), so a tray icon's drawing
-    // is as tall as the glyphs beside it.
-    readonly property int mark: Math.round(Theme.capsuleHeight * 0.44)
     readonly property int pad: root.chromeless ? 0 : 3
 
     implicitWidth: row.implicitWidth + 2 * root.pad
@@ -51,7 +48,7 @@ Item {
         radius: height / 2
         color: root.chromeless ? "transparent" : Theme.islandGround
         border.color: Theme.islandRim
-        border.width: root.chromeless ? 0 : 1
+        border.width: Theme.solid || root.chromeless ? 0 : 1
     }
 
     GlassSheen {
@@ -85,12 +82,12 @@ Item {
                     color: Theme.surfaceHoverIn(QsWindow.window)
                     opacity: mouse.containsMouse || entry.open ? 1 : 0
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
                 }
 
                 TrayIcon {
                     anchors.centerIn: parent
-                    width: root.mark
+                    width: Math.min(Theme.iconBar, Theme.barMark)
                     height: width
                     icon: entry.modelData.icon
                 }
@@ -129,10 +126,19 @@ Item {
                 opacity: more.containsMouse ? 1 : 0
             }
 
+            Icon {
+                anchors.centerIn: parent
+                visible: root.unfolded
+                name: "left"
+                size: Theme.iconSmall
+                color: Theme.textMuted
+            }
+
             Text {
                 anchors.centerIn: parent
-                text: root.unfolded ? "󰅁" : `+${root.items.length - root.fold + 1}`
-                font.family: root.unfolded ? Theme.fontMono : Theme.fontFamily
+                visible: !root.unfolded
+                text: `+${root.items.length - root.fold + 1}`
+                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel
                 font.weight: Font.DemiBold
                 color: Theme.textMuted

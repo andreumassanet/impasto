@@ -1,99 +1,57 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   P E T   E G G                                                          │
-// │   the egg, drawn soft · a speckled shell in its future colour            │
+// │   the egg before there is a pet                                          │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Shapes
 
 import "../../theme"
 
-// The shell before there is a creature: an ovoid lit from above, speckled in
-// the coat the species inside will wear. Shared by the two shaded styles.
+// A shell spotted in the coat the species inside will wear. `flat` cuts its
+// shade as paper instead of running it.
 Item {
     id: root
 
     property real size: 40
     property color coat: Theme.petDot
+    property bool flat: false
 
-    readonly property real s: root.size
-    readonly property color shell: Theme.indicator
+    readonly property string shell: "M50 7C68 7 84 36 84 60C84 80 70 94 50 94C30 94 16 80 16 60C16 36 32 7 50 7z"
 
-    Shape {
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            strokeWidth: 0
-            fillGradient: LinearGradient {
-                x1: 0; y1: root.s * 0.06
-                x2: 0; y2: root.s * 0.97
-
-                GradientStop { position: 0.0; color: root.shell }
-                GradientStop { position: 0.6; color: Qt.darker(root.shell, 1.08) }
-                GradientStop { position: 1.0; color: Qt.darker(root.shell, 1.26) }
-            }
-
-            startX: root.s * 0.5
-            startY: root.s * 0.06
-
-            PathCubic {
-                control1X: root.s * 0.74; control1Y: root.s * 0.20
-                control2X: root.s * 0.84; control2Y: root.s * 0.50
-                x: root.s * 0.84;         y: root.s * 0.66
-            }
-            PathCubic {
-                control1X: root.s * 0.84; control1Y: root.s * 0.86
-                control2X: root.s * 0.70; control2Y: root.s * 0.97
-                x: root.s * 0.5;          y: root.s * 0.97
-            }
-            PathCubic {
-                control1X: root.s * 0.30; control1Y: root.s * 0.97
-                control2X: root.s * 0.16; control2Y: root.s * 0.86
-                x: root.s * 0.16;         y: root.s * 0.66
-            }
-            PathCubic {
-                control1X: root.s * 0.16; control1Y: root.s * 0.50
-                control2X: root.s * 0.26; control2Y: root.s * 0.20
-                x: root.s * 0.5;          y: root.s * 0.06
-            }
-        }
+    PetCoat {
+        id: dye
+        coat: root.coat
     }
 
-    Repeater {
-        model: [
-            { x: 0.30, y: 0.34, r: 0.09 },
-            { x: 0.58, y: 0.26, r: 0.06 },
-            { x: 0.62, y: 0.52, r: 0.10 },
-            { x: 0.34, y: 0.66, r: 0.07 },
-            { x: 0.50, y: 0.80, r: 0.05 }
-        ]
+    Item {
+        width: 100
+        height: 100
+        scale: root.size / 100
+        transformOrigin: Item.TopLeft
 
-        Rectangle {
-            required property var modelData
+        Repeater {
+            model: [
+                root.flat ? { d: root.shell, c: "pale" }
+                    : { d: root.shell, c: "white", to: "light", y1: 30, y2: 112 },
+                { d: "M28 40a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z", c: "coat" },
+                { d: "M56 28a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0z", c: "coat" },
+                { d: "M56 57a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z", c: "coat" },
+                { d: "M27 66a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", c: "coat" },
+                { d: "M46 81a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z", c: "coat" }
+            ].concat(root.flat ? [{
+                d: "M16 60C16 80 30 94 50 94C70 94 84 80 84 60C82 77 68 86 50 86C32 86 18 77 16 60z",
+                c: "coat", o: 0.55 }] : [])
 
-            x: root.s * modelData.x
-            y: root.s * modelData.y
-            width: root.s * modelData.r
-            height: width
-            radius: width / 2
-            opacity: 0.85
-            color: root.coat
+            PetPart {
+                required property var modelData
+
+                part: modelData
+                tones: dye
+            }
         }
-    }
-
-    Rectangle {
-        x: root.s * 0.28
-        y: root.s * 0.18
-        width: root.s * 0.16
-        height: root.s * 0.07
-        radius: height / 2
-        rotation: -34
-        opacity: 0.9
-        color: root.shell
     }
 }

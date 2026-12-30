@@ -218,7 +218,6 @@ def describe(name):
         "os": conf.get("impasto_os") or "",
         "release": conf.get("impasto_release") or "",
         "edition": conf.get("impasto_edition") or "",
-        "guest": conf.get("guest_os", "linux"),
         "cores": conf.get("cpu_cores", ""),
         "ram": conf.get("ram", ""),
         "disk": conf.get("disk_size", ""),

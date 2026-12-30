@@ -45,9 +45,9 @@ Item {
         ? `${root.device.name} ${Math.round(root.device.level * 100)}%`
         : ModuleService.valueOf(root.moduleId)
     readonly property bool figured: root.value !== ""
-    readonly property int size: Math.round(Theme.capsuleHeight * 0.44)
+    readonly property int size: Theme.barMark
     readonly property int pad: root.alone ? 11 : 8
-    readonly property int spacing: 5
+    readonly property int spacing: 6
     readonly property int limit: ModuleService.figureLimit(root.moduleId)
     readonly property color tint: root.device && root.device.level < 0.2
         ? Theme.indicatorBad : ModuleService.tintOf(root.moduleId)
@@ -77,17 +77,16 @@ Item {
         x: root.pad
         anchors.verticalCenter: parent.verticalCenter
         visible: !root.ring
-        width: root.moduleId === "pet" ? root.size + 2 : (symbol.visible ? symbol.implicitWidth : root.size)
-        height: root.size + 2
+        width: root.size
+        height: root.size
 
-        // Claude, Codex and the pet have no font glyph and draw their own
-        // mark at glyph size.
+        // Claude, Codex and the pet draw their own mark, which fills its box.
         Loader {
             anchors.centerIn: parent
             active: !root.ring && root.moduleId === "claude"
             sourceComponent: ClaudeMark {
-                width: root.size
-                height: root.size
+                width: Theme.barLogo
+                height: Theme.barLogo
                 color: root.tint
             }
         }
@@ -96,8 +95,8 @@ Item {
             anchors.centerIn: parent
             active: !root.ring && root.moduleId === "codex"
             sourceComponent: CodexMark {
-                width: root.size
-                height: root.size
+                width: Theme.barLogo
+                height: Theme.barLogo
                 color: root.tint
             }
         }
@@ -106,29 +105,19 @@ Item {
             anchors.centerIn: parent
             active: !root.ring && root.moduleId === "pet"
             sourceComponent: PetFace {
-                width: root.size + 2
-                height: root.size + 2
-                size: root.size + 2
+                width: Theme.barLogo + 2
+                height: width
+                size: width
             }
         }
 
-        Text {
-            id: symbol
-
-            anchors.centerIn: parent
+        Icon {
             visible: root.moduleId !== "claude" && root.moduleId !== "codex" && root.moduleId !== "pet"
-            text: root.device ? root.device.glyph : ModuleService.glyphOf(root.moduleId)
-            font.family: Theme.fontMono
-            font.pixelSize: root.size
-            color: weatherArt.shown ? "transparent" : root.tint
+            name: root.device ? root.device.glyph : ModuleService.glyphOf(root.moduleId)
+            size: root.size
+            color: root.tint
 
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            WeatherArt {
-                id: weatherArt
-
-                name: root.moduleId === "weather" && !root.ring ? WeatherService.icon : ""
-            }
         }
     }
 
@@ -161,11 +150,10 @@ Item {
                 : root.device.level < 0.2 ? Theme.indicatorBad
                 : root.device.charging ? Theme.indicatorGood : Theme.indicator
 
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: root.device ? root.device.glyph : ""
-                font.family: Theme.fontMono
-                font.pixelSize: Math.round(Theme.capsuleHeight * 0.38)
+                name: root.device ? root.device.glyph : ""
+                size: Math.round(Theme.capsuleHeight * 0.5)
                 color: Theme.indicator
             }
         }
@@ -198,7 +186,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.weight: Font.DemiBold
-            font.features: { "tnum": 1 }
+            font.features: ({ "tnum": 1 })
             color: Theme.text
         }
     }

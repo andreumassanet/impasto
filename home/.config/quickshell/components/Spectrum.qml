@@ -21,15 +21,11 @@ Item {
     // False flattens the bars to their floor.
     property bool active: true
 
-    property color barColor: Theme.accent
+    property color barColor: Theme.accentInk
     property real barWidth: 3
     property real minimum: 3
 
-    // cava reports linear amplitude; a fractional power keeps quiet passages
-    // visible.
-    property real curve: 0.55
-
-    property real barSpacing: 2
+    readonly property real barSpacing: 2
 
     // Sized from its own bars, so layouts can place it exactly.
     readonly property int barCount: CavaService.barCount
@@ -56,7 +52,7 @@ Item {
                 Layout.preferredWidth: root.barWidth
                 Layout.preferredHeight: root.active
                     ? Math.max(root.minimum,
-                        root.height * Math.pow(Math.max(0, value), root.curve))
+                        root.height * Math.pow(Math.max(0, value), Theme.spectrumCurve))
                     : root.minimum
                 Layout.alignment: Qt.AlignVCenter
                 radius: width / 2

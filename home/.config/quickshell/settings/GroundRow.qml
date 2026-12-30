@@ -28,9 +28,6 @@ SettingRow {
     readonly property string value: Theme.seeThrough(root.stored) ? root.stored : "classic"
 
     label: Tr.t("Ground")
-    reading: root.value === "liquid" ? Tr.t("Clear frosted glass, lit at the edge")
-        : root.value === "glass" ? Tr.t("The terminal's glass, over a blur")
-        : Tr.t("Solid black")
 
     SegmentedControl {
         options: [

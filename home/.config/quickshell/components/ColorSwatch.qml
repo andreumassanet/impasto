@@ -17,7 +17,6 @@ Item {
 
     property var colors: []
     property int swatchSize: 12
-    property int swatchRadius: 3
 
     implicitWidth: grid.implicitWidth
     implicitHeight: grid.implicitHeight
@@ -35,10 +34,8 @@ Item {
 
                 width: root.swatchSize
                 height: root.swatchSize
-                radius: root.swatchRadius
+                radius: 3
                 color: modelData ?? Theme.surface
-                border.color: Theme.hairline
-                border.width: 1
 
                 Behavior on color { ColorAnimation { duration: Theme.paletteTransition } }
             }

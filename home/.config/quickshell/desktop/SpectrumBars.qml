@@ -28,7 +28,7 @@ ShaderEffect {
     property string edge: "bottom"
     property string style: "rounded"
     property string fillStyle: "fade"
-    property color color: Theme.accent
+    property color color: Theme.accentInk
     property color color2: Theme.text
     property real barWidth: Theme.spectrumBar
     property real gap: Theme.spectrumGap

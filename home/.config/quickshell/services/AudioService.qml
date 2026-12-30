@@ -46,7 +46,7 @@ Singleton {
     }
 
     readonly property int sourceVolume: root.sourceReady
-        ? Math.round(root.source.audio.volume * 100) : 0
+        ? Math.round((root.source?.audio?.volume ?? 0) * 100) : 0
 
     // ── OUTPUTS AND APPLICATIONS ────────────────────────────────────────────
     //
@@ -152,30 +152,24 @@ Singleton {
             root.source.audio.volume = Math.max(0, Math.min(root.ceiling, percent)) / 100
     }
 
-    // The rows of the bar's sound card (`VolumeModule`): the two levels, the
-    // applications under a heading, and the outputs under one when there is
-    // more than one to choose.
-    readonly property int cardRows: 2
-        + (root.streams.length > 0 ? 1 + root.streams.length : 0)
-        + (root.outputs.length > 1 ? 1 + root.outputs.length : 0)
-
     // ── THE SOUND PANEL'S SIZE ──────────────────────────────────────────────
     //
     // Declared, since the island takes its size before the panel exists: a
-    // heading, then titled sections — the level, the applications playing,
-    // the outputs and the inputs. The microphone's page is the same shape, for the
-    // applications recording and the inputs.
-    readonly property int panelWidth: 440
-    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(1)
-        + (root.streams.length > 0 ? Theme.detailSection(root.streams.length) : 0)
-        + Theme.detailSection(root.outputs.length)
-        + (root.inputs.length > 0 ? Theme.detailSection(root.inputs.length) : 0)
-        + (root.easyEffectsAvailable ? Theme.detailSection(1) : 0)
-    readonly property int microphoneHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(1)
-        + (root.captures.length > 0 ? Theme.detailSection(root.captures.length) : 0)
-        + Theme.detailSection(Math.max(1, root.inputs.length))
+    // header and the level, then titled sections — the outputs when there is
+    // a choice, the applications playing, and the microphone's level with its
+    // inputs. The microphone's page is the same shape, for the applications
+    // recording. Past `panelTallest` a page scrolls.
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelTallest: 760
+    readonly property int panelTop: Theme.detailBase + Theme.detailGap + Theme.centreLevel
+    readonly property int panelHeight: Math.min(root.panelTallest, root.panelTop
+        + (root.outputs.length > 1 ? Theme.detailRows(root.outputs.length, Theme.rowHeight) : 0)
+        + (root.streams.length > 0 ? Theme.detailLevels(root.streams.length) : 0)
+        + (root.sourceReady ? Theme.detailLevels(1) : 0)
+        + (root.sourceReady && root.inputs.length > 1
+            ? Theme.panelGap + Theme.listHeight(root.inputs.length, Theme.rowHeight) : 0)
+        + (root.captures.length > 0 ? Theme.detailLevels(root.captures.length) : 0)
+        + (root.easyEffectsAvailable ? Theme.detailRows(1, Theme.rowTall) : 0))
 
     // ── EASYEFFECTS ─────────────────────────────────────────────────────────
     //
@@ -183,8 +177,7 @@ Singleton {
     // bypassed, and a button for its window. Installed is probed once; the
     // state is read when the panel opens, and only from a running instance,
     // because asking one that is not running would start it.
-    property bool easyEffectsInstalled: false
-    readonly property bool easyEffectsAvailable: root.easyEffectsInstalled
+    property bool easyEffectsAvailable: false
     property bool easyEffectsRunning: false
     property bool easyEffectsBypassed: false
 
@@ -192,7 +185,7 @@ Singleton {
         command: ["sh", "-c", "command -v easyeffects"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished: root.easyEffectsInstalled = text.trim() !== ""
+            onStreamFinished: root.easyEffectsAvailable = text.trim() !== ""
         }
     }
 

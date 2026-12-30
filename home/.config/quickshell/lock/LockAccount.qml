@@ -39,6 +39,7 @@ Item {
     readonly property int face: 48
     readonly property int inset: 6
     readonly property int fieldWidth: 380
+    readonly property real refusalTint: 0.3
 
     implicitWidth: pill.width
     implicitHeight: root.pillHeight + 40
@@ -91,19 +92,12 @@ Item {
             height: root.pillHeight
             radius: Theme.radiusPill
             // Pure black, like the island: over a photograph only an opaque
-            // capsule reads as a surface.
-            color: Theme.island
-            border.width: 1
-            border.color: {
-                if (LockService.failed)
-                    return Theme.indicatorBad
-                return root.typing ? Theme.accent : Theme.islandBorder
-            }
+            // capsule reads as a surface. A refusal warms it.
+            color: LockService.failed
+                ? Qt.tint(Theme.island, Qt.alpha(Theme.indicatorBad, root.refusalTint)) : Theme.island
 
-            Behavior on width {
-                NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-            }
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on width { Move {} }
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
             // Anywhere on the pill wakes the screen and puts the keyboard back
             // in the field.
@@ -125,6 +119,7 @@ Item {
                 height: root.face
                 source: AccountService.avatar
                 initials: AccountService.initials
+                ring: "transparent"
             }
 
             // ── AT REST ─────────────────────────────────────────────────────
@@ -135,13 +130,11 @@ Item {
                 anchors.left: picture.right
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
+                spacing: 2
                 opacity: root.typing ? 0 : 1
                 visible: opacity > 0
 
-                Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
 
                 Text {
                     text: AccountService.name
@@ -155,7 +148,7 @@ Item {
                     text: LockService.faceReady ? Tr.t("Face unlock or password")
                                                 : Tr.t("Enter your password")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeRegular
+                    font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textMuted
                 }
             }
@@ -180,13 +173,11 @@ Item {
                 font.pixelSize: Theme.fontSizeSmall
                 font.letterSpacing: 3
                 color: Theme.text
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.accentText
+                selectionColor: Theme.islandRaised
+                selectedTextColor: Theme.text
                 clip: true
 
-                Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
 
                 Connections {
                     target: LockService
@@ -232,7 +223,7 @@ Item {
 
             // Shows what is typed, or hides it again; hidden again whenever
             // the field empties.
-            Rectangle {
+            RoundButton {
                 id: reveal
 
                 property bool shown: false
@@ -240,36 +231,20 @@ Item {
                 anchors.right: send.left
                 anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
-                width: 36
-                height: 36
-                radius: width / 2
+                size: Theme.controlHeight
+                iconSize: Theme.iconMedium
+                quiet: true
+                icon: "eye"
+                off: reveal.shown
+                iconColor: Theme.textMuted
                 opacity: root.typing ? 1 : 0
                 visible: opacity > 0
-                color: revealMouse.containsMouse ? Theme.islandSurfaceHover : "transparent"
-
-                Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+                onClicked: {
+                    reveal.shown = !reveal.shown
+                    field.forceActiveFocus()
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: reveal.shown ? "󰈉" : "󰈈"
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLarge
-                    color: Theme.textMuted
-                }
-
-                MouseArea {
-                    id: revealMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        reveal.shown = !reveal.shown
-                        field.forceActiveFocus()
-                    }
-                }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
             }
 
             // Sends what is typed; a spinner while PAM checks it.
@@ -285,23 +260,18 @@ Item {
                 color: LockService.authenticating ? "transparent"
                     : (press.containsMouse ? Theme.textMuted : Theme.text)
                 opacity: root.typing ? 1 : 0
-                scale: root.typing ? 1 : 0.6
+                scale: root.typing ? (press.pressed ? Theme.pressed : 1) : 0.6
                 visible: opacity > 0
 
-                Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-                }
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.durationMedium; easing.type: Easing.OutBack }
-                }
+                Behavior on opacity { Fade {} }
+                Behavior on scale { Move { duration: Theme.durationMedium } }
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
                     visible: !LockService.authenticating
-                    text: "󰁔"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
+                    name: "arrowright"
+                    size: Theme.iconLarge
                     color: Theme.island
                 }
 
@@ -372,13 +342,24 @@ Item {
             color: LockService.capsLock ? Theme.indicatorWarn : Theme.indicatorBad
         }
 
-        Text {
+        Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: `󰌌  ${LockService.keymap}`
             visible: LockService.layouts > 1 && LockService.keymap !== ""
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.text
+            spacing: 6
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "keyboard"
+                size: Theme.iconSmall
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: LockService.keymap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.text
+            }
         }
     }
 }

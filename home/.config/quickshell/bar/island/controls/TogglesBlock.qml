@@ -8,20 +8,19 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../../theme"
 import "../../../services"
 import "../../../components"
 
-// The toggle tiles, laid out as a grid inside one block.
+// The toggles, laid out in one block (`ControlsService.toggleFace`): tiles
+// that say what they are doing, the first ones where they do not all fit, over
+// a line of pills with a name under each. One row is all pills.
 //
-// A page is what fits the block (a 2×3 holds six, a 4×2 eight); extra tiles go
-// on further pages. Pages turn with the wheel on either axis, a sideways drag,
-// the chevrons or the dots, which only appear when there is more than one page.
-//
-// Tiles are `ControlsService` toggles; the block only draws them.
+// Pills past the line go on further pages, turned with the wheel on either
+// axis, a sideways drag, the chevrons or the dots, which only appear when
+// there is more than one page.
 Item {
     id: root
 
@@ -35,37 +34,44 @@ Item {
     // the tray preview, which shows the default set.
     property string blockKey: ""
 
-    readonly property var tiles: ControlsService.tilesOf(root.blockKey)
-    readonly property int perPage: Math.max(1, root.cols * root.rows)
-    readonly property int pages: Math.max(1, Math.ceil(root.tiles.length / root.perPage))
+    readonly property var toggles: ControlsService.tilesOf(root.blockKey)
+    readonly property var face: ControlsService.toggleFace(root.cols, root.rows, root.toggles.length)
+    readonly property var tiles: root.toggles.slice(0, root.face.tiles)
+    readonly property var pills: root.toggles.slice(root.face.tiles)
+    readonly property int pages: root.face.pages
     readonly property bool paged: root.pages > 1
 
-    // The dots take a lane off the bottom; a single page gives tiles the full
-    // height.
+    // The dots take a lane off the bottom; a single page gives the pills the
+    // full height.
     readonly property int lane: root.paged ? Theme.centrePagerLane : 0
+
+    // The tiles' rows are the grid's cells; the pills take what is left.
+    readonly property real tileWidth:
+        (root.width - (root.face.across - 1) * Theme.centreGutter) / root.face.across
+    readonly property real tileHeight: root.face.pills > 0 ? Theme.centreCellHeight
+        : (root.height - (root.face.tileRows - 1) * Theme.centreGutter) / root.face.tileRows
+    readonly property real pillsTop: root.face.tileRows * Theme.centreStrideY
 
     // A chevron, hidden (not disabled) at the end it points past.
     component Step: Item {
         id: step
 
-        property string glyph: ""
+        property string icon: ""
         property bool usable: true
 
         signal stepped()
 
-        width: 18
+        width: 24
         height: root.lane
 
-        Text {
+        Icon {
             anchors.centerIn: parent
-            text: step.glyph
-            font.family: Theme.fontMono
-            font.pixelSize: 11
-            color: press.containsMouse ? Theme.text : Theme.textMuted
+            name: step.icon
+            size: 12
+            color: press.containsMouse ? Theme.text : Theme.textFaint
             opacity: step.usable ? 1 : 0
 
-            Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
         }
 
         MouseArea {
@@ -79,17 +85,52 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        SystemService.subscribe()
-        NetworkService.refresh()
+    function press(toggle: var): void {
+        toggle.activate()
+        if (toggle.closes)
+            root.dismissed()
     }
-    Component.onDestruction: SystemService.release()
+
+    Presence {
+        service: SystemService
+        onBegan: NetworkService.refresh()
+    }
+
+    Repeater {
+        model: ScriptModel {
+            values: root.tiles
+        }
+
+        QuickTile {
+            id: tile
+
+            required property var modelData
+            required property int index
+
+            x: (tile.index % root.face.across) * (root.tileWidth + Theme.centreGutter)
+            y: Math.floor(tile.index / root.face.across) * (root.tileHeight + Theme.centreGutter)
+            width: root.tileWidth
+            height: root.tileHeight
+
+            icon: tile.modelData.icon
+            label: tile.modelData.label
+            detail: tile.modelData.detail
+            active: tile.modelData.active
+            available: tile.modelData.available
+            expandable: tile.modelData.expandable
+
+            onToggled: root.press(tile.modelData)
+            onExpanded: root.panelRequested(tile.modelData.panel)
+        }
+    }
 
     ListView {
         id: pager
 
-        anchors.fill: parent
-        anchors.bottomMargin: root.lane
+        visible: root.face.pills > 0
+        y: root.pillsTop
+        width: parent.width
+        height: Math.max(0, parent.height - root.pillsTop - root.lane)
         orientation: ListView.Horizontal
         snapMode: ListView.SnapOneItem
         highlightRangeMode: ListView.StrictlyEnforceRange
@@ -98,7 +139,8 @@ Item {
         // Paged by the handlers below, not by flicking.
         interactive: false
         clip: true
-        model: root.pages
+        spacing: Theme.centreGutter
+        model: root.face.pills > 0 ? root.pages : 0
 
         delegate: Item {
             id: page
@@ -109,44 +151,38 @@ Item {
             height: pager.height
 
             readonly property var slice:
-                root.tiles.slice(page.index * root.perPage, (page.index + 1) * root.perPage)
+                root.pills.slice(page.index * root.face.pills, (page.index + 1) * root.face.pills)
 
-            // Tiles match the grid's cells and spacing, laid out from the top
-            // left so a short last page isn't stretched.
-            readonly property real tileWidth:
-                (page.width - (root.cols - 1) * Theme.centreGutter) / root.cols
-            readonly property real tileHeight:
-                (page.height - (root.rows - 1) * Theme.centreGutter) / root.rows
+            // A single page is filled by the pills there are; on several they
+            // keep one width, so a short last page is not stretched.
+            readonly property int slots: root.paged ? root.face.pills
+                : Math.max(root.cols, page.slice.length)
+            readonly property real pillWidth:
+                (page.width - (page.slots - 1) * Theme.centreGutter) / page.slots
 
             Repeater {
                 model: ScriptModel {
                     values: page.slice
                 }
 
-                QuickTile {
-                    id: tile
+                TogglePill {
+                    id: pill
 
                     required property var modelData
                     required property int index
 
-                    x: (tile.index % root.cols) * (page.tileWidth + Theme.centreGutter)
-                    y: Math.floor(tile.index / root.cols) * (page.tileHeight + Theme.centreGutter)
-                    width: page.tileWidth
-                    height: page.tileHeight
+                    x: pill.index * (page.pillWidth + Theme.centreGutter)
+                    width: page.pillWidth
+                    height: page.height
 
-                    icon: tile.modelData.icon
-                    label: tile.modelData.label
-                    detail: tile.modelData.detail
-                    active: tile.modelData.active
-                    available: tile.modelData.available
-                    expandable: tile.modelData.expandable
+                    icon: pill.modelData.icon
+                    label: pill.modelData.brief
+                    active: pill.modelData.active
+                    available: pill.modelData.available
+                    expandable: pill.modelData.expandable
 
-                    onToggled: {
-                        tile.modelData.activate()
-                        if (tile.modelData.closes)
-                            root.dismissed()
-                    }
-                    onExpanded: root.panelRequested(tile.modelData.panel)
+                    onToggled: root.press(pill.modelData)
+                    onExpanded: root.panelRequested(pill.modelData.panel)
                 }
             }
         }
@@ -221,15 +257,14 @@ Item {
     // ── PAGER ───────────────────────────────────────────────────────────────
     //
     // Dots with a chevron either side. The whole lane height is the hit area,
-    // not the six-pixel dot.
+    // not the dot.
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         visible: root.paged
-        spacing: 2
 
         Step {
-            glyph: "󰅁"
+            icon: "left"
             usable: pager.currentIndex > 0
             onStepped: root.turn(-1)
         }
@@ -242,17 +277,22 @@ Item {
 
                 required property int index
 
-                width: 14
+                readonly property bool current: dot.index === pager.currentIndex
+
+                width: mark.width + 5
                 height: root.lane
 
                 Rectangle {
-                    anchors.centerIn: parent
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: dot.index === pager.currentIndex ? Theme.text
-                        : (spot.containsMouse ? Theme.textMuted : Theme.borderIn(QsWindow.window))
+                    id: mark
 
+                    anchors.centerIn: parent
+                    width: dot.current ? 16 : 5
+                    height: 5
+                    radius: height / 2
+                    color: dot.current ? Theme.text
+                        : (spot.containsMouse ? Theme.textMuted : Theme.surfaceRaisedIn(QsWindow.window))
+
+                    Behavior on width { Move { duration: Theme.durationMedium } }
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                 }
 
@@ -268,7 +308,7 @@ Item {
         }
 
         Step {
-            glyph: "󰅂"
+            icon: "right"
             usable: pager.currentIndex < root.pages - 1
             onStepped: root.turn(1)
         }

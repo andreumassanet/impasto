@@ -9,15 +9,15 @@
 
 import QtQuick
 
-import "../../theme"
-import "../../services"
 
 // Maps a module id to its component, so the bar, the island and the services
 // pass ids around as strings.
 //
 // `compact` is the ring face for modules that have one
-// (`ModuleService.ringed`); otherwise the detail is built. A new module needs a
-// row here and one in the catalogue.
+// (`ModuleService.ringed`); otherwise the detail is built. The network,
+// Bluetooth, the sound and the brightness open the control centre's pages
+// instead (`DetailFace`), and the media its own panel (`Bar.activate`). A new
+// module needs a row here and one in the catalogue.
 Item {
     id: root
 
@@ -34,10 +34,8 @@ Item {
         battery: batteryModule,
         volume: volumeModule,
         brightness: brightnessModule,
-        network: networkModule,
         netspeed: netSpeedModule,
         keyboard: keyboardModule,
-        bluetooth: bluetoothModule,
         devices: devicesModule,
         weather: weatherModule,
         github: githubModule,
@@ -71,10 +69,8 @@ Item {
     Component { id: batteryModule; BatteryModule { compact: root.compact } }
     Component { id: volumeModule;     VolumeModule { compact: root.compact } }
     Component { id: brightnessModule; BrightnessModule { compact: root.compact } }
-    Component { id: networkModule;    NetworkModule {} }
     Component { id: netSpeedModule;   NetSpeedModule {} }
     Component { id: keyboardModule;   KeyboardModule {} }
-    Component { id: bluetoothModule;  BluetoothModule {} }
     Component { id: devicesModule;    DevicesModule {} }
     Component { id: weatherModule;    WeatherModule {} }
     Component { id: githubModule;     GithubModule {} }

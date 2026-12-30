@@ -13,7 +13,8 @@ import QtQuick.Layouts
 
 import "../theme"
 
-// For two or three options, all visible at once.
+// For two to five options, all visible at once, every segment as wide as the
+// widest one needs.
 Rectangle {
     id: root
 
@@ -22,28 +23,66 @@ Rectangle {
     // unless `labelled` writes the label beside the glyph.
     property var options: []
     property string current: ""
-    property int iconSize: Theme.fontSizeLarge
+    property int iconSize: Theme.iconSmall
     property bool labelled: false
-    // Segments share the control's width equally, for a control that spans
-    // its card.
+    // As wide as it is given, for a control that spans its card.
     property bool stretch: false
     // Distance from the control's top edge to the hovered label.
     property int tipGap: 6
 
     signal selected(string id)
 
+    // What the widest segment needs, and whether every one can have as much:
+    // stretched and short of room, they are as wide as their words.
+    readonly property real widest: {
+        let most = 0
+        for (let index = 0; index < layout.children.length; index++)
+            most = Math.max(most, layout.children[index].wanted ?? 0)
+        return most
+    }
+    readonly property real share:
+        (root.width - 6 - layout.spacing * (root.options.length - 1)) / Math.max(1, root.options.length)
+    readonly property bool even: !root.stretch || root.widest <= root.share + 0.5
+
     // The segment under the pointer.
     property Item hovered: null
 
     implicitWidth: layout.implicitWidth + 6
     implicitHeight: Theme.segmentHeight
-    radius: Theme.radiusSmall
-    opacity: root.enabled ? 1 : 0.45
+    radius: height / 2
+    opacity: root.enabled ? 1 : Theme.disabled
 
-    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-    color: Theme.surfaceHoverIn(QsWindow.window)
-    border.color: Theme.borderIn(QsWindow.window)
-    border.width: 1
+    Behavior on opacity { Fade { duration: Theme.durationFast } }
+    // A step up from what it sits on, so it reads on a card and on the ground.
+    property bool onCard: true
+    color: root.onCard ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
+
+    // The pill, sliding to what was chosen.
+    property Item chosen: null
+
+    Rectangle {
+        visible: root.chosen !== null
+        x: layout.x + (root.chosen?.x ?? 0)
+        y: layout.y + (root.chosen?.y ?? 0)
+        width: root.chosen?.width ?? 0
+        height: root.chosen?.height ?? 0
+        radius: height / 2
+        color: Theme.surfaceRaisedIn(QsWindow.window)
+
+        Behavior on x { enabled: root.settled; Move {} }
+        Behavior on width { enabled: root.settled; Move {} }
+    }
+
+    // Slides only for a choice made while on screen: laid out for the first
+    // time, or resized, the pill is simply there.
+    property bool built: false
+    property bool settled: false
+    Component.onCompleted: root.built = true
+    onCurrentChanged: if (root.built && root.visible) {
+        root.settled = true
+        rest.restart()
+    }
+    Timer { id: rest; interval: Theme.durationMorph + 50; onTriggered: root.settled = false }
 
     RowLayout {
         id: layout
@@ -63,34 +102,33 @@ Rectangle {
                 // A glyph on its own: the label is shown on hover instead.
                 readonly property bool iconOnly: segment.glyph && !root.labelled
 
+                readonly property real wanted: segment.iconOnly
+                    ? root.implicitHeight - 6
+                    : Math.max(64, content.implicitWidth + 20)
+
                 Layout.preferredHeight: root.implicitHeight - 6
                 Layout.fillWidth: root.stretch
-                Layout.preferredWidth: segment.iconOnly
-                    ? Layout.preferredHeight
-                    : Math.max(64, content.implicitWidth + 20)
-                radius: Theme.radiusSmall - 2
-                color: segment.active ? Theme.accent
-                    : (segmentMouse.containsMouse ? Theme.borderIn(QsWindow.window) : Qt.alpha(Theme.borderIn(QsWindow.window), 0))
+                Layout.preferredWidth: !root.even ? segment.wanted
+                    : root.stretch ? root.share : root.widest
+                color: "transparent"
 
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                Binding { target: root; property: "chosen"; value: segment; when: segment.active; restoreMode: Binding.RestoreNone }
 
                 Row {
                     id: content
 
-                    readonly property color ink: segment.active ? Theme.accentText
-                        : (segment.glyph && segmentMouse.containsMouse ? Theme.text
-                                                                        : Theme.textMuted)
+                    readonly property color ink: segment.active || segmentMouse.containsMouse
+                        ? Theme.text : Theme.textMuted
 
                     anchors.centerIn: parent
                     spacing: 6
 
-                    Text {
+                    Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: segment.glyph
-                        text: segment.modelData.icon ?? ""
-                        font.family: Theme.fontMono
-                        font.pixelSize: root.iconSize
-                        font.weight: segment.active ? Font.DemiBold : Font.Normal
+                        name: segment.modelData.icon ?? ""
+                        size: root.iconSize
+                        active: segment.active
                         color: content.ink
                     }
 
@@ -100,7 +138,7 @@ Rectangle {
                         text: segment.modelData.label ?? ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        font.weight: segment.active ? Font.DemiBold : Font.Normal
+                        font.weight: segment.active ? Font.DemiBold : Font.Medium
                         color: content.ink
                     }
                 }
@@ -148,10 +186,8 @@ Rectangle {
         height: 26
         radius: height / 2
         color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
-        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
         Behavior on x {
             enabled: tip.opacity > 0
             NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }

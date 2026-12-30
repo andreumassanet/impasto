@@ -9,9 +9,11 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 import "../theme"
 import "../services"
+import "../components"
 
 // Shift lasts one key; tapped twice quickly it stays down until tapped again.
 // Ctrl, Alt and AltGr last one key, or are let go by a second press.
@@ -29,36 +31,48 @@ Rectangle {
         || (root.kind === "shift" && OskService.shiftMode > 0)
         || (root.kind === "latch" && OskService.latched[root.code] === true)
 
-    readonly property string text: root.keyData.glyph
-        ?? root.keyData.text
-        ?? OskService.label(root.code)
+    readonly property string icon: root.kind === "shift" && OskService.shiftMode === 2
+        ? "caps" : root.keyData.icon ?? ""
+    readonly property color ink: root.lit ? Theme.accentOn : Theme.text
 
     implicitWidth: root.units > 0 ? root.units * Theme.oskKey + (root.units - 1) * Theme.oskGap : Theme.oskKey
     implicitHeight: root.fn ? Theme.oskFnKey : Theme.oskKey
-    Layout.fillWidth: root.units === 0
-    radius: Theme.radiusMedium
+    Layout.fillWidth: root.units === 0 || root.fn
+    radius: Theme.radiusSmall
     opacity: root.kind === "gap" ? 0 : 1
-    color: root.lit ? Theme.accent : mouse.containsMouse ? Theme.islandSurfaceHover : Theme.islandSurface
-    border.color: Theme.islandBorder
+    color: root.lit ? Theme.accentFill
+        : mouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
+    scale: mouse.pressed ? Theme.pressed : 1
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+    Behavior on scale { Move { duration: Theme.durationMedium } }
+
+    Icon {
+        anchors.centerIn: parent
+        visible: root.icon !== ""
+        name: root.icon
+        active: root.lit
+        color: root.ink
+    }
 
     Text {
         anchors.centerIn: parent
-        text: root.kind === "shift" && OskService.shiftMode === 2 ? "󰘲" : root.text
-        font.family: root.keyData.glyph ? Theme.fontMono : Theme.fontFamily
-        font.pixelSize: root.fn ? Theme.fontSizeSmall : Theme.fontSizeLarge
-        color: root.lit ? Theme.accentText : Theme.text
+        visible: root.icon === ""
+        text: root.keyData.text ?? OskService.label(root.code)
+        font.family: Theme.fontFamily
+        font.pixelSize: root.fn || root.kind === "latch" ? Theme.fontSizeSmall : Theme.fontSizeLarge
+        font.weight: Font.Medium
+        color: root.ink
     }
 
     // What AltGr would type, small in the corner.
     Text {
-        anchors { top: parent.top; right: parent.right; margins: Theme.oskGap }
-        visible: root.kind === "key" && !root.keyData.glyph && !root.keyData.text
+        anchors { top: parent.top; right: parent.right; margins: Theme.oskGap; rightMargin: Theme.oskGap + 2 }
+        visible: root.kind === "key" && !root.keyData.icon && !root.keyData.text
         text: OskService.third(root.code)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel
-        color: root.lit ? Theme.accentText : Theme.textMuted
+        color: root.lit ? Theme.accentOn : Theme.textFaint
     }
 
     Timer {

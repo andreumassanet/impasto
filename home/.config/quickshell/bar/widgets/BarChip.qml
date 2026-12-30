@@ -12,6 +12,7 @@ import QtQuick
 import Quickshell
 import "../../theme"
 import "../../services"
+import "../../components"
 import "../modules"
 
 // One item on the bar. A module is drawn by `ChipFace` (symbol or ring, with
@@ -50,8 +51,10 @@ Item {
         ModuleService.hidePeek(root)
     }
 
+    // The media piece opens a panel rather than a module (`Bar.activate`).
     readonly property bool open: root.button
         ? ModuleService.shownPanel === root.door.panel
+        : root.moduleId === "media" ? ModuleService.shownPanel === "player"
         : ModuleService.openId === root.moduleId
 
     // Out always, never, or while the pointer is on it (not with the hover card).
@@ -84,9 +87,7 @@ Item {
     }
 
     // Fast, on a curve that starts quickly, so it answers the pointer at once.
-    Behavior on reveal {
-        NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic }
-    }
+    Behavior on reveal { Move { duration: Theme.durationMedium } }
 
     // Hidden when the machine lacks the module, or when it is set to show only
     // while running and is not; the Row closes up.
@@ -97,25 +98,25 @@ Item {
     height: root.implicitHeight
 
     // Highlight on hover and while its detail or panel is open. Alone, it
-    // fills the capsule less its outline.
+    // fills the capsule.
     Rectangle {
         anchors.centerIn: parent
-        width: parent.width - (root.alone ? 2 : 4)
-        height: root.alone ? parent.height - 2 : Theme.capsuleHeight - 8
+        width: parent.width - (root.alone ? 0 : 2)
+        height: Theme.capsuleHeight - (root.alone ? 0 : 6)
         radius: height / 2
         color: Theme.surfaceHoverIn(QsWindow.window)
         opacity: mouse.containsMouse || root.open ? 1 : 0
 
-        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
     }
 
-    Text {
+    // Painted in while its panel is open.
+    Icon {
         anchors.centerIn: parent
         visible: root.button
-        text: root.door ? root.door.glyph : ""
-        font.family: Theme.fontMono
-        font.pixelSize: Math.round(Theme.capsuleHeight * 0.44)
-        color: Theme.text
+        name: root.door ? root.door.glyph : ""
+        size: Theme.barMark
+        active: root.open
     }
 
     ChipFace {

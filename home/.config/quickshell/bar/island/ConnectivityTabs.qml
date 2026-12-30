@@ -11,31 +11,30 @@ import QtQuick
 import QtQuick.Layouts
 
 import "../../theme"
-import "../../services"
 import "../../components"
 
-// The strip at the top of the Bluetooth, Wi-Fi and Sound pages, the shell's
-// own segmented control. Each page puts
-// one on top of itself and says which it is; picking another asks the island
+// The strip in the header (`DetailHeading`) of the Wi-Fi and Bluetooth pages,
+// the shell's own segmented control. Picking another asks the island
 // for that panel, so every tab keeps its own size. Tab and Shift+Tab step
 // through them from the page's own key handler (`handle`).
 SegmentedControl {
     id: root
 
-    // "bluetooth", "wifi" or "sound": the island panel this strip is on.
+    // "wifi" or "bluetooth": the island panel this strip is on.
     required property string page
 
     signal pageRequested(string panel)
 
-    readonly property var pages: ["bluetooth", "wifi", "sound"]
+    readonly property var pages: ["wifi", "bluetooth"]
 
     Layout.fillWidth: true
     stretch: true
+    onCard: false
+    implicitHeight: Theme.controlHeight
     labelled: true
     options: [
-        { id: "bluetooth", label: "Bluetooth", icon: "󰂯" },
-        { id: "wifi", label: "Wi-Fi", icon: "󰖩" },
-        { id: "sound", label: Tr.t("Sound"), icon: "󰕾" }
+        { id: "wifi", label: "Wi-Fi", icon: "wifi" },
+        { id: "bluetooth", label: "Bluetooth", icon: "bluetooth" }
     ]
     current: root.page
     onSelected: id => {
@@ -45,11 +44,11 @@ SegmentedControl {
 
     // For the page's own Keys handler: true when the key was used. With
     // `activate`, the keys 1 to 9 call it with the row's index (0 to 8): the
-    // page's Nth network, device or output.
+    // page's Nth network or device; and 0 with -1, what is in use.
     function handle(event: var, activate: var): bool {
         if (!root.visible)
             return false
-        if (activate && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+        if (activate && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
             activate(event.key - Qt.Key_1)
             return true
         }

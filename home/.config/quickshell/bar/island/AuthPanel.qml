@@ -68,40 +68,42 @@ Item {
         spacing: 14
 
         Rectangle {
-            width: 40
-            height: 40
-            radius: width / 2
-            color: Theme.islandSurface
+            width: 44
+            height: 44
+            radius: Theme.radiusSmall + 2
+            color: Theme.accentTint
 
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "󰦝"
-                font.family: Theme.fontMono
-                font.pixelSize: 20
-                color: Theme.accent
+                name: "shield"
+                size: Theme.iconLarge
+                active: true
+                color: Theme.accentInk
             }
         }
 
         Column {
-            width: header.width - 54
+            width: header.width - 58
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 3
 
             Text {
                 text: Tr.t("Authentication required")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLarge
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
                 color: Theme.text
             }
 
             Text {
                 width: parent.width
+                visible: text !== ""
                 text: root.flow?.message ?? ""
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeRegular
+                font.pixelSize: Theme.fontSizeSmall
                 color: Theme.textMuted
             }
         }
@@ -115,15 +117,14 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 8
-        width: parent.width - 12
+        width: parent.width
         height: root.pillHeight
         radius: height / 2
-        color: Theme.islandSurface
-        border.width: 1.5
-        border.color: PolkitService.failed ? Theme.indicatorBad
-            : field.activeFocus ? Theme.accent : Theme.islandBorder
+        // Refused, the ground is tinted red until something is typed.
+        color: PolkitService.failed ? Qt.tint(Theme.islandSurface, Qt.alpha(Theme.indicatorBad, 0.22))
+            : Theme.surfaceIn(QsWindow.window)
 
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
         // Shakes on a refused password, as the lock does.
         SequentialAnimation {
@@ -180,11 +181,17 @@ Item {
             font.pixelSize: Theme.fontSizeSmall
             font.letterSpacing: echoMode === TextInput.Password ? 3 : 0
             color: Theme.text
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.accentText
+            selectionColor: Theme.accentFill
+            selectedTextColor: Theme.accentOn
             clip: true
 
             onAccepted: root.answer()
+            // On the press at once, and read again as it comes up, which is
+            // when Hyprland's own answer changes.
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_CapsLock && !event.isAutoRepeat)
+                    root.capsLock = !root.capsLock
+            }
             Keys.onReleased: event => {
                 if (event.key === Qt.Key_CapsLock)
                     capsReader.running = true
@@ -206,48 +213,45 @@ Item {
             }
         }
 
-        Rectangle {
+        RoundButton {
             id: send
 
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: root.face
-            height: root.face
-            radius: width / 2
-            color: field.text !== "" && !root.waiting ? Theme.accent : Theme.islandSurfaceHover
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            Text {
-                anchors.centerIn: parent
-                text: "󰁔"
-                font.family: Theme.fontMono
-                font.pixelSize: 18
-                color: field.text !== "" && !root.waiting ? Theme.accentText : Theme.textMuted
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.answer()
-            }
+            size: root.face
+            icon: "arrowright"
+            active: field.text !== "" && !root.waiting
+            ground: Theme.surfaceHoverIn(QsWindow.window)
+            onClicked: root.answer()
         }
     }
 
     // ── WHO ASKS, AND THE ANSWERS ───────────────────────────────────────────
 
-    Text {
+    Icon {
+        id: caps
+
         anchors.left: parent.left
         anchors.leftMargin: 10
+        anchors.verticalCenter: buttons.verticalCenter
+        visible: root.capsLock
+        name: "caps"
+        size: Theme.iconSmall
+        color: Theme.indicatorWarn
+    }
+
+    Text {
+        anchors.left: root.capsLock ? caps.right : parent.left
+        anchors.leftMargin: root.capsLock ? 8 : 10
         anchors.right: buttons.left
         anchors.rightMargin: 12
         anchors.verticalCenter: buttons.verticalCenter
         // Caps Lock takes the line while it is on: it is the likeliest reason
         // for a refused password.
-        text: root.capsLock ? `󰪛  ${Tr.t("Caps Lock is on")}` : (root.flow?.actionId ?? "")
+        text: root.capsLock ? Tr.t("Caps Lock is on") : (root.flow?.actionId ?? "")
         elide: Text.ElideMiddle
-        font.family: root.capsLock ? Theme.fontFamily : Theme.fontMono
+        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         font.weight: root.capsLock ? Font.DemiBold : Font.Normal
         color: root.capsLock ? Theme.indicatorWarn : Theme.textMuted
@@ -257,19 +261,20 @@ Item {
         id: buttons
 
         anchors.right: parent.right
-        anchors.rightMargin: 6
         anchors.bottom: parent.bottom
         spacing: 8
 
         PillButton {
             text: Tr.t("Cancel")
-            implicitHeight: 34
+            implicitHeight: Theme.controlHeight
+            horizontalPadding: 18
             onClicked: PolkitService.cancel()
         }
 
         PillButton {
             text: Tr.t("Authorize")
-            implicitHeight: 34
+            implicitHeight: Theme.controlHeight
+            horizontalPadding: 18
             active: true
             enabled: field.text !== "" && !root.waiting
             onClicked: root.answer()

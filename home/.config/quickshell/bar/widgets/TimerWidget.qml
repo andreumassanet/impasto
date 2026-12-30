@@ -14,10 +14,10 @@ import "../../services"
 import "../../components"
 
 // The countdown as a ring, like the battery's. A click opens the detail,
-// where pause, restart and cancel live. A clock glyph in the middle rather
-// than a number, which would be too small to read. The ring's colour steps
-// with the time left; idle, it is an empty ring, since starting a countdown is
-// part of what the module is for.
+// where pause, restart and cancel live. A stopwatch in the middle rather than a
+// number, which would be too small to read. The ring's colour steps with the
+// time left; idle, it is an empty ring, since starting a countdown is part of
+// what the module is for.
 RingIndicator {
     id: root
 
@@ -34,14 +34,11 @@ RingIndicator {
 
     Behavior on fillColor { ColorAnimation { duration: Theme.durationMedium } }
 
-    Text {
+    Icon {
         anchors.centerIn: parent
-        text: "󰥔"
-        font.family: Theme.fontMono
-        font.pixelSize: Math.round(root.size * 0.36)
+        name: "timer"
+        size: Math.round(root.size * 0.5)
         color: TimerService.paused || !TimerService.running
             ? Theme.textMuted : Theme.indicator
-
-        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
     }
 }

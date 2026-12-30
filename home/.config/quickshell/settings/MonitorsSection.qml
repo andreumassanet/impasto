@@ -19,13 +19,14 @@ import "../components"
 // shell's settings and applies it with `hyprctl eval`; `monitors.lua` is the
 // fallback and is never written.
 //
-// One group for the selected screen rather than one per screen. Changes apply
-// on release with no confirmation; Forget hands the set back to Hyprland's
-// `auto` placement. Rows for a disabled screen are locked, not hidden.
+// The canvas picks the screen the group under it is about, so there is one
+// group and not one per screen. Changes apply on release with no confirmation;
+// Forget hands the set back to Hyprland's `auto` placement. Rows for a
+// disabled screen are locked, not hidden.
 SettingsSection {
     id: root
 
-    // The visible part; set by `SettingsPanel`.
+    // Unused: this page has no parts, but `SettingsPanel` sets it on all pages.
     property string tab: ""
 
     Component.onCompleted: MonitorService.load()
@@ -86,252 +87,169 @@ SettingsSection {
     ]
 
 
-    // ── ARRANGEMENT ─────────────────────────────────────────────────────────
+    // ── THE SCREENS ─────────────────────────────────────────────────────────
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: root.spacing
-        visible: root.tab === "arrangement"
+    SettingGroup {
+        visible: !root.single
 
-        SettingGroup {
-            title: Tr.t("The screens")
-            note: Tr.t("Drag one to move it, click one to change it.")
-            hint: Tr.t("Arrangements are saved per set of connected monitors, identified by the monitor rather than the port, so moving a cable or closing the lid keeps them.")
+        SettingBlock {
+            padding: 6
 
-            SettingBlock {
-                MonitorCanvas {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 230
+            MonitorCanvas {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 260
 
-                    monitors: root.monitors
-                    selected: root.current?.description ?? ""
-                    enabled: !root.mirrored
-                    opacity: root.mirrored ? 0.5 : 1
+                monitors: root.monitors
+                selected: root.current?.description ?? ""
+                enabled: !root.mirrored
+                opacity: root.mirrored ? Theme.disabled : 1
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
 
-                    onPicked: description => root.chosen = description
+                onPicked: description => root.chosen = description
 
-                    onArranged: positions => {
-                        for (const description in positions)
-                            MonitorService.remember(description, {
-                                position: `${positions[description].x}x${positions[description].y}`
-                            })
-                    }
+                onArranged: positions => {
+                    for (const description in positions)
+                        MonitorService.remember(description, {
+                            position: `${positions[description].x}x${positions[description].y}`
+                        })
                 }
             }
 
-            // Disabled screens have no geometry to draw on the canvas, so each
-            // gets a row here instead; clicking one picks it.
-            Repeater {
-                model: root.monitors.filter(m => m.disabled)
-
-                Item {
-                    id: dark
-
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: 42
-
-                    SettingDivider {}
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 14
-                        spacing: 10
-
-                        Text {
-                            text: "󰶐"
-                            font.family: Theme.fontMono
-                            font.pixelSize: 12
-                            color: root.chosen === dark.modelData.description
-                                ? Theme.accent : Theme.textMuted
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: Tr.t("%1 — off, and still plugged in").arg(dark.modelData.name)
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.textMuted
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.chosen = dark.modelData.description
-                    }
-                }
-            }
-
-            SettingRow {
-                label: Tr.t("Arrangement")
-                reading: root.mirrored
-                    ? Tr.t("Every screen shows the primary's") : Tr.t("Extended across all of them")
-                locked: root.single
-                reason: Tr.t("Only one screen is plugged in")
-
-                SegmentedControl {
-                    options: [
-                        { id: "extend", label: Tr.t("Extend") },
-                        { id: "mirror", label: Tr.t("Mirror") }
-                    ]
-                    current: root.mirrored ? "mirror" : "extend"
-                    onSelected: id => MonitorService.rememberMirror(id === "mirror")
-                }
-            }
-
-            SettingRow {
-                label: Tr.t("The main screen")
-                reading: Tr.t("Where anything with no screen of its own goes, and what mirroring copies.")
-                locked: root.single
-                reason: Tr.t("Only one screen is plugged in")
-
-                SegmentedControl {
-                    options: root.screenOptions
-                    current: MonitorService.primaryScreen
-                        ? (root.monitors.find(m => m.name === MonitorService.primaryScreen.name)
-                            ?.description ?? "")
-                        : ""
-                    onSelected: id => MonitorService.rememberPrimary(id)
-                }
+            Text {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 6
+                horizontalAlignment: Text.AlignHCenter
+                text: root.mirrored ? Tr.t("Every screen shows the main one's")
+                    : Tr.t("Drag a screen to move it, or click one to change it below")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.textMuted
             }
         }
 
-        SettingGroup {
-            visible: MonitorService.arranged
-            title: Tr.t("This arrangement")
-            note: Tr.t("Kept against these screens and no others.")
+        // Disabled screens have no geometry to draw on the canvas, so each
+        // gets a row here instead; clicking one picks it.
+        Repeater {
+            model: root.monitors.filter(m => m.disabled)
 
-            SettingRow {
-                label: Tr.t("Forget it")
-                reading: Tr.t("Hands these screens back to Hyprland's own placement")
+            Item {
+                id: dark
 
-                PillButton {
-                    text: Tr.t("Forget")
-                    onClicked: MonitorService.forget()
+                required property var modelData
+                readonly property bool taken: root.chosen === dark.modelData.description
+
+                Layout.fillWidth: true
+                implicitHeight: Theme.rowHeight
+
+                SettingGround { lit: dark.taken }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.rowPadding
+                    anchors.rightMargin: Theme.rowPadding
+                    spacing: Theme.rowGap
+
+                    Icon {
+                        name: "monitor"
+                        off: true
+                        size: Theme.iconMedium
+                        color: dark.taken ? Theme.accentInk : Theme.textMuted
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: Tr.t("%1 — off, and still plugged in").arg(dark.modelData.name)
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeRegular
+                        color: Theme.textMuted
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.chosen = dark.modelData.description
                 }
             }
         }
     }
 
+    // Named for the screen, and the monitor's own make and model.
+    SettingGroup {
+        visible: !!root.current
+        title: root.current
+            ? [root.current.name, `${root.current.make} ${root.current.model}`.trim()]
+                .filter(part => part !== "").join(" · ")
+            : ""
 
-    // ── SELECTED SCREEN ─────────────────────────────────────────────────────
+        SettingRow {
+            label: Tr.t("On")
+            // Disabled: out of the layout, workspaces moved off it. DPMS
+            // off: still in the layout with its workspaces, just dark.
+            reading: {
+                if (root.currentOff)
+                    return Tr.t("Off — out of the layout, and still plugged in")
+                if (root.current && !root.current.dpms)
+                    return Tr.t("Dark — the panel is asleep, and the workspaces are still on it")
+                return ""
+            }
+            // The last enabled screen cannot be disabled; there would be
+            // no way back.
+            locked: root.lastLit
+            reason: Tr.t(root.monitors.length > 1 ? "The only screen on" : "The only screen there is")
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: root.spacing
-        visible: root.tab === "screen"
-
-        // A chooser, not a setting: with one screen it has nothing to offer.
-        SettingGroup {
-            visible: !root.single
-            title: Tr.t("Which screen")
-
-            SettingRow {
-                label: Tr.t("Editing")
-                reading: root.current
-                    ? `${root.current.make} ${root.current.model}`.trim() : ""
-
-                SegmentedControl {
-                    options: root.screenOptions
-                    current: root.current?.description ?? ""
-                    onSelected: id => root.chosen = id
-                }
+            ToggleSwitch {
+                checked: !root.currentOff
+                onToggled: checked => root.change({ disabled: !checked })
             }
         }
 
-        // Named for the screen, and the monitor's own make and model.
-        SettingGroup {
-            visible: !!root.current
-            title: root.current
-                ? [root.current.name, `${root.current.make} ${root.current.model}`.trim()]
-                    .filter(part => part !== "").join(" · ")
-                : ""
+        SettingSlider {
+            label: Tr.t("Scale")
+            value: root.current?.scale ?? 1
+            from: 1
+            to: 3
+            stepSize: 0.05
+            decimals: 2
+            unit: "×"
+            locked: root.currentOff
+            reason: Tr.t("The screen is off")
+            onMoved: value => root.change({ scale: Math.round(value * 20) / 20 })
+        }
 
-            SettingRow {
-                label: Tr.t("On")
-                // Disabled: out of the layout, workspaces moved off it. DPMS
-                // off: still in the layout with its workspaces, just dark.
-                reading: {
-                    if (root.currentOff)
-                        return Tr.t("Off — out of the layout, and still plugged in")
-                    if (root.current && !root.current.dpms)
-                        return Tr.t("Dark — the panel is asleep, and the workspaces are still on it")
-                    return ""
-                }
-                // The last enabled screen cannot be disabled; there would be
-                // no way back.
-                locked: root.lastLit
-                reason: Tr.t("The only screen there is")
+        SettingRow {
+            label: Tr.t("Rotation")
+            locked: root.currentOff
+            reason: Tr.t("The screen is off")
 
-                ToggleSwitch {
-                    checked: !root.currentOff
-                    onToggled: checked => root.change({ disabled: !checked })
-                }
-            }
-
-            SettingSlider {
-                label: Tr.t("Scale")
-                value: root.current?.scale ?? 1
-                from: 1
-                to: 3
-                stepSize: 0.05
-                decimals: 2
-                unit: "×"
-                locked: root.currentOff
-                reason: Tr.t("The screen is off")
-                onMoved: value => root.change({ scale: Math.round(value * 20) / 20 })
-            }
-
-            SettingRow {
-                label: Tr.t("Rotation")
-                locked: root.currentOff
-                reason: Tr.t("The screen is off")
-
-                SegmentedControl {
-                    options: root.rotations.map(entry => ({
-                        id: String(entry.id), label: entry.label
-                    }))
-                    current: String(root.current?.transform ?? 0)
-                    onSelected: id => root.change({ transform: Number(id) })
-                }
-            }
-
-            SettingRow {
-                label: Tr.t("Variable refresh")
-                locked: root.currentOff
-                reason: Tr.t("The screen is off")
-
-                ToggleSwitch {
-                    checked: (root.current?.vrr ?? 0) !== 0
-                    onToggled: checked => root.change({ vrr: checked ? 1 : 0 })
-                }
+            SegmentedControl {
+                options: root.rotations.map(entry => ({
+                    id: String(entry.id), label: entry.label
+                }))
+                current: String(root.current?.transform ?? 0)
+                onSelected: id => root.change({ transform: Number(id) })
             }
         }
 
-        SettingGroup {
-            visible: !!root.current
-            title: Tr.t("Resolution")
-            note: Tr.t("What the monitor itself reported, largest first.")
-            hint: Tr.t("Only the modes the monitor reports are listed. Choosing a resolution selects its highest refresh rate.")
+        SettingFold {
+            label: Tr.t("Resolution")
+            reading: root.current ? `${root.current.width} × ${root.current.height}` : ""
+            enabled: !root.currentOff
+            opacity: root.currentOff ? Theme.disabled : 1
 
+            // Only the modes the monitor reports, largest first. Choosing one
+            // takes its highest refresh rate.
             SettingBlock {
                 padding: 6
-                enabled: !root.currentOff
-                opacity: root.currentOff ? 0.55 : 1
-
-                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
 
                 ListView {
                     id: resolutions
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 148
+                    Layout.preferredHeight: Math.min(190, contentHeight)
                     clip: true
                     model: root.current?.resolutions ?? []
                     currentIndex: -1
@@ -348,29 +266,33 @@ SettingsSection {
                             && line.modelData.height === root.current.height
 
                         width: resolutions.width
-                        height: 32
-                        radius: Theme.radiusSmall
-                        color: active ? Theme.accent
-                            : (hover.containsMouse ? Theme.islandSurfaceHover : "transparent")
+                        height: 38
+                        radius: Theme.radiusMedium - 6
+                        color: active ? Theme.accentTint
+                            : hover.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                            : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
 
                             Text {
                                 Layout.fillWidth: true
                                 text: `${line.modelData.width} × ${line.modelData.height}`
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizeSmall
-                                color: line.active ? Theme.accentText : Theme.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeRegular
+                                font.weight: line.active ? Font.DemiBold : Font.Normal
+                                font.features: ({ "tnum": 1 })
+                                color: Theme.text
                             }
 
                             Text {
                                 text: `${line.modelData.refreshes[0]} Hz`
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizeLabel
-                                color: line.active ? Theme.accentText : Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.features: ({ "tnum": 1 })
+                                color: line.active ? Theme.accentInk : Theme.textMuted
                             }
                         }
 
@@ -379,6 +301,7 @@ SettingsSection {
 
                             anchors.fill: parent
                             hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: root.change({
                                 mode: `${line.modelData.width}x${line.modelData.height}@`
                                       + line.modelData.refreshes[0].toFixed(2)
@@ -387,155 +310,129 @@ SettingsSection {
                     }
                 }
             }
+        }
 
-            SettingRow {
-                label: Tr.t("Refresh rate")
-                reading: `${(root.current?.refresh ?? 0).toFixed(2)} Hz`
-                locked: root.currentOff || (root.currentRefreshes?.length ?? 0) < 2
-                reason: root.currentOff
-                    ? Tr.t("The screen is off") : Tr.t("The only rate at this resolution")
+        SettingRow {
+            label: Tr.t("Refresh rate")
+            locked: root.currentOff || (root.currentRefreshes?.length ?? 0) < 2
+            reason: root.currentOff
+                ? Tr.t("The screen is off") : Tr.t("The only rate at this resolution")
 
-                Row {
-                    spacing: 6
-
-                    Repeater {
-                        model: root.currentRefreshes
-
-                        PillButton {
-                            required property var modelData
-
-                            text: `${modelData} Hz`
-                            active: Math.abs((root.current?.refresh ?? 0) - modelData) < 0.05
-                            onClicked: root.change({
-                                mode: `${root.current.width}x${root.current.height}@`
-                                      + modelData.toFixed(2)
-                            })
-                        }
-                    }
-                }
+            SegmentedControl {
+                options: root.currentRefreshes.map(rate => ({ id: String(rate), label: `${rate} Hz` }))
+                current: String(root.currentRefreshes.find(
+                    rate => Math.abs((root.current?.refresh ?? 0) - rate) < 0.05) ?? "")
+                onSelected: id => root.change({
+                    mode: `${root.current.width}x${root.current.height}@${Number(id).toFixed(2)}`
+                })
             }
         }
 
-        // Every screen's brightness, not the selected one's.
-        SettingGroup {
-            title: Tr.t("Brightness")
+        SettingRow {
+            label: Tr.t("Variable refresh")
+            locked: root.currentOff
+            reason: Tr.t("The screen is off")
 
-            SettingRow {
-                label: Tr.t("Dim below the backlight")
-                reading: SettingsService.brightnessBelowFloor
-                    ? Tr.t("Darker still past the lowest level") : Tr.t("Stops at the lowest level")
-
-                ToggleSwitch {
-                    checked: SettingsService.brightnessBelowFloor
-                    onToggled: checked => SettingsService.set("brightnessBelowFloor", checked)
-                }
+            ToggleSwitch {
+                checked: (root.current?.vrr ?? 0) !== 0
+                onToggled: checked => root.change({ vrr: checked ? 1 : 0 })
             }
         }
     }
 
+    // ── EVERY SCREEN ────────────────────────────────────────────────────────
 
-    // ── LID ─────────────────────────────────────────────────────────────────
+    SettingGroup {
+        title: Tr.t("Every screen")
+        note: Tr.t("An arrangement is kept for each set of screens, by the monitor and not the port it is plugged into.")
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: root.spacing
-        visible: root.tab === "lid"
+        SettingRow {
+            label: Tr.t("Arrangement")
+            locked: root.single
+            reason: Tr.t("Only one screen is plugged in")
 
-        SettingGroup {
-            title: Tr.t("When the lid closes")
-            note: Tr.t("Only applies with another screen connected.")
-            hint: Tr.t("With nothing else connected, closing the lid is left to logind, which suspends. With another screen connected, the shell can switch the panel off and move its workspaces to the remaining screen, then bring them back when the lid opens.")
-
-            SettingTiles {
-                label: Tr.t("The laptop's screen")
-                reading: SettingsService.lidPolicy === "off"
-                    ? Tr.t("Switched off, and its workspaces move over")
-                    : (SettingsService.lidPolicy === "keep"
-                        ? Tr.t("Left on behind the lid")
-                        : Tr.t("Left to the system"))
-                locked: MonitorService.internalName === ""
-                reason: Tr.t("No laptop panel on this machine")
-
-                PreviewTile {
-                    caption: Tr.t("Switch it off")
-                    selected: SettingsService.lidPolicy === "off"
-                    onPicked: SettingsService.set("lidPolicy", "off")
-
-                    LidPreview {
-                        anchors.centerIn: parent
-                        lit: false
-                        external: true
-                    }
-                }
-
-                PreviewTile {
-                    caption: Tr.t("Leave it on")
-                    selected: SettingsService.lidPolicy === "keep"
-                    onPicked: SettingsService.set("lidPolicy", "keep")
-
-                    LidPreview {
-                        anchors.centerIn: parent
-                        lit: true
-                        external: true
-                    }
-                }
-
-                PreviewTile {
-                    caption: Tr.t("The system decides")
-                    selected: SettingsService.lidPolicy === "system"
-                    onPicked: SettingsService.set("lidPolicy", "system")
-
-                    LidPreview {
-                        anchors.centerIn: parent
-                        lit: true
-                        external: false
-                    }
-                }
+            SegmentedControl {
+                options: [
+                    { id: "extend", label: Tr.t("Extend") },
+                    { id: "mirror", label: Tr.t("Mirror") }
+                ]
+                current: root.mirrored ? "mirror" : "extend"
+                onSelected: id => MonitorService.rememberMirror(id === "mirror")
             }
         }
 
-        SettingGroup {
-            title: Tr.t("Right now")
-            note: Tr.t("The current state, as the shell detects it.")
+        SettingRow {
+            label: Tr.t("The main screen")
+            reading: Tr.t("What mirroring copies, and where windows go when a screen is unplugged")
+            locked: root.single
+            reason: Tr.t("Only one screen is plugged in")
 
-            SettingRow {
-                label: Tr.t("The laptop's panel")
-                reading: {
-                    if (MonitorService.internalName === "")
-                        return Tr.t("Not on this machine")
-                    const found = MonitorService.internal
-                    if (!found)
-                        return Tr.t("Not on this machine")
-                    if (found.disabled)
-                        return Tr.t("%1 — off, and still plugged in").arg(found.name)
-                    return Tr.t("%1 — on").arg(found.name)
-                }
-
-                Text {
-                    text: MonitorService.internal
-                        && !MonitorService.internal.disabled ? "󰍹" : "󰶐"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 15
-                    color: Theme.textMuted
-                }
+            SegmentedControl {
+                options: root.screenOptions
+                current: MonitorService.primaryScreen
+                    ? (root.monitors.find(m => m.name === MonitorService.primaryScreen.name)
+                        ?.description ?? "")
+                    : ""
+                onSelected: id => MonitorService.rememberPrimary(id)
             }
+        }
 
-            SettingRow {
-                label: Tr.t("Other screens")
-                reading: {
-                    const others = root.monitors.filter(
-                        m => m.name !== MonitorService.internalName)
-                    if (others.length === 0)
-                        return Tr.t("None — the system handles the lid")
-                    return others.map(m => m.name).join(", ")
-                }
+        SettingRow {
+            label: Tr.t("Dim below the backlight")
 
-                Text {
-                    text: String(root.monitors.filter(
-                        m => m.name !== MonitorService.internalName).length)
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
+            ToggleSwitch {
+                checked: SettingsService.brightnessBelowFloor
+                onToggled: checked => SettingsService.set("brightnessBelowFloor", checked)
+            }
+        }
+
+        SettingRow {
+            visible: MonitorService.arranged
+            label: Tr.t("Forget this arrangement")
+            reading: Tr.t("Hyprland places these screens on its own again")
+
+            PillButton {
+                text: Tr.t("Forget")
+                confirm: true
+                onClicked: MonitorService.forget()
+            }
+        }
+    }
+
+    // ── LID ─────────────────────────────────────────────────────────────────
+
+    SettingGroup {
+        title: Tr.t("When the lid closes")
+        note: Tr.t("With another screen connected. Switched off, the laptop's workspaces move to it and come back when the lid opens. With nothing else connected the system decides, which is to suspend.")
+
+        SettingTiles {
+            subject: Tr.t("When the lid closes")
+            locked: MonitorService.internalName === ""
+            reason: Tr.t("No laptop panel on this machine")
+
+            Repeater {
+                model: [
+                    { id: "off", label: Tr.t("Switch it off"), lit: false, external: true },
+                    { id: "keep", label: Tr.t("Leave it on"), lit: true, external: true },
+                    { id: "system", label: Tr.t("The system decides"), lit: true, external: false }
+                ]
+
+                PreviewTile {
+                    id: lidTile
+
+                    required property var modelData
+
+                    stageHeight: 84
+                    caption: lidTile.modelData.label
+                    selected: SettingsService.lidPolicy === lidTile.modelData.id
+                    onPicked: SettingsService.set("lidPolicy", lidTile.modelData.id)
+
+                    LidPreview {
+                        anchors.centerIn: parent
+                        ink: lidTile.ink
+                        lit: lidTile.modelData.lit
+                        external: lidTile.modelData.external
+                    }
                 }
             }
         }

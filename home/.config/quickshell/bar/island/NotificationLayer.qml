@@ -8,11 +8,8 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 
-import Quickshell.Services.Notifications
 
 import "../../theme"
 import "../../services"
@@ -21,10 +18,11 @@ import "../../components"
 // The island while a notification is shown, in one row as an incoming call is
 // on a phone: the sender's picture with the app's mark on its corner, the
 // title with the app and the time at its far end, up to two lines of body,
-// and up to two short buttons at the end, the first in the accent. More or longer buttons share the width in a row underneath
-// (`NotificationService.inlineButtons`). There is no close button: a click is
-// the default action, or closes it when it has none, and a right click always
-// closes it.
+// and up to two short buttons at the end, the first in the accent. More or
+// longer buttons share the width in a row underneath
+// (`NotificationService.inlineButtons`). Under the pointer, a cross on the
+// picture's corner closes it; a click anywhere else is the default action, or
+// closes it when it has none, and a right click always closes it.
 Item {
     id: root
 
@@ -34,24 +32,29 @@ Item {
     readonly property var buttons: NotificationService.buttonsOf(root.notification)
     readonly property bool inline: NotificationService.inlineButtons(root.notification)
 
-    // The app's own icon: named or a path, else the one its desktop entry
-    // names.
-    readonly property string appIcon: {
-        const n = root.notification
-        if (!n)
-            return ""
-        return NotificationService.iconOf(n.appIcon || n.desktopEntry || "", n.appName ?? "")
+    HoverHandler {
+        id: hover
+
+        // The whole island: the cross stands out past the row.
+        margin: NotificationService.toastPadding
+
+        // A pointer that was already there when it arrived is not somebody
+        // reaching for it, so only one that moves holds it.
+        property point first
+        readonly property point at: point.scenePosition
+
+        onHoveredChanged: {
+            hover.first = hover.at
+            if (!hover.hovered)
+                NotificationService.watched = false
+        }
+        onAtChanged: {
+            if (hover.hovered && Math.hypot(hover.at.x - hover.first.x, hover.at.y - hover.first.y) > 4)
+                NotificationService.watched = true
+        }
     }
 
-    // What the notification names as its icon, for the badge on the picture.
-    readonly property string senderIcon: root.notification
-        ? (root.notification.appIcon || root.notification.desktopEntry || "") : ""
-
-    readonly property string picture: root.notification ? (root.notification.image ?? "") : ""
-
-    // For a sender with no icon of its own: the icon set's notifications
-    // icon, or its alert for a critical one.
-    readonly property string standIn: NotificationService.standIn(root.critical)
+    Component.onDestruction: NotificationService.watched = false
 
     // ── THE ROW ─────────────────────────────────────────────────────────────
 
@@ -74,68 +77,62 @@ Item {
             }
         }
 
-        // The picture: the sender's, else the app's icon, else the icon set's
-        // notifications icon, else the bell. A critical notification is ringed
-        // in the warning hue.
-        Item {
+        NotificationFace {
             id: face
 
             width: NotificationService.toastPicture
             height: width
             anchors.verticalCenter: parent.verticalCenter
+            icon: root.notification ? (root.notification.appIcon || root.notification.desktopEntry || "") : ""
+            appName: root.notification?.appName ?? ""
+            body: root.notification?.body ?? ""
+            image: root.notification?.image ?? ""
+            critical: root.critical
 
-            ClippingRectangle {
-                anchors.fill: parent
+            // The cross, ringed in the island's own black to stand off the
+            // picture. Larger to press than to look at.
+            Rectangle {
+                id: cross
+
+                x: -8
+                y: -8
+                width: 24
+                height: 24
                 radius: width / 2
-                color: Theme.surfaceHoverIn(QsWindow.window)
-                border.color: Theme.indicatorBad
-                border.width: root.critical ? 2 : 0
-                contentUnderBorder: true
+                color: Theme.island
+                opacity: hover.hovered ? 1 : 0
+                visible: opacity > 0
+                scale: hover.hovered ? 1 : 0.6
 
-                Image {
-                    id: photo
+                Behavior on opacity { Fade {} }
+                Behavior on scale { Move { duration: Theme.durationMedium } }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 20
+                    height: 20
+                    radius: width / 2
+                    color: press.containsMouse ? Theme.text : Theme.surfaceRaisedIn(QsWindow.window)
+
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "close"
+                        size: 12
+                        color: press.containsMouse ? Theme.island : Theme.text
+                    }
+                }
+
+                MouseArea {
+                    id: press
 
                     anchors.fill: parent
-                    source: root.picture
-                    visible: status === Image.Ready
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize.width: 96
-                    sourceSize.height: 96
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: NotificationService.close()
                 }
-
-                Image {
-                    id: mark
-
-                    anchors.centerIn: parent
-                    width: parent.width * 0.62
-                    height: width
-                    source: photo.visible ? "" : (root.appIcon || root.standIn)
-                    visible: !photo.visible && status === Image.Ready
-                    asynchronous: true
-                    sourceSize.width: 64
-                    sourceSize.height: 64
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: !photo.visible && !mark.visible
-                    text: root.critical ? "󰀪" : "󰂚"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 17
-                    color: root.critical ? Theme.indicatorBad : Theme.accent
-                }
-            }
-
-            // The app's mark on the picture's corner, when the picture is the
-            // sender's.
-            NotificationBadge {
-                shown: photo.visible
-                x: -4
-                y: parent.height - height + 4
-                icon: root.senderIcon
-                appName: root.notification?.appName ?? ""
-                body: root.notification?.body ?? ""
             }
         }
 
@@ -160,7 +157,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeMedium
                     font.weight: Font.DemiBold
-                    color: Theme.text
+                    color: root.critical ? Theme.indicatorBad : Theme.text
                 }
 
                 // Which app, and that it is now. Not beside buttons, which
@@ -171,8 +168,8 @@ Item {
                     anchors.right: parent.right
                     anchors.baseline: title.baseline
                     visible: !actions.visible
-                    text: [root.notification ? root.notification.appName : "", Tr.t("now")]
-                        .filter(part => part !== "").join("  ·  ")
+                    text: [NotificationService.senderOf(root.notification?.appName ?? ""), Tr.t("now")]
+                        .filter(part => part !== "").join(" · ")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textMuted
@@ -206,111 +203,45 @@ Item {
             Repeater {
                 model: actions.visible ? root.buttons : []
 
-                Rectangle {
-                    id: button
-
+                PillButton {
                     required property var modelData
                     required property int index
 
-                    readonly property bool first: button.index === 0
-
-                    width: label.implicitWidth + NotificationService.buttonPad
                     height: NotificationService.buttonHeight
-                    radius: height / 2
-                    color: button.first
-                        ? (press.containsMouse ? Theme.accentHover : Theme.accent)
-                        : (press.containsMouse ? Theme.borderIn(QsWindow.window) : Theme.surfaceHoverIn(QsWindow.window))
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                    Text {
-                        id: label
-
-                        anchors.centerIn: parent
-                        text: button.modelData.text
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall + 1
-                        font.weight: Font.Medium
-                        color: button.first ? Theme.accentText : Theme.text
-                    }
-
-                    MouseArea {
-                        id: press
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: NotificationService.invoke(button.modelData)
-                    }
+                    horizontalPadding: NotificationService.buttonPad / 2
+                    text: modelData.text
+                    active: index === 0
+                    onClicked: NotificationService.invoke(modelData)
                 }
             }
         }
     }
 
     // ── MORE BUTTONS ────────────────────────────────────────────────────────
-    //
-    // Under the row, sharing the width, split by hairlines.
 
-    Item {
-        y: row.height
+    // Under the row, sharing the width.
+    Row {
+        id: stacked
+
+        y: row.height + NotificationService.stackedRow - height
         width: parent.width
-        height: NotificationService.stackedRow
+        height: Theme.controlHeight
         visible: !root.inline
+        spacing: NotificationService.buttonGap
 
-        Rectangle {
-            width: parent.width
-            height: 1
-            y: 6
-            color: Theme.borderIn(QsWindow.window)
-        }
+        Repeater {
+            model: root.inline ? [] : root.buttons
 
-        Row {
-            y: 7
-            width: parent.width
-            height: parent.height - 7
+            PillButton {
+                required property var modelData
+                required property int index
 
-            Repeater {
-                model: root.inline ? [] : root.buttons
-
-                Item {
-                    id: cell
-
-                    required property var modelData
-                    required property int index
-
-                    width: parent.width / root.buttons.length
-                    height: parent.height
-
-                    Rectangle {
-                        visible: cell.index > 0
-                        width: 1
-                        height: parent.height - 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.borderIn(QsWindow.window)
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        width: parent.width - 12
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: cell.modelData.text
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall + 1
-                        font.weight: Font.Medium
-                        color: cell.index === 0 ? Theme.accent
-                            : cellMouse.containsMouse ? Theme.text : Theme.textMuted
-                    }
-
-                    MouseArea {
-                        id: cellMouse
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: NotificationService.invoke(cell.modelData)
-                    }
-                }
+                width: (stacked.width - (root.buttons.length - 1) * stacked.spacing) / root.buttons.length
+                height: stacked.height
+                clip: true
+                text: modelData.text
+                active: index === 0
+                onClicked: NotificationService.invoke(modelData)
             }
         }
     }

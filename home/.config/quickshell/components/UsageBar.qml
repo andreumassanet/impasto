@@ -18,8 +18,8 @@ Rectangle {
     id: root
 
     property real progress: 0
-    property color fillColor: Theme.accent
-    property color trackColor: Theme.surfaceHoverIn(QsWindow.window)
+    property color fillColor: Theme.accentFill
+    property color trackColor: Theme.surfaceRaisedIn(QsWindow.window)
 
     readonly property real clamped: Math.max(0, Math.min(1, root.progress))
 
@@ -29,15 +29,16 @@ Rectangle {
     color: root.trackColor
 
     Rectangle {
+        // The share moves and not the width, which grows with the panel.
+        property real share: root.clamped
+
         height: parent.height
         // Never narrower than it is tall, so the end stays round.
-        width: root.clamped <= 0 ? 0 : Math.max(parent.height, parent.width * root.clamped)
+        width: share <= 0 ? 0 : Math.max(parent.height, parent.width * share)
         radius: height / 2
         color: root.fillColor
 
-        Behavior on width {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Behavior on share { Fade {} }
         Behavior on color { ColorAnimation { duration: Theme.durationMedium } }
     }
 }

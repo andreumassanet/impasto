@@ -13,7 +13,7 @@ import QtQuick.Layouts
 import "../theme"
 
 // One setting on one line: its name and what it says now on the left, its
-// control on the right. Sits in a `SettingGroup`'s card.
+// control on the right. Sits in a `SettingGroup`.
 //
 // A `locked` row is dimmed and its control disabled, but it stays in place
 // (and searchable); `reason` replaces the reading to say why.
@@ -34,23 +34,26 @@ Item {
     // Why it is locked. One clause, usually "Set by …".
     property string reason: ""
 
+    // The row the search has just taken you to.
+    property bool found: false
+
     default property alias control: holder.data
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(48, body.implicitHeight + 16)
-    opacity: root.locked ? 0.55 : 1
+    implicitHeight: Math.max(Theme.rowTall, body.implicitHeight + 16)
 
-    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-
-    SettingDivider {}
+    SettingGround { lit: root.found }
 
     RowLayout {
         id: body
 
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: Theme.rowPadding
+        anchors.rightMargin: Theme.rowPadding
         spacing: 16
+        opacity: root.locked ? 0.55 : 1
+
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
 
         SettingLabel {
             Layout.fillWidth: true

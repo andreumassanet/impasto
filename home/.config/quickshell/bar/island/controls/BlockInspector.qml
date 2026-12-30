@@ -9,7 +9,6 @@
 
 import QtQuick
 
-import Quickshell
 import "../../../theme"
 import "../../../services"
 import "../../../components"
@@ -57,14 +56,23 @@ Item {
                 ? root.box.y : root.box.y + root.box.height + root.gap))
 
         width: root.cardWidth
-        height: column.implicitHeight + 2 * root.pad
-        radius: Theme.radiusLarge
-        color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
+        height: Math.min(column.implicitHeight + 2 * root.pad, root.board.height)
+        radius: Theme.radiusMedium + 4
+        // A step up from the island it lies over, in every style.
+        color: Theme.islandSurface
 
-        Behavior on x { NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing } }
-        Behavior on y { NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing } }
+        Behavior on x { Move { duration: Theme.durationMedium } }
+        Behavior on y { Move { duration: Theme.durationMedium } }
+
+        // A gap of the island's own ground, or the card merges with the blocks
+        // under it, which are the same tone.
+        Rectangle {
+            z: -1
+            anchors.fill: parent
+            anchors.margins: -Theme.panelGap
+            radius: parent.radius + Theme.panelGap
+            color: Theme.island
+        }
 
         // Exclusive from the press, or the ground's tap underneath would close
         // the inspector.
@@ -73,24 +81,26 @@ Item {
             gesturePolicy: TapHandler.ReleaseWithinBounds
         }
 
-        Column {
-            id: column
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+        // Scrolls on a grid shorter than what the block offers.
+        Flickable {
+            anchors.fill: parent
             anchors.margins: root.pad
-            spacing: 12
+            contentHeight: column.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-            // ── NAME ────────────────────────────────────────────────────────
+            Column {
+                id: column
 
-            Item {
                 width: parent.width
-                height: 28
+                spacing: 8
+
+                // ── NAME ────────────────────────────────────────────────────────
 
                 Text {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
+                    x: 4
+                    height: Theme.controlSmall
+                    verticalAlignment: Text.AlignVCenter
                     text: root.entry ? Tr.t(root.entry.name) : ""
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeMedium
@@ -98,227 +108,89 @@ Item {
                     color: Theme.text
                 }
 
-                PillButton {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Tr.t("Remove")
-                    implicitHeight: 26
-                    onClicked: ControlsService.remove(root.key)
-                }
-            }
+                // ── SIZE ────────────────────────────────────────────────────────
+                //
+                // Every size the block offers, as its footprint in cells. The
+                // corner handle and the wheel do the same.
 
-            Rectangle { width: parent.width; height: 1; color: Theme.hairline }
+                Flow {
+                    width: parent.width
+                    spacing: 8
 
-            // ── SIZE ────────────────────────────────────────────────────────
-            //
-            // Every size the block offers, as its footprint in cells. The
-            // corner handle and the wheel do the same.
-
-            Text {
-                text: Tr.t("Size")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLabel
-                font.weight: Font.DemiBold
-                color: Theme.textMuted
-            }
-
-            Flow {
-                width: parent.width
-                spacing: 8
-
-                Repeater {
-                    model: ControlsService.sizesFor(root.blockId)
-
-                    Rectangle {
-                        id: sizeTile
-
-                        required property string modelData
-
-                        readonly property var shape: ControlsService.parse(sizeTile.modelData)
-                        readonly property bool current:
-                            ControlsService.sizeOf(root.block) === sizeTile.modelData
-
-                        width: Math.max(48, sizeTile.shape.cols * 11 + 16)
-                        height: 58
-                        radius: Theme.radiusSmall
-                        color: sizeTile.current ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
-                        border.color: sizeTile.current ? Theme.accent : Theme.hairline
-                        border.width: 1
+                    Repeater {
+                        model: ControlsService.sizesFor(root.blockId)
 
                         Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: sizeLabel.top
-                            anchors.bottomMargin: 6
-                            width: sizeTile.shape.cols * 11
-                            height: sizeTile.shape.rows * 4
-                            radius: 2
-                            color: sizeTile.current ? Theme.accent : Theme.textMuted
-                        }
+                            id: sizeTile
 
-                        Text {
-                            id: sizeLabel
+                            required property string modelData
 
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 6
-                            text: ControlsService.label(sizeTile.modelData)
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.fontSizeLabel
-                            color: sizeTile.current ? Theme.text : Theme.textMuted
-                        }
+                            readonly property var shape: ControlsService.parse(sizeTile.modelData)
+                            readonly property bool current:
+                                ControlsService.sizeOf(root.block) === sizeTile.modelData
 
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            width: Math.max(48, sizeTile.shape.cols * 11 + 16)
+                            height: 52
+                            radius: Theme.radiusSmall
+                            color: sizeTile.current ? Theme.accentTint : Theme.islandSurfaceHover
 
-                        TapHandler {
-                            gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: ControlsService.setSize(root.key, sizeTile.modelData)
+                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: sizeTile.shape.cols * 11
+                                height: sizeTile.shape.rows * 5
+                                radius: 3
+                                color: sizeTile.current ? Theme.accentInk : Theme.textMuted
+                            }
+
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                            TapHandler {
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: ControlsService.setSize(root.key, sizeTile.modelData)
+                            }
                         }
                     }
                 }
-            }
 
-            // ── TILES ───────────────────────────────────────────────────────
-            //
-            // The toggles block's switches, or the shortcuts block's buttons:
-            // every one there is, ticked when it is on this block. A newly
-            // ticked one goes to the end; the arrows reorder.
+                // ── TILES ───────────────────────────────────────────────────────
+                //
+                // The toggles block's switches, or the shortcuts block's buttons:
+                // every one there is, ticked when it is on this block. A newly
+                // ticked one goes to the end; the arrows reorder.
 
-            Text {
-                visible: root.listed
-                text: root.onShortcuts ? Tr.t("Shortcuts") : Tr.t("Toggles")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLabel
-                font.weight: Font.DemiBold
-                color: Theme.textMuted
-            }
+                Text {
+                    x: 4
+                    visible: root.listed
+                    topPadding: 4
+                    text: root.onShortcuts ? Tr.t("Shortcuts") : Tr.t("Toggles")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Font.DemiBold
+                    color: Theme.textMuted
+                }
 
-            Column {
-                visible: root.listed
-                width: parent.width
-                spacing: 2
+                Column {
+                    visible: root.listed
 
-                Repeater {
-                    model: root.listed ? ControlsService.listRowsOf(root.key) : []
+                    width: parent.width
 
-                    Rectangle {
-                        id: tickRow
+                    Repeater {
+                        model: root.listed ? ControlsService.listRowsOf(root.key) : []
 
-                        required property var modelData
+                        InspectorRow {
+                            required property var modelData
 
-                        readonly property var order: ControlsService.listKeysOf(root.key)
-                        readonly property bool on: tickRow.order.indexOf(tickRow.modelData.key) >= 0
-                        readonly property int at: tickRow.order.indexOf(tickRow.modelData.key)
+                            readonly property var order: ControlsService.listKeysOf(root.key)
 
-                        width: parent.width
-                        height: 24
-                        radius: Theme.radiusSmall
-                        color: tickHover.hovered ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            spacing: 8
-
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 14
-                                height: 14
-                                radius: 4
-                                color: tickRow.on ? Theme.accent : "transparent"
-                                border.color: tickRow.on ? Theme.accent : Theme.textMuted
-                                border.width: 1.5
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: tickRow.on
-                                    text: "󰄬"
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: 9
-                                    color: Theme.accentText
-                                }
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 16
-                                horizontalAlignment: Text.AlignHCenter
-                                text: tickRow.modelData.icon
-                                font.family: Theme.fontMono
-                                font.pixelSize: 12
-                                color: tickRow.on ? Theme.accent : Theme.textMuted
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 46 - (tickRow.on ? 44 : 0)
-                                text: Tr.t(tickRow.modelData.label)
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeLabel
-                                color: tickRow.on ? Theme.text : Theme.textMuted
-                            }
-                        }
-
-                        HoverHandler { id: tickHover; cursorShape: Qt.PointingHandCursor }
-
-                        TapHandler {
-                            gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: ControlsService.toggleIn(root.key, tickRow.modelData.key)
-                        }
-
-                        // Declared after the row's tap so a press on an arrow
-                        // goes to the arrow.
-                        Row {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: tickRow.on
-                            spacing: 2
-
-                            Repeater {
-                                model: [{ glyph: "󰅃", delta: -1 }, { glyph: "󰅀", delta: 1 }]
-
-                                Rectangle {
-                                    id: arrow
-
-                                    required property var modelData
-
-                                    readonly property bool usable: arrow.modelData.delta < 0
-                                        ? tickRow.at > 0 : tickRow.at < tickRow.order.length - 1
-
-                                    width: 20
-                                    height: 20
-                                    radius: Theme.radiusSmall
-                                    color: arrowHover.hovered && arrow.usable
-                                        ? Theme.surfaceIn(QsWindow.window) : "transparent"
-                                    opacity: arrow.usable ? 1 : 0.3
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: arrow.modelData.glyph
-                                        font.family: Theme.fontMono
-                                        font.pixelSize: 11
-                                        color: Theme.text
-                                    }
-
-                                    HoverHandler { id: arrowHover }
-
-                                    // Always takes the press, even when
-                                    // disabled, so a tap doesn't fall through
-                                    // to the row and untick the tile.
-                                    TapHandler {
-                                        gesturePolicy: TapHandler.ReleaseWithinBounds
-                                        onTapped: {
-                                            if (arrow.usable)
-                                                ControlsService.moveIn(root.key,
-                                                    tickRow.modelData.key, arrow.modelData.delta)
-                                        }
-                                    }
-                                }
-                            }
+                            width: parent.width
+                            icon: modelData.icon
+                            label: Tr.t(modelData.label)
+                            at: order.indexOf(modelData.key)
+                            count: order.length
+                            onToggled: ControlsService.toggleIn(root.key, modelData.key)
+                            onNudged: delta => ControlsService.moveIn(root.key, modelData.key, delta)
                         }
                     }
                 }

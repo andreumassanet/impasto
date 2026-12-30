@@ -13,189 +13,61 @@ import QtQuick.Layouts
 import "../theme"
 import "../services"
 import "../components"
-import "../bar/modules"
 
-// The "The bar" part of Bar & Island: how every chip reads (one setting for
-// the whole bar), then the bar layout itself (`LayoutEditor`). Settings that
-// belong to individual modules are on the Desktop page.
+// The Layout part of the bar's page: the bar itself, arranged (`LayoutEditor`),
+// then how every piece on it reads, shown on that same bar. Settings that
+// belong to individual modules are on the Modules page.
 ColumnLayout {
     id: root
 
-    // ── HOW A CHIP READS ────────────────────────────────────────────────────
+    // Another part of the page, by its id.
+    signal partRequested(string part)
 
+    // The editor draws its own surfaces: the bar, which is this part's preview,
+    // and the catalogue under it.
+    LayoutEditor {
+        Layout.fillWidth: true
+        onPartRequested: part => root.partRequested(part)
+    }
+
+    // Every piece follows these unless it was given its own on the bar above.
     SettingGroup {
-        title: Tr.t("Chips")
-        note: Tr.t("Every piece on the bar follows these unless it was given its own.")
-        hint: Tr.t("Icon shows the module's symbol; Ring draws the gauge of a module that measures something (charge, volume, a countdown) as a circle around it, and the rest keep their symbol. The figure is the value itself, and On hover shows it only while the pointer is over the chip.")
+        title: Tr.t("Every piece")
+        note: Tr.t("One picked on the bar above can have a look of its own.")
 
-        SettingTiles {
+        SettingRow {
             label: Tr.t("Shape")
-            reading: Tr.t((SettingsService.chipShapes.find(
-                entry => entry.id === SettingsService.chipShape) ?? { note: "" }).note)
 
-            Repeater {
-                model: SettingsService.chipShapes
-
-                PreviewTile {
-                    id: shapeTile
-
-                    required property var modelData
-
-                    caption: Tr.t(shapeTile.modelData.label)
-                    selected: SettingsService.chipShape === shapeTile.modelData.id
-                    onPicked: SettingsService.set("chipShape", shapeTile.modelData.id)
-
-                    Sample {
-                        anchors.centerIn: parent
-                        shape: shapeTile.modelData.id
-                        ids: ["volume", "battery", "claude"]
-                        reveal: SettingsService.chipFigure === "on"
-                            || (SettingsService.chipFigure === "hover" && shapeTile.hovered) ? 1 : 0
-                    }
-                }
+            SegmentedControl {
+                options: SettingsService.chipShapes.map(
+                    entry => ({ id: entry.id, label: Tr.t(entry.label) }))
+                current: SettingsService.chipShape
+                onSelected: id => SettingsService.set("chipShape", id)
             }
         }
 
-        // The hover tile opens when pointed at, demonstrating the setting.
-        SettingTiles {
+        SettingRow {
             label: Tr.t("Figure")
-            reading: Tr.t((SettingsService.chipFigures.find(
-                entry => entry.id === SettingsService.chipFigure) ?? { note: "" }).note)
 
-            Repeater {
-                model: SettingsService.chipFigures
-
-                PreviewTile {
-                    id: figureTile
-
-                    required property var modelData
-
-                    caption: Tr.t(figureTile.modelData.label)
-                    selected: SettingsService.chipFigure === figureTile.modelData.id
-                    onPicked: SettingsService.set("chipFigure", figureTile.modelData.id)
-
-                    Sample {
-                        anchors.centerIn: parent
-                        shape: SettingsService.chipShape
-                        ids: ["volume", "battery"]
-                        reveal: figureTile.modelData.id === "on"
-                            || (figureTile.modelData.id === "hover" && figureTile.hovered) ? 1 : 0
-                    }
-                }
+            SegmentedControl {
+                options: SettingsService.chipFigures.map(
+                    entry => ({ id: entry.id, label: Tr.t(entry.label) }))
+                current: SettingsService.chipFigure
+                onSelected: id => SettingsService.set("chipFigure", id)
             }
         }
 
-        // Only a figure that waits for the pointer has a hover to choose: the
-        // tiles stay in view, dimmed, so the choice can be found.
-        SettingTiles {
-            label: Tr.t("On hover")
-            reading: SettingsService.chipFigure !== "hover"
-                ? Tr.t("Used when the figure is set to On hover")
-                : Tr.t((SettingsService.chipHovers.find(
-                    entry => entry.id === SettingsService.chipHover) ?? { note: "" }).note)
-            enabled: SettingsService.chipFigure === "hover"
-            opacity: enabled ? 1 : 0.45
+        // Only a figure that waits for the pointer has somewhere to choose.
+        SettingRow {
+            label: Tr.t("Where it opens")
+            locked: SettingsService.chipFigure !== "hover"
+            reason: Tr.t("Only for a figure on hover")
 
-            Repeater {
-                model: SettingsService.chipHovers
-
-                PreviewTile {
-                    id: hoverTile
-
-                    required property var modelData
-
-                    caption: Tr.t(hoverTile.modelData.label)
-                    selected: SettingsService.chipHover === hoverTile.modelData.id
-                    onPicked: SettingsService.set("chipHover", hoverTile.modelData.id)
-
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-
-                        Sample {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            shape: SettingsService.chipShape
-                            ids: ["volume"]
-                            // Inline: the figure opens beside the piece.
-                            reveal: hoverTile.modelData.id === "widen" ? 1 : 0
-                        }
-
-                        // Pill: the figure waits in a small pill under it.
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            visible: hoverTile.modelData.id === "card"
-                            width: pillText.implicitWidth + 14
-                            height: pillText.implicitHeight + 6
-                            radius: height / 2
-                            color: Theme.islandSurfaceHover
-
-                            Text {
-                                id: pillText
-
-                                anchors.centerIn: parent
-                                text: `${Tr.t("Volume")} · 40%`
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeLabel
-                                color: Theme.text
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // ── WHAT THE BAR CARRIES ────────────────────────────────────────────────
-    //
-    // The editor draws its own surfaces: the bar, and the catalogue under it.
-    SettingGroup {
-        title: Tr.t("Layout")
-        note: Tr.t("Drag a piece from the catalogue onto the bar.")
-        hint: Tr.t("Drop a piece on either half of the bar to place it on that side of the island; drag it along to move it or off the bar to remove it, and click it to give it its own shape and figure. Adjacent modules share a capsule, and a split starts a new one. Devices puts a chip on the bar for each connected device that reports a battery, such as a mouse or earbuds.")
-        bare: true
-
-        LayoutEditor {
-            Layout.fillWidth: true
-        }
-    }
-
-    // A capsule of real `ChipFace`s at a given shape and figure, so the
-    // preview always matches the bar.
-    component Sample: Rectangle {
-        id: sample
-
-        property string shape: "icon"
-        property var ids: []
-        property real reveal: 1
-
-        Behavior on reveal {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic }
-        }
-
-        implicitWidth: row.implicitWidth + 8
-        implicitHeight: Theme.capsuleHeight
-        radius: height / 2
-        color: Theme.island
-        border.color: Theme.islandBorder
-        border.width: 1
-
-        Row {
-            id: row
-
-            x: 4
-            height: parent.height
-
-            Repeater {
-                model: sample.ids
-
-                ChipFace {
-                    required property string modelData
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    moduleId: modelData
-                    shape: sample.shape
-                    reveal: sample.reveal
-                }
+            SegmentedControl {
+                options: SettingsService.chipHovers.map(
+                    entry => ({ id: entry.id, label: Tr.t(entry.label) }))
+                current: SettingsService.chipHover
+                onSelected: id => SettingsService.set("chipHover", id)
             }
         }
     }

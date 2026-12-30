@@ -24,27 +24,33 @@ Singleton {
 
     signal requested(string icon, string label, real progress)
 
-    // Where changes are announced (`SettingsService.osdStyle`). The island
-    // draws every event under "island", only the ones with a level under
-    // "notification" (a held volume key would flood the notifications), and
-    // nothing under "off".
-    readonly property string style: SettingsService.osdStyle
+    // Two settings of the same three: "island", "edge", the side of the screen
+    // (`EdgeLevel`), or "off". One for a level, the volume or a screen's
+    // brightness, and one for everything else.
+    readonly property string levelStyle: SettingsService.osdStyle === "notification"
+        ? "island" : SettingsService.osdStyle
 
-    function showsOnIsland(progress: real): bool {
-        return root.style === "island" || (root.style === "notification" && progress >= 0)
+    // Until it is chosen, "off" for the levels is off for these too.
+    readonly property string noticeStyle: SettingsService.osdNotices !== "" ? SettingsService.osdNotices
+        : SettingsService.osdStyle === "off" ? "off" : "island"
+
+    // A level reads as a percentage; the charger has one and says a word.
+    function isLevel(label: string, progress: real): bool {
+        return progress >= 0 && label.endsWith("%")
     }
 
-    // A transient notification is not kept in the history. It rides over a
-    // full-screen window like any other notification on the island, and
-    // do-not-disturb silences it like the rest.
-    onRequested: (icon, label, progress) => {
-        if (root.style === "notification" && progress < 0)
-            Quickshell.execDetached(["notify-send", "--app-name=Impasto",
-                "--expire-time=2500", "--hint=boolean:transient:true", "--", label])
+    function styleFor(label: string, progress: real): string {
+        return root.isLevel(label, progress) ? root.levelStyle : root.noticeStyle
+    }
+
+    // The other one is written out first, so that it does not follow.
+    function chooseLevels(style: string): void {
+        SettingsService.set("osdNotices", root.noticeStyle)
+        SettingsService.set("osdStyle", style)
     }
 
     function announce(icon: string, label: string): void {
-        if (root.armed && root.style !== "off")
+        if (root.armed)
             root.requested(icon, label, -1)
     }
 
@@ -124,15 +130,24 @@ Singleton {
         }
     }
 
-    // Not debounced: plugging in cannot repeat fast enough to need it.
+    // Not debounced: plugging in cannot repeat fast enough to need it. Said
+    // once `full` and the icon have followed the same change.
     readonly property Connections battery: Connections {
         target: BatteryService
         enabled: root.armed
-        function onChargingChanged(): void {
-            root.requested(BatteryService.icon,
-                           BatteryService.charging ? Tr.t("Charging") : Tr.t("On battery"),
-                           BatteryService.percent / 100)
-        }
+        function onChargingChanged(): void { Qt.callLater(root.sayPower) }
+        // A full battery unplugged was not charging before either.
+        function onPluggedChanged(): void { Qt.callLater(root.sayPower) }
+    }
+
+    // Charging also ends with the charger in: full, or at a charge limit.
+    function sayPower(): void {
+        if (!BatteryService.available || BatteryService.held)
+            return
+        root.requested(BatteryService.icon,
+                       BatteryService.charging ? Tr.t("Charging")
+                           : BatteryService.full ? Tr.t("Fully charged") : Tr.t("On battery"),
+                       BatteryService.percent / 100)
     }
 
     // ── STATE CHANGES ───────────────────────────────────────────────────────

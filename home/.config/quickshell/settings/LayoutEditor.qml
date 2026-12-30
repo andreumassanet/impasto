@@ -9,21 +9,22 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Widgets
 
 import "../theme"
 import "../services"
 import "../components"
 import "../bar/widgets"
 import "../bar/modules"
+import "./stage"
 
-// The bar drawn as it will look, with a catalogue of every piece under it.
-// Drag a piece onto the bar, along it, across the island, or off it to remove
-// it; clicking a catalogue piece appends it to the right side. Clicking a
-// piece on the bar picks it and opens a card to override its look. The side a
-// piece lands on is whichever half of the bar it is dropped over.
-//
-// The catalogue always lists everything; taking from it copies, so a piece
-// can be on the bar twice.
+// The bar drawn as it will look, with a card of what is not on it under it, as
+// the control centre and the desktop have theirs. Clicking a piece on the card
+// puts it on the right side; dragging one puts it on whichever half of the bar
+// it is dropped over. On the bar a piece is dragged along it, across the
+// island, or off it to remove it, and a click opens its rows: its own look,
+// and Remove.
 //
 // The bar is rebuilt whenever the drop gap moves, which would destroy a piece
 // that owned its own drag. So pieces are only drawn, and one MouseArea over
@@ -39,9 +40,10 @@ Item {
     readonly property var rightItems: SettingsService.tidy(SettingsService.barItems("right")
         .filter(item => ModuleService.placeable(item.id)))
 
-    // Four groups: modules that measure (a ring or a symbol), modules that
-    // read out a state or a count (a symbol), the buttons, then the workspace
-    // strip and the split. The shape setting only applies to the first group.
+    signal partRequested(string part)
+
+    // What shows something, the strip, the tray and the split first and then
+    // the gauges, and what opens something.
     readonly property var catalogueGroups: {
         const gauges = []
         const readings = []
@@ -53,11 +55,19 @@ Item {
             else
                 readings.push(entry.id)
         }
-        return [gauges, readings, Object.keys(ModuleService.buttons), ["workspaces", "tray", "split"]]
+        return [{ id: "modules", title: Tr.t("Modules"),
+                    ids: ["workspaces", "tray", "split"].concat(gauges, readings) },
+                { id: "buttons", title: Tr.t("Buttons"), ids: Object.keys(ModuleService.buttons) }]
     }
 
+    // The half of the catalogue on the card, and what of it is off the bar.
+    property string shelf: "modules"
+
+    readonly property var spare: root.catalogueGroups.find(group => group.id === root.shelf).ids
+        .filter(id => root.placeOf(id) === null)
+
     readonly property var catalogueIds:
-        root.catalogueGroups.reduce((all, group) => all.concat(group), [])
+        root.catalogueGroups.reduce((all, group) => all.concat(group.ids), [])
 
     readonly property var catalogueItems:
         root.catalogueIds.map(id => ({ id: id, shape: "", figure: "", when: "" }))
@@ -69,8 +79,11 @@ Item {
     readonly property bool chromeless: root.unified || SettingsService.barSides === "bare"
 
     readonly property int tileHeight: Theme.capsuleHeight + 4
-    readonly property int street: 8
-    readonly property int stagePad: 20
+    // Under the bar, and over it: cut into the edge as the desk's is, or a
+    // margin down.
+    readonly property int stagePad: 52
+    readonly property int stageTop: SettingsService.notched ? Theme.barTopMargin / 2 : Theme.barTopMargin
+    readonly property int notchPad: SettingsService.notched ? Theme.barTopMargin : 0
     readonly property int sceneMargin: 12
     readonly property int bandPad: 10
 
@@ -85,6 +98,9 @@ Item {
     property bool moved: false
     property point pressedAt: Qt.point(0, 0)
     property point pointer: Qt.point(0, 0)
+
+    // The piece whose figure is in a pill under it, in that style of hover.
+    property Item peeked: null
 
     // ── PICKED PIECE ────────────────────────────────────────────────────────
     //
@@ -104,6 +120,17 @@ Item {
         const again = root.pickedSide === side && root.pickedIndex === index
         root.pickedSide = again ? "" : side
         root.pickedIndex = again ? -1 : index
+    }
+
+    // Where a piece is on the bar, as { side, index }, or null. A split is a
+    // seam and not a thing to find.
+    function placeOf(id: string): var {
+        for (const side of id === "split" ? [] : ["left", "right"]) {
+            const index = root.listOf(side).findIndex(item => item.id === id)
+            if (index >= 0)
+                return { side: side, index: index }
+        }
+        return null
     }
 
     function unpick(): void {
@@ -274,28 +301,29 @@ Item {
 
         // ── THE BAR ─────────────────────────────────────────────────────────
 
-        Rectangle {
+        ClippingRectangle {
             id: stage
 
             Layout.fillWidth: true
-            implicitHeight: Theme.capsuleHeight + 2 * root.stagePad
+            implicitHeight: Theme.capsuleHeight + root.stageTop + root.stagePad
             radius: Theme.radiusMedium
             color: Theme.islandSurface
-            border.color: root.moved && (root.overSide === "left" || root.overSide === "right")
-                ? Theme.accent : Theme.islandBorder
-            border.width: 1
-            clip: true
 
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            Wallpaper { anchors.fill: parent }
 
             // Highlights the half a carried piece would land in.
             Rectangle {
+                readonly property bool shown: root.moved
+                    && (root.overSide === "left" || root.overSide === "right")
+
                 x: root.overSide === "right" ? parent.width / 2 : 0
                 width: parent.width / 2
                 height: parent.height
-                visible: root.moved && (root.overSide === "left" || root.overSide === "right")
-                color: Theme.accent
-                opacity: 0.06
+                color: Theme.accentFill
+                opacity: shown ? 0.35 : 0
+
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
+                Behavior on x { enabled: root.moved; Move {} }
             }
 
             // The bar at natural size, scaled down as a whole when it does not
@@ -312,7 +340,8 @@ Item {
                 width: Math.max(stage.width, scene.natural)
                 height: Theme.capsuleHeight
                 x: (stage.width - scene.width) / 2
-                y: root.stagePad
+                y: root.stageTop * scene.scale
+                transformOrigin: Item.Top
                 scale: Math.min(1, stage.width / scene.natural)
 
                 readonly property real middle: scene.width / 2
@@ -324,15 +353,31 @@ Item {
                     visible: root.unified
                     readonly property real reach: scene.islandWidth / 2 + Theme.capsuleSpacing
                         + scene.reach + root.bandPad
-                    x: scene.middle - reach
-                    width: 2 * reach
-                    height: Theme.capsuleHeight
-                    radius: height / 2
+                    x: root.barStyle === "bezel" ? 0 : scene.middle - reach
+                    y: -root.notchPad / 2
+                    width: root.barStyle === "bezel" ? scene.width : 2 * reach
+                    height: Theme.capsuleHeight + root.notchPad
+                    radius: root.barStyle === "bezel" ? 0 : Theme.capsuleHeight / 2
+                    topLeftRadius: root.notchPad > 0 ? 0 : radius
+                    topRightRadius: root.notchPad > 0 ? 0 : radius
                     color: Theme.islandGround
                     border.color: Theme.islandRim
-                    border.width: 1
+                    border.width: Theme.glass && root.notchPad === 0 ? 1 : 0
 
-                    GlassSheen { shape: band }
+                    GlassSheen { shape: band; visible: Theme.glass; edges: root.notchPad === 0 }
+                }
+
+                NotchFillet {
+                    visible: root.notchPad > 0 && !root.unified
+                    x: clockIsland.x - width
+                    y: clockIsland.y
+                    mirrored: true
+                }
+
+                NotchFillet {
+                    visible: root.notchPad > 0 && !root.unified
+                    x: clockIsland.x + clockIsland.width
+                    y: clockIsland.y
                 }
 
                 Side {
@@ -355,21 +400,51 @@ Item {
                     id: clockIsland
 
                     x: scene.middle - scene.islandWidth / 2
+                    y: -root.notchPad / 2
                     width: scene.islandWidth
-                    height: Theme.capsuleHeight
-                    radius: height / 2
+                    height: Theme.capsuleHeight + root.notchPad
+                    radius: Theme.capsuleHeight / 2
+                    topLeftRadius: root.notchPad > 0 ? 0 : radius
+                    topRightRadius: root.notchPad > 0 ? 0 : radius
                     // On glass the band is the ground and would double it.
                     color: root.unified && Theme.glass ? "transparent" : Theme.islandGround
                     border.color: Theme.islandRim
-                    border.width: root.unified ? 0 : 1
+                    border.width: !Theme.glass || root.unified || root.notchPad > 0 ? 0 : 1
 
                     GlassSheen {
                         shape: clockIsland
+                        edges: root.notchPad === 0
                         visible: Theme.glass && !root.unified
                     }
 
                     ClockModule {
                         anchors.fill: parent
+                    }
+                }
+
+                Rectangle {
+                    readonly property Item over: root.peeked
+
+                    visible: over !== null
+                    x: over ? over.mapToItem(scene, 0, 0).x + (over.width - width) / 2 : 0
+                    y: Theme.capsuleHeight + 6
+                    width: peekText.implicitWidth + 28
+                    height: 30
+                    radius: Theme.radiusSmall
+                    color: Theme.islandGround
+                    border.color: Theme.islandRim
+                    border.width: Theme.glass ? 1 : 0
+
+                    Text {
+                        id: peekText
+
+                        anchors.centerIn: parent
+                        text: root.peeked ? root.peeked.said : ""
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.text
                     }
                 }
 
@@ -390,145 +465,81 @@ Item {
         }
 
         // ── THE PICKED PIECE ────────────────────────────────────────────────
+        //
+        // Its own look, "" for the bar's. A button, the tray and a split have
+        // none, and the strip's is its style, on the Workspaces part.
 
-        Rectangle {
-            id: inspector
-
-            Layout.fillWidth: true
+        SettingGroup {
             visible: root.picked !== null
-            implicitHeight: card.implicitHeight + 28
-            radius: Theme.radiusMedium
-            color: Theme.island
-            border.color: Theme.accent
-            border.width: 1
 
-            ColumnLayout {
-                id: card
+            SettingRow {
+                label: root.picked ? root.nameOf(root.picked.id) : ""
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 14
-                spacing: 12
+                Row {
+                    spacing: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.picked ? root.nameOf(root.picked.id) : ""
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Font.DemiBold
-                        color: Theme.text
+                    PillButton {
+                        visible: root.picked !== null && root.picked.id === "workspaces"
+                        text: Tr.t("Style")
+                        icon: "right"
+                        onClicked: root.partRequested("workspaces")
                     }
 
                     PillButton {
                         text: Tr.t("Remove")
-                        implicitHeight: 26
+                        icon: "trash"
+                        warn: true
                         onClicked: root.removePicked()
                     }
 
-                    IconButton {
-                        icon: "󰅖"
-                        iconSize: 12
+                    RoundButton {
+                        icon: "close"
+                        size: Theme.controlSmall
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
                         onClicked: root.unpick()
                     }
                 }
+            }
 
-                // The strip's look is its style, for the whole bar.
-                WorkspaceStyles {
-                    Layout.fillWidth: true
-                    visible: root.picked !== null && root.picked.id === "workspaces"
+            SettingRow {
+                visible: root.pickedModule
+                label: Tr.t("Shape")
+                locked: root.picked !== null && ModuleService.ringed.indexOf(root.picked.id) < 0
+                reason: Tr.t("Nothing it measures to draw as a ring")
+
+                SegmentedControl {
+                    options: [{ id: "", label: Tr.t("Like the bar") }].concat(
+                        SettingsService.chipShapes.map(entry =>
+                            ({ id: entry.id, label: Tr.t(entry.label) })))
+                    current: root.picked ? root.picked.shape : ""
+                    onSelected: id => root.setLook({ shape: id })
                 }
+            }
 
-                // Buttons and splits have no look to set.
-                Text {
-                    Layout.fillWidth: true
-                    visible: !root.pickedModule
-                        && !(root.picked !== null && root.picked.id === "workspaces")
-                    text: Tr.t("Nothing to set: it is drawn one way.")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
+            SettingRow {
+                visible: root.pickedModule
+                label: Tr.t("Figure")
+
+                SegmentedControl {
+                    options: [{ id: "", label: Tr.t("Like the bar") }].concat(
+                        SettingsService.chipFigures.map(entry =>
+                            ({ id: entry.id, label: Tr.t(entry.label) })))
+                    current: root.picked ? root.picked.figure : ""
+                    onSelected: id => root.setLook({ figure: id })
                 }
+            }
 
-                Flow {
-                    Layout.fillWidth: true
-                    visible: root.pickedModule
-                    spacing: 24
+            // Only for `ModuleService.runners`: on the bar always, or only
+            // while running.
+            SettingRow {
+                visible: root.pickedModule && ModuleService.runners.indexOf(root.picked.id) >= 0
+                label: Tr.t("When")
 
-                    Column {
-                        spacing: 6
-
-                        Text {
-                            text: Tr.t("Shape")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
-                            font.weight: Font.DemiBold
-                            color: Theme.textMuted
-                        }
-
-                        // Shown but disabled for modules with no gauge to
-                        // draw as a ring.
-                        SegmentedControl {
-                            readonly property bool ringable: root.picked !== null
-                                && ModuleService.ringed.indexOf(root.picked.id) >= 0
-
-                            enabled: ringable
-                            opacity: ringable ? 1 : 0.55
-                            options: [{ id: "", label: Tr.t("Like the bar") }].concat(
-                                SettingsService.chipShapes.map(entry =>
-                                    ({ id: entry.id, label: Tr.t(entry.label) })))
-                            current: root.picked ? root.picked.shape : ""
-                            onSelected: id => root.setLook({ shape: id })
-                        }
-                    }
-
-                    Column {
-                        spacing: 6
-
-                        Text {
-                            text: Tr.t("Figure")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
-                            font.weight: Font.DemiBold
-                            color: Theme.textMuted
-                        }
-
-                        SegmentedControl {
-                            options: [{ id: "", label: Tr.t("Like the bar") }].concat(
-                                SettingsService.chipFigures.map(entry =>
-                                    ({ id: entry.id, label: Tr.t(entry.label) })))
-                            current: root.picked ? root.picked.figure : ""
-                            onSelected: id => root.setLook({ figure: id })
-                        }
-                    }
-
-                    // Only for `ModuleService.runners`: on the bar always, or
-                    // only while running.
-                    Column {
-                        spacing: 6
-                        visible: root.picked !== null
-                            && ModuleService.runners.indexOf(root.picked.id) >= 0
-
-                        Text {
-                            text: Tr.t("When")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
-                            font.weight: Font.DemiBold
-                            color: Theme.textMuted
-                        }
-
-                        SegmentedControl {
-                            options: [{ id: "", label: Tr.t("Always") },
-                                      { id: "running", label: Tr.t("While it runs") }]
-                            current: root.picked ? root.picked.when : ""
-                            onSelected: id => root.setLook({ when: id })
-                        }
-                    }
+                SegmentedControl {
+                    options: [{ id: "", label: Tr.t("Always") },
+                              { id: "running", label: Tr.t("While it runs") }]
+                    current: root.picked ? root.picked.when : ""
+                    onSelected: id => root.setLook({ when: id })
                 }
             }
         }
@@ -539,52 +550,63 @@ Item {
             id: tray
 
             Layout.fillWidth: true
-            implicitHeight: groups.implicitHeight + 16
+            implicitHeight: shelves.implicitHeight + 24
             radius: Theme.radiusMedium
-            color: Theme.islandSurface
-            border.color: root.moved && root.overSide === "tray" && root.heldFrom !== "tray"
-                ? Theme.accent : Theme.islandBorder
-            border.width: 1
+            color: root.moved && root.overSide === "tray" && root.heldFrom !== "tray"
+                ? Theme.accentTint : Theme.surfaceIn(QsWindow.window)
 
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
             Column {
-                id: groups
+                id: shelves
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 8
-                spacing: 16
+                x: 12
+                y: 12
+                width: parent.width - 24
+                spacing: 10
 
-                Repeater {
-                    model: root.catalogueGroups
+                Item {
+                    width: parent.width
+                    height: halves.implicitHeight
 
-                    Flow {
-                        id: flow
+                    SegmentedControl {
+                        id: halves
 
-                        required property var modelData
-                        required property int index
+                        options: root.catalogueGroups.map(group => ({ id: group.id, label: group.title }))
+                        current: root.shelf
+                        onSelected: id => root.shelf = id
+                    }
 
-                        // Index of this group's first piece in the flat
-                        // catalogue list.
-                        readonly property int offset: root.catalogueGroups
-                            .slice(0, flow.index)
-                            .reduce((count, group) => count + group.length, 0)
+                    Text {
+                        anchors.left: halves.right
+                        anchors.leftMargin: 16
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignRight
+                        text: Tr.t("Drag them on or off the bar")
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.textMuted
+                    }
+                }
 
-                        width: parent.width
-                        spacing: root.street
+                Grid {
+                    id: grid
 
-                        Repeater {
-                            model: flow.modelData
+                    width: parent.width
+                    columns: 4
 
-                            Entry {
-                                required property string modelData
-                                required property int index
+                    Repeater {
+                        model: root.spare
 
-                                entryId: modelData
-                                place: flow.offset + index
-                            }
+                        Entry {
+                            required property string modelData
+
+                            width: Math.floor(grid.width / grid.columns)
+                            entryId: modelData
+                            place: root.catalogueIds.indexOf(modelData)
                         }
                     }
                 }
@@ -687,9 +709,7 @@ Item {
             width: 64
             height: Theme.capsuleHeight
             radius: height / 2
-            color: "transparent"
-            border.color: Theme.islandBorder
-            border.width: 1
+            color: Theme.islandGround
 
             Text {
                 anchors.centerIn: parent
@@ -733,7 +753,7 @@ Item {
                     radius: height / 2
                     color: root.chromeless ? "transparent" : Theme.islandGround
                     border.color: Theme.islandRim
-                    border.width: root.chromeless || group.bare ? 0 : 1
+                    border.width: !Theme.glass || root.chromeless || group.bare ? 0 : 1
 
                     GlassSheen {
                         shape: capsule
@@ -804,7 +824,7 @@ Item {
     // ── PIECES ──────────────────────────────────────────────────────────────
 
     // A module or button, drawn exactly as the bar draws it. The drop gap is
-    // also a Chip: empty, outlined in the accent.
+    // also a Chip: empty, filled with the accent's tint.
     component Chip: Item {
         id: chip
 
@@ -829,13 +849,27 @@ Item {
         property real reveal: {
             if (chip.figure === "on")
                 return 1
-            if (chip.figure === "hover" && hover.hovered && root.held === "")
+            if (chip.figure === "hover" && hover.hovered && root.held === "" && !chip.pills)
                 return 1
             return 0
         }
 
+        // The figure drops in a pill under the piece instead of opening it.
+        readonly property bool pills: chip.figure === "hover" && SettingsService.chipHover === "card"
+        readonly property bool peeking: chip.pills && hover.hovered && root.held === ""
+            && !chip.button && !chip.isGap && !chip.ghost
+        readonly property string said: face.value === "" ? root.nameOf(chip.entryId)
+            : `${root.nameOf(chip.entryId)} · ${face.value}`
+
+        onPeekingChanged: {
+            if (chip.peeking)
+                root.peeked = chip
+            else if (root.peeked === chip)
+                root.peeked = null
+        }
+
         Behavior on reveal {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic }
+            Fade { duration: Theme.durationFast }
         }
 
         width: chip.isGap ? carried.width : chip.button ? Theme.capsuleHeight : face.implicitWidth
@@ -848,24 +882,20 @@ Item {
 
         HoverHandler { id: hover }
 
-        // Accent outline for the drop gap and the picked piece.
+        // Behind the drop gap and the picked piece.
         Rectangle {
             anchors.fill: parent
             anchors.margins: chip.isGap ? 3 : 1
             visible: chip.isGap || chip.picked
             radius: height / 2
-            color: chip.picked ? Theme.islandSurfaceHover : "transparent"
-            border.color: Theme.accent
-            border.width: 1
+            color: chip.picked ? Theme.accentFill : Theme.accentTintHigh
         }
 
-        Text {
+        Icon {
             anchors.centerIn: parent
             visible: chip.button
-            text: chip.button ? ModuleService.buttons[chip.entryId].glyph : ""
-            font.family: Theme.fontMono
-            font.pixelSize: Math.round(Theme.capsuleHeight * 0.44)
-            color: Theme.text
+            name: chip.button ? ModuleService.buttons[chip.entryId].glyph : ""
+            size: Theme.iconBar
         }
 
         ChipFace {
@@ -901,7 +931,7 @@ Item {
             width: 2
             height: Math.round(Theme.capsuleHeight * 0.45)
             radius: 1
-            color: seamTile.picked ? Theme.accent : Theme.textMuted
+            color: seamTile.picked ? Theme.accentInk : Theme.textMuted
         }
     }
 
@@ -927,20 +957,22 @@ Item {
             chromeless: root.chromeless
         }
 
+        // Over a strip with fills of its own, only a ring shows as picked.
         Rectangle {
             anchors.fill: parent
+            anchors.margins: -2
             visible: !stripTile.ghost && root.pickedSide === stripTile.side
                 && root.pickedIndex === stripTile.place
             radius: height / 2
             color: "transparent"
-            border.color: Theme.accent
-            border.width: 1
+            border.color: Theme.accentInk
+            border.width: 2
         }
     }
 
     // The live tray, or its glyph in a capsule while no application has an
     // icon in it, so the piece can still be seen and moved.
-    readonly property string trayGlyph: "󱊔"
+    readonly property string trayGlyph: "tray"
 
     component TrayTile: Item {
         id: trayTile
@@ -972,25 +1004,25 @@ Item {
             radius: height / 2
             color: root.chromeless ? "transparent" : Theme.islandGround
             border.color: Theme.islandRim
-            border.width: root.chromeless ? 0 : 1
+            border.width: !Theme.glass || root.chromeless ? 0 : 1
 
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: root.trayGlyph
-                font.family: Theme.fontMono
-                font.pixelSize: Math.round(Theme.capsuleHeight * 0.44)
+                name: root.trayGlyph
+                size: Theme.iconBar
                 color: Theme.textMuted
             }
         }
 
         Rectangle {
             anchors.fill: parent
+            anchors.margins: -2
             visible: !trayTile.ghost && root.pickedSide === trayTile.side
                 && root.pickedIndex === trayTile.place
             radius: height / 2
             color: "transparent"
-            border.color: Theme.accent
-            border.width: 1
+            border.color: Theme.accentInk
+            border.width: 2
         }
     }
 
@@ -1014,9 +1046,7 @@ Item {
             anchors.fill: parent
             visible: piece.module || piece.entryId === "split"
             radius: height / 2
-            color: Theme.island
-            border.color: Theme.accent
-            border.width: 1
+            color: Theme.accentFill
         }
 
         Chip {
@@ -1054,8 +1084,8 @@ Item {
         }
     }
 
-    // A catalogue entry: the piece's mark in the bar's current shape, without
-    // its figure, and its name.
+    // A piece on the card: its mark, without its figure, and its name. No
+    // ground until it is pointed at.
     component Entry: Rectangle {
         id: entry
 
@@ -1069,91 +1099,78 @@ Item {
         readonly property bool moduled: entry.entryId !== "workspaces" && entry.entryId !== "tray"
             && entry.entryId !== "split" && !ModuleService.isButton(entry.entryId)
 
-        implicitWidth: content.implicitWidth + 16
-        implicitHeight: root.tileHeight
-        radius: height / 2
-        color: Theme.island
-        border.color: Theme.islandBorder
-        border.width: 1
+        height: root.tileHeight
+        radius: Theme.radiusSmall
+        color: over.hovered && root.held === "" ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
 
-        Row {
-            id: content
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-            anchors.verticalCenter: parent.verticalCenter
+        HoverHandler { id: over }
+
+        Item {
+            id: sign
+
             x: 4
-            spacing: 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.capsuleHeight
+            height: Theme.capsuleHeight
 
-            Item {
-                anchors.verticalCenter: parent.verticalCenter
-                width: entry.moduled ? mark.width
-                    : ModuleService.isButton(entry.entryId) || entry.entryId === "tray"
-                        ? Theme.capsuleHeight : 0
-                height: Theme.capsuleHeight
+            ChipFace {
+                anchors.centerIn: parent
+                visible: entry.moduled
+                moduleId: entry.moduled ? entry.entryId : ""
+                reveal: 0
+                width: entry.moduled ? implicitWidth : 0
+            }
 
-                ChipFace {
-                    id: mark
-
-                    visible: entry.moduled
-                    moduleId: entry.moduled ? entry.entryId : ""
-                    reveal: 0
-                    width: entry.moduled ? implicitWidth : 0
-                }
-
-                // Buttons show their glyph, and so does the tray.
-                Text {
-                    anchors.centerIn: parent
-                    visible: ModuleService.isButton(entry.entryId) || entry.entryId === "tray"
-                    text: entry.entryId === "tray" ? root.trayGlyph
-                        : visible ? ModuleService.buttons[entry.entryId].glyph : ""
-                    font.family: Theme.fontMono
-                    font.pixelSize: Math.round(Theme.capsuleHeight * 0.44)
-                    color: Theme.text
-                }
+            Icon {
+                anchors.centerIn: parent
+                visible: ModuleService.isButton(entry.entryId) || entry.entryId === "tray"
+                name: entry.entryId === "tray" ? root.trayGlyph
+                    : visible ? ModuleService.buttons[entry.entryId].glyph : ""
+                size: Theme.iconBar
             }
 
             Row {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.centerIn: parent
                 visible: entry.entryId === "workspaces"
-                leftPadding: 6
-                rightPadding: 6
-                spacing: 4
+                spacing: 3
 
                 Repeater {
                     model: [false, true, false]
 
                     Rectangle {
                         required property bool modelData
-                        width: modelData ? 14 : 5
-                        height: 5
-                        radius: 2.5
-                        color: modelData ? Theme.accent : Theme.indicatorDim
+                        width: modelData ? 10 : 4
+                        height: 4
+                        radius: 2
+                        color: modelData ? Theme.accentInk : Theme.indicatorDim
                     }
                 }
             }
 
-            Item {
-                anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.centerIn: parent
                 visible: entry.entryId === "split"
-                width: 18
+                width: 2
                 height: 14
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 2
-                    height: 14
-                    radius: 1
-                    color: Theme.textMuted
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                rightPadding: 6
-                text: root.nameOf(entry.entryId)
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                radius: 1
                 color: Theme.textMuted
             }
+        }
+
+        Text {
+            anchors.left: sign.right
+            anchors.leftMargin: 4
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.nameOf(entry.entryId)
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.Medium
+            color: Theme.text
         }
     }
 }

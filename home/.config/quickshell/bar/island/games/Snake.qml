@@ -28,7 +28,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -183,8 +183,6 @@ FocusScope {
         height: root.cell * root.rows
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         // The cells, painted once: a board the snake can be read against, and
         // nothing that repaints with it.

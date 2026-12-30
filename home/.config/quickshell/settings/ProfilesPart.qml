@@ -11,6 +11,7 @@ import QtCore
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Widgets
 
 import "../theme"
@@ -92,9 +93,8 @@ Item {
         id: group
 
         width: root.width
-        title: Tr.t("Profiles")
-        note: Tr.t("Changes are saved to the profile in use as you make them.")
-        hint: Tr.t("A profile holds the bar, widgets, dock, launcher, control centre, look, keys and wallpaper with its palette. Screens, your name and picture, language, weather location, GitHub user, Do not disturb and night light stay with the machine, and notes, tasks and clipboard are shared by every profile.")
+        title: Tr.t("Changes are kept in the one in use")
+        note: Tr.t("A profile holds the bar, widgets, dock, launcher, control centre, look, keys and wallpaper with its palette. Screens, your name and picture, language, weather location, GitHub user, Do not disturb and night light stay with the machine, and notes, tasks and clipboard are shared by every profile.")
 
         Repeater {
             model: ProfileService.profiles
@@ -111,43 +111,41 @@ Item {
                 readonly property string picture: ProfileService.wallpaperOf(card.key)
 
                 Layout.fillWidth: true
-                implicitHeight: 62
+                implicitHeight: 70
                 z: root.menuFor === card.key ? 5 : 0
 
-                SettingDivider {}
+                SettingGround { lit: card.inUse }
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 14
-                    anchors.rightMargin: 10
-                    spacing: 12
+                    anchors.rightMargin: 14
+                    spacing: Theme.rowGap
 
                     // The profile's own painting, cropped to the row.
                     ClippingRectangle {
-                        Layout.preferredWidth: 64
-                        Layout.maximumWidth: 64
-                        Layout.preferredHeight: 40
+                        Layout.preferredWidth: 74
+                        Layout.maximumWidth: 74
+                        Layout.preferredHeight: 46
                         radius: height * Theme.pictureCorner
-                        color: Theme.island
+                        color: Theme.islandSurfaceHover
 
                         Image {
                             id: thumbnail
 
-                            width: 64
-                            height: 40
+                            width: 74
+                            height: 46
                             source: card.picture !== "" ? `file://${card.picture}` : ""
-                            sourceSize: Qt.size(128, 80)
+                            sourceSize: Qt.size(148, 92)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                         }
 
                         // No picture, or one that is not on this disk.
-                        Text {
+                        Icon {
                             anchors.centerIn: parent
                             visible: thumbnail.status !== Image.Ready
-                            text: "󰸉"
-                            font.family: Theme.fontMono
-                            font.pixelSize: 16
+                            name: "image"
                             color: Theme.textMuted
                         }
                     }
@@ -171,19 +169,17 @@ Item {
                                 text: card.modelData.name
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.Medium
+                                font.pixelSize: Theme.fontSizeRegular
+                                font.weight: card.inUse ? Font.DemiBold : Font.Medium
                                 color: Theme.text
                             }
 
                             Rectangle {
                                 visible: card.naming
                                 Layout.preferredWidth: 220
-                                Layout.preferredHeight: 24
-                                radius: Theme.radiusSmall
-                                color: Theme.island
-                                border.color: Theme.accent
-                                border.width: 1
+                                Layout.preferredHeight: 28
+                                radius: height / 2
+                                color: Theme.surfaceRaisedIn(QsWindow.window)
 
                                 TextInput {
                                     id: field
@@ -193,8 +189,8 @@ Item {
                                     property bool leaving: false
 
                                     anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
                                     verticalAlignment: TextInput.AlignVCenter
                                     maximumLength: ProfileService.nameLength
                                     font.family: Theme.fontFamily
@@ -202,8 +198,8 @@ Item {
                                     font.weight: Font.Medium
                                     color: Theme.text
                                     selectByMouse: true
-                                    selectionColor: Theme.accent
-                                    selectedTextColor: Theme.accentText
+                                    selectionColor: Theme.accentFill
+                                    selectedTextColor: Theme.accentOn
                                     clip: true
 
                                     onEditingFinished: {
@@ -229,20 +225,19 @@ Item {
                                                    ProfileService.paletteOf(card.key))
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeLabel
-                                color: card.asking ? Theme.red : Theme.textMuted
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: card.asking ? Theme.red
+                                    : card.inUse ? Theme.accentInk : Theme.textMuted
                             }
                         }
                     }
 
                     Rectangle {
                         visible: card.inUse && !card.asking
-                        implicitWidth: inUse.implicitWidth + 20
-                        implicitHeight: 26
+                        implicitWidth: inUse.implicitWidth + 28
+                        implicitHeight: Theme.controlSmall
                         radius: height / 2
-                        color: "transparent"
-                        border.color: Theme.accent
-                        border.width: 1
+                        color: Theme.accentTintHigh
 
                         Text {
                             id: inUse
@@ -250,16 +245,15 @@ Item {
                             anchors.centerIn: parent
                             text: Tr.t("In use")
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
+                            font.pixelSize: Theme.fontSizeSmall
                             font.weight: Font.DemiBold
-                            color: Theme.accent
+                            color: Theme.accentInk
                         }
                     }
 
                     PillButton {
                         visible: !card.inUse && !card.asking
                         text: Tr.t("Switch")
-                        icon: "󰁔"
                         onClicked: {
                             root.menuFor = ""
                             ProfileService.switchTo(card.key)
@@ -269,7 +263,8 @@ Item {
                     PillButton {
                         visible: card.asking
                         text: Tr.t("Delete")
-                        icon: "󰆴"
+                        icon: "trash"
+                        warn: true
                         onClicked: {
                             root.confirming = ""
                             ProfileService.remove(card.key)
@@ -282,12 +277,13 @@ Item {
                         onClicked: root.confirming = ""
                     }
 
-                    IconButton {
+                    RoundButton {
                         visible: !card.asking
                         opacity: card.naming ? 0 : 1
                         enabled: !card.naming
-                        icon: "󰇘"
-                        iconSize: 13
+                        icon: "dots"
+                        size: Theme.controlSmall
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
                         active: root.menuFor === card.key
                         onClicked: root.menuFor = root.menuFor === card.key ? "" : card.key
                     }
@@ -304,12 +300,12 @@ Item {
                         // The active profile cannot be deleted.
                         rows: {
                             const rows = [
-                                { id: "rename", label: Tr.t("Rename"), icon: "󰑕", warn: false },
-                                { id: "duplicate", label: Tr.t("Duplicate"), icon: "󰆏", warn: false },
-                                { id: "export", label: Tr.t("Export to a file…"), icon: "󰈝", warn: false }
+                                { id: "rename", label: Tr.t("Rename"), icon: "rename", warn: false },
+                                { id: "duplicate", label: Tr.t("Duplicate"), icon: "copy", warn: false },
+                                { id: "export", label: Tr.t("Export to a file…"), icon: "export", warn: false }
                             ]
                             if (!card.inUse)
-                                rows.push({ id: "delete", label: Tr.t("Delete"), icon: "󰆴", warn: true })
+                                rows.push({ id: "delete", label: Tr.t("Delete"), icon: "trash", warn: true })
                             return rows
                         }
 
@@ -352,15 +348,13 @@ Item {
         }
 
         SettingBlock {
-            padding: 10
-
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
                 PillButton {
                     text: Tr.t("New profile")
-                    icon: "󰐕"
+                    icon: "plus"
                     onClicked: {
                         root.menuFor = ""
                         root.rename(ProfileService.create())
@@ -369,7 +363,7 @@ Item {
 
                 PillButton {
                     text: Tr.t("Import…")
-                    icon: "󰋺"
+                    icon: "import"
                     onClicked: {
                         root.menuFor = ""
                         importDialog.open()

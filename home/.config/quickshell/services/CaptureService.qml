@@ -33,7 +33,6 @@ Singleton {
     // Probed once and filled asynchronously; use `can()`. A missing tool
     // disables its control.
     property var tools: ({})
-    property bool ready: false
 
     readonly property string directory: root.tools.directory ?? ""
 
@@ -43,12 +42,14 @@ Singleton {
 
     // ── SURFACE ─────────────────────────────────────────────────────────────
 
+    // Every screen is photographed, the surface opens on all of them, and
+    // the first selection made on any one wins.
+
     // The photos by screen name: `{ path, width, height }` in physical pixels.
     // The surface works in logical coordinates and the crop in physical ones;
     // `ratio` converts, for the screen that was picked.
     property var photos: ({})
     property int photoWidth: 0
-    property int photoHeight: 0
 
     property bool active: false
     property bool busy: false
@@ -57,8 +58,6 @@ Singleton {
     // from the photo. It is the island's close animation, 0 with motion off.
     readonly property int settle: Theme.durationIslandGone
 
-    // Every screen is photographed, the surface opens on all of them, and
-    // the first selection made on any one wins.
     // The screen picked, held for as long as the capture lasts.
     property string screenName: ""
 
@@ -74,11 +73,6 @@ Singleton {
         return root.photoWidth / screen.width
     }
 
-    // Screens to photograph now.
-    function screensToGrab(): var {
-        return Quickshell.screens.map(screen => screen.name)
-    }
-
     // Drops the photos, except the one at `keep`.
     function dropPhotos(keep: string): void {
         for (const name in root.photos) {
@@ -92,11 +86,11 @@ Singleton {
     // ── OPTIONS ─────────────────────────────────────────────────────────────
 
     readonly property var shapes: ["region", "window", "screen"]
-    readonly property var kinds: ["photo", "video"]
-    readonly property var destinations: ["file", "clipboard", "editor", "text"]
 
     readonly property string shape: SettingsService.captureShape
+    // "photo" or "video".
     readonly property string kind: SettingsService.captureKind
+    // Where a photo goes: "file", "clipboard", "editor" or "text".
     property string to: "file"
 
     function setShape(id: string): void {
@@ -160,7 +154,6 @@ Singleton {
 
         root.screenName = name
         root.photoWidth = shot.width
-        root.photoHeight = shot.height
 
         // Hide the surface first, or it would end up in a recording.
         root.active = false
@@ -208,7 +201,6 @@ Singleton {
             onStreamFinished: {
                 try {
                     root.tools = JSON.parse(text)
-                    root.ready = true
                 } catch (error) {
                     console.warn("Cannot read what capture.py can do:", error)
                 }
@@ -218,7 +210,7 @@ Singleton {
 
     readonly property Timer launch: Timer {
         onTriggered: {
-            const names = root.screensToGrab()
+            const names = Quickshell.screens.map(screen => screen.name)
             if (names.length === 0) {
                 root.busy = false
                 return

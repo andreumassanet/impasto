@@ -74,8 +74,6 @@ Item {
             height: root.height
             radius: Math.round(root.size * 0.12)
             color: Theme.island
-            border.color: Theme.islandBorder
-            border.width: 1
 
             Text {
                 anchors.centerIn: parent

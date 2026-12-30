@@ -9,10 +9,10 @@
 
 import QtQuick
 import Quickshell
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
 // The session menu. The same actions (`SessionService.actions`) and the same
 // two-press guard as the control centre's power row, in a larger,
@@ -23,11 +23,19 @@ FocusScope {
 
     signal closed()
 
+    PointerGate { id: pointer }
+
     property int selected: 0
     property string armed: ""
 
     // Focus on open, or the arrows go to whatever had the keyboard before.
-    Component.onCompleted: root.forceActiveFocus()
+    Presence {
+        onBegan: root.forceActiveFocus()
+        onEnded: {
+            root.armed = ""
+            root.selected = 0
+        }
+    }
 
     readonly property Timer disarm: Timer {
         interval: 3000
@@ -77,90 +85,95 @@ FocusScope {
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 18
+    // Squares, and the selected one opened out with its name. An action asked
+    // twice turns red there and asks in words.
+    Row {
+        id: tiles
 
-        // The confirmation is shown on the tile itself: red, reading
-        // "Confirm".
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 12
+        readonly property int closed: root.height - y
+        readonly property int opened: width
+            - (SessionService.actions.length - 1) * (tiles.closed + Theme.panelGap)
 
-            Repeater {
-                model: SessionService.actions
+        y: Theme.panelTop - Theme.panelPadding
+        width: parent.width
+        spacing: Theme.panelGap
+
+        Repeater {
+            model: SessionService.actions
+
+            Rise {
+                id: tile
+
+                required property var modelData
+                required property int index
+
+                readonly property bool isSelected: root.selected === tile.index
+                readonly property bool isArmed: root.armed === tile.modelData.id
+
+                // The way from closed to open. What one gains another gives
+                // up, so the row keeps its width and the pointer its tile.
+                property real share: tile.isSelected ? 1 : 0
+                Behavior on share { Move { duration: Theme.durationMedium } }
+
+                order: tile.index
+                width: tiles.closed + (tiles.opened - tiles.closed) * tile.share
+                height: tiles.closed
 
                 Rectangle {
-                    id: tile
+                    anchors.fill: parent
+                    radius: Theme.radiusMedium
+                    color: tile.isArmed ? Theme.redFill
+                        : tile.isSelected ? Theme.accentFill
+                        : Theme.surfaceIn(QsWindow.window)
+                    scale: mouse.pressed ? Theme.pressed : 1
+                    clip: true
 
-                    required property var modelData
-                    required property int index
-
-                    readonly property bool isSelected: root.selected === tile.index
-                    readonly property bool isArmed: root.armed === tile.modelData.id
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: Theme.radiusLarge
-
-                    // Armed is red, selected is the accent. Only the selected
-                    // tile can be armed, so they never conflict.
-                    color: {
-                        if (tile.isArmed)
-                            return Theme.red
-                        return tile.isSelected ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-                    }
-                    border.color: {
-                        if (tile.isArmed)
-                            return Theme.red
-                        return tile.isSelected ? Theme.accent : Theme.borderIn(QsWindow.window)
-                    }
-                    border.width: tile.isSelected || tile.isArmed ? 2 : 1
-
+                    Behavior on scale { Move { duration: Theme.durationMedium } }
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 10
+                    Icon {
+                        id: mark
 
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.modelData.icon
-                            font.family: Theme.fontMono
-                            font.pixelSize: 30
-                            color: {
-                                if (tile.isArmed)
-                                    return Theme.accentText
-                                return tile.isSelected ? Theme.accent : Theme.text
-                            }
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                        }
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Tr.t(tile.isArmed ? "Confirm" : tile.modelData.label)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.weight: tile.isSelected ? Font.DemiBold : Font.Normal
-                            color: tile.isArmed ? Theme.accentText : Theme.textMuted
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                        }
+                        x: (parent.width - width - tile.share * (name.width + name.gap)) / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: tile.modelData.icon
+                        size: Theme.iconHuge
+                        active: tile.isSelected
+                        color: tile.isSelected ? Theme.accentOn : Theme.text
                     }
 
-                    // The pointer drives the same selection as the arrows.
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPositionChanged: root.selected = tile.index
-                        onClicked: {
-                            root.selected = tile.index
-                            root.activate(tile.modelData)
-                        }
+                    Text {
+                        id: name
+
+                        readonly property int gap: 10
+
+                        x: mark.x + mark.width + name.gap
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, tiles.opened - mark.width - name.gap - 2 * 14)
+                        text: tile.isArmed ? Tr.t("%1?").arg(Tr.t(tile.modelData.label)) : Tr.t(tile.modelData.label)
+                        elide: Text.ElideRight
+                        opacity: tile.share
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeRegular
+                        font.weight: Font.DemiBold
+                        color: Theme.accentOn
+                    }
+                }
+
+                // The pointer drives the same selection as the arrows.
+                MouseArea {
+                    id: mouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPositionChanged: event => {
+                        if (pointer.moved(tile, event) && root.selected !== tile.index)
+                            root.move(tile.index - root.selected)
+                    }
+                    onClicked: {
+                        root.selected = tile.index
+                        root.activate(tile.modelData)
                     }
                 }
             }

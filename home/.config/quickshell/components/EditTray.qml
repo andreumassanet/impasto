@@ -9,7 +9,6 @@
 
 import QtQuick
 
-import Quickshell
 import "../theme"
 
 // The card shown while arranging, shared by the desktop and the control
@@ -39,12 +38,25 @@ Item {
     property var groups: []
     property Component delegate: null
 
+    // The card's header: what is on it, and its buttons on the right. None
+    // without a title.
+    property string title: ""
+    property alias actions: actionRow.data
+    readonly property int headerHeight: root.title !== "" ? Theme.panelHeader : 0
+
+    // Something over the pieces, scrolled with them. It is given their width
+    // and says its own height.
+    property Component preface: null
+    readonly property real lead: foreword.item ? foreword.item.height + root.street : 0
+
     // One packing unit in real pixels, the street between two, and the scale
     // the mosaic is drawn at.
     property real unitWidth: 100
     property real unitHeight: 100
     property real unitGap: 0
     property real factor: 0.5
+    // The smallest it may be drawn at, for a card that shrinks into its room.
+    property real leastFactor: root.factor
 
     // The size it opens at until it is resized, in columns and rows.
     property int startColumns: 4
@@ -113,8 +125,10 @@ Item {
             || Tr.t(left.name).localeCompare(Tr.t(right.name)))
 
     readonly property int widest: root.order.reduce((most, entry) => Math.max(most, entry.cols), 1)
-    // The narrowest the card gets: the widest piece and its margins.
-    readonly property real narrowest: root.span(root.widest, root.strideX) + 2 * root.pad
+    // The widest piece at its own size, and the narrowest the card gets with it
+    // and the margins: the bar asks whether the card fits beside the island.
+    readonly property real widestSpan: root.widest * (root.unitWidth + root.unitGap) - root.unitGap
+    readonly property real narrowest: root.widestSpan * root.leastFactor + 2 * root.pad
     readonly property int tallest: root.order.reduce((most, entry) => Math.max(most, entry.rows), 1)
 
     // While the corner is pulled, the size under the pointer.
@@ -164,7 +178,7 @@ Item {
         id: piece.id,
         name: piece.name,
         x: piece.col * root.strideX,
-        y: (piece.top ?? 0) + piece.row * root.strideY,
+        y: root.lead + (piece.top ?? 0) + piece.row * root.strideY,
         width: root.span(piece.cols, root.strideX),
         height: root.span(piece.rows, root.strideY)
     }))
@@ -221,16 +235,15 @@ Item {
         // No taller than the room; the mosaic scrolls inside when it is.
         width: mosaic.width + 2 * root.pad
         height: root.fixedHeight > 0 ? root.fixedHeight
-            : Math.min(root.span(root.shownRows, root.strideY) + 2 * root.pad,
+            : Math.min(root.span(root.shownRows, root.strideY) + 2 * root.pad + root.headerHeight + root.lead,
                 Math.max(2 * root.pad, root.height - 2 * Theme.desktopGutter))
         radius: Theme.radiusLarge
-        color: Theme.island
-        border.color: root.receiving ? Theme.accent : Theme.borderIn(QsWindow.window)
-        border.width: root.receiving ? 2 : 1
+        // Tinted while letting go over it takes the piece off.
+        color: root.receiving ? Theme.accentTint : Theme.island
         opacity: root.stowed ? 0 : 1
 
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
 
         // Anywhere but a piece moves the card. The tap is exclusive from the
         // press, so neither the surface below nor a widget behind ever sees
@@ -266,6 +279,33 @@ Item {
             }
         }
 
+        // ── HEADER ──────────────────────────────────────────────────────────
+
+        Item {
+            x: root.pad
+            y: Theme.panelPadding
+            width: mosaic.width
+            height: root.headerHeight
+            visible: root.title !== ""
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.title
+                font.family: Theme.fontDisplay
+                font.pixelSize: Theme.fontSizeTitle
+                font.weight: Font.DemiBold
+                color: Theme.text
+            }
+
+            Row {
+                id: actionRow
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.panelGap
+            }
+        }
+
         // ── MOSAIC ──────────────────────────────────────────────────────────
         //
         // Scrolled by the wheel or the bar rather than a Flickable, which
@@ -278,9 +318,9 @@ Item {
             readonly property real overflow: Math.max(0, mosaic.height - viewport.height)
 
             x: root.pad
-            y: root.pad
+            y: root.pad + root.headerHeight
             width: mosaic.width
-            height: card.height - 2 * root.pad
+            height: card.height - 2 * root.pad - root.headerHeight
             clip: viewport.overflow > 0
 
             Item {
@@ -288,7 +328,15 @@ Item {
 
                 y: -Math.min(root.scrolled, viewport.overflow)
                 width: root.span(root.columns, root.strideX)
-                height: root.layout.height ?? root.span(root.layout.rows, root.strideY)
+                height: root.lead + (root.layout.height ?? root.span(root.layout.rows, root.strideY))
+
+                Loader {
+                    id: foreword
+
+                    width: parent.width
+                    active: root.preface !== null
+                    sourceComponent: root.preface
+                }
 
                 // Each group's label, over its part of the mosaic.
                 Repeater {
@@ -297,14 +345,11 @@ Item {
                     Text {
                         required property var modelData
 
-                        y: modelData.y + (root.headingHeight - height) / 2
+                        y: root.lead + modelData.y + (root.headingHeight - height) / 2
                         text: Tr.t(modelData.label)
                         font.family: Theme.fontFamily
-                        // A settings group's small capitals.
-                        font.pixelSize: Theme.fontSizeLabel
+                        font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.DemiBold
-                        font.capitalization: Font.AllUppercase
-                        font.letterSpacing: 0.8
                         color: Theme.textMuted
                     }
                 }
@@ -322,8 +367,8 @@ Item {
                 height: root.pad
                 visible: mosaic.y < 0
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.island }
-                    GradientStop { position: 1; color: Qt.rgba(Theme.island.r, Theme.island.g, Theme.island.b, 0) }
+                    GradientStop { position: 0; color: card.color }
+                    GradientStop { position: 1; color: Qt.alpha(card.color, 0) }
                 }
             }
 
@@ -334,8 +379,8 @@ Item {
                 height: root.pad
                 visible: -mosaic.y < viewport.overflow
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(Theme.island.r, Theme.island.g, Theme.island.b, 0) }
-                    GradientStop { position: 1; color: Theme.island }
+                    GradientStop { position: 0; color: Qt.alpha(card.color, 0) }
+                    GradientStop { position: 1; color: card.color }
                 }
             }
 
@@ -415,10 +460,10 @@ Item {
                 width: railHover.hovered || scrub.active ? 6 : 4
                 height: rail.thumbLength
                 radius: width / 2
-                color: scrub.active ? Theme.accent
-                    : Qt.rgba(Theme.scrimText.r, Theme.scrimText.g, Theme.scrimText.b, thumb.lit)
+                color: scrub.active ? Theme.accentInk
+                    : Qt.alpha(Theme.scrimText, thumb.lit)
 
-                Behavior on width { NumberAnimation { duration: Theme.durationFast } }
+                Behavior on width { Fade { duration: Theme.durationFast } }
             }
         }
 
@@ -438,16 +483,14 @@ Item {
             width: 24
             height: 24
             radius: 12
-            color: Theme.island
-            border.color: carry.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-            border.width: carry.active ? 2 : 1
+            color: carry.active ? Theme.accentFill : Theme.islandRaised
 
-            Text {
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+            Icon {
                 anchors.centerIn: parent
-                text: "󰆾"
-                color: Theme.scrimText
-                font.family: Theme.fontMono
-                font.pixelSize: 14
+                name: "move"
+                size: 15
             }
 
             HoverHandler {
@@ -493,34 +536,11 @@ Item {
             width: 24
             height: 24
             radius: 12
-            color: Theme.island
-            border.color: stretch.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-            border.width: stretch.active ? 2 : 1
+            color: stretch.active ? Theme.accentFill : Theme.islandRaised
 
-            // A corner bracket, as on a widget.
-            Item {
-                anchors.centerIn: parent
-                width: 10
-                height: 10
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    width: 10
-                    height: 2
-                    radius: 1
-                    color: Theme.scrimText
-                }
-
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    width: 2
-                    height: 10
-                    radius: 1
-                    color: Theme.scrimText
-                }
-            }
+            CornerMark { anchors.centerIn: parent }
 
             HoverHandler {
                 id: cornerHover
@@ -567,7 +587,7 @@ Item {
                     const dx = stretch.centroid.scenePosition.x - stretch.centroid.scenePressPosition.x
                     const dy = stretch.centroid.scenePosition.y - stretch.centroid.scenePressPosition.y
                     const roomX = root.width - Theme.desktopGutter - card.x - 2 * root.pad
-                    const roomY = root.height - Theme.desktopGutter - card.y - 2 * root.pad
+                    const roomY = root.height - Theme.desktopGutter - card.y - 2 * root.pad - root.headerHeight
                     const most = Math.max(root.widest, Math.floor((roomX + root.street) / root.strideX))
                     const deepest = Math.max(1, Math.floor((roomY + root.street) / root.strideY))
                     const across = Math.round((stretch.fromWidth + dx + root.street) / root.strideX)
@@ -595,16 +615,14 @@ Item {
         width: dropRow.implicitWidth + 2 * root.pad
         height: Theme.capsuleHeight + 8
         radius: height / 2
-        color: Theme.island
-        border.color: root.receiving ? Theme.red : Theme.borderIn(QsWindow.window)
-        border.width: root.receiving ? 2 : 1
+        color: root.receiving ? Theme.redFill : Theme.island
         opacity: root.stowed ? 1 : 0
         visible: zone.opacity > 0
         scale: root.receiving ? 1.06 : 1
 
-        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-        Behavior on scale { NumberAnimation { duration: Theme.durationFast } }
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
+        Behavior on scale { Move { duration: Theme.durationMedium } }
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
         Row {
             id: dropRow
@@ -612,12 +630,12 @@ Item {
             anchors.centerIn: parent
             spacing: 8
 
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "󰆴"
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeLarge
-                color: root.receiving ? Theme.red : Theme.textMuted
+                name: "trash"
+                size: Theme.iconMedium
+                active: root.receiving
+                color: root.receiving ? Theme.accentOn : Theme.textMuted
             }
 
             Text {
@@ -625,7 +643,8 @@ Item {
                 text: root.dropLabel
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular
-                color: root.receiving ? Theme.red : Theme.text
+                font.weight: Font.Medium
+                color: root.receiving ? Theme.accentOn : Theme.text
             }
         }
     }

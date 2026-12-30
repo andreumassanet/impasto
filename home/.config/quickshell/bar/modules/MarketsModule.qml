@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
@@ -16,121 +15,156 @@ import "../../services"
 import "../../components"
 
 // The first pair's price and change on the chip; the detail charts it and
-// lists the others with a line each. Shows the reading's age, since it comes
-// from the network.
+// lists the others with a line each, and says the reading's age once it is an
+// old one.
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     Component.onCompleted: MarketsService.subscribe()
     Component.onDestruction: MarketsService.release()
 
     readonly property var lead: MarketsService.lead
 
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
+    ModuleCard {
+        id: card
 
-    Component {
-        id: detail
+        reading: false
 
-        ModuleCard {
-            title: root.lead ? root.lead.name : Tr.t("Markets")
-            subtitle: {
-                if (!root.lead)
-                    return MarketsService.pairs.length === 0 ? Tr.t("Nothing on the list") : Tr.t("No prices")
-                const parts = [`${root.lead.base}/${root.lead.quote}`,
-                               MarketsService.change(root.lead)]
-                if (MarketsService.age !== "")
-                    parts.push(MarketsService.age)
-                return parts.join(" · ")
-            }
-            figure: root.lead ? MarketsService.price(root.lead) : ""
+        Rise {
+            order: 1
+            width: parent.width
+            height: Theme.cardReading
 
-            mark: Text {
-                anchors.fill: parent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: MarketsService.glyph(root.lead)
-                font.family: Theme.fontMono
-                font.pixelSize: 28
-                color: MarketsService.tint(root.lead)
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: MarketsService.chartHeight
+            Card {
+                width: parent.width
+                height: parent.height
+                padding: 0
 
                 Sparkline {
-                    anchors.fill: parent
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 14
+                    height: 52
                     values: MarketsService.shape(root.lead)
                     stroke: MarketsService.tint(root.lead)
                     thickness: 2
                 }
 
+                Icon {
+                    id: symbol
+
+                    x: Theme.rowPadding
+                    y: 14
+                    name: MarketsService.glyph(root.lead)
+                    size: Theme.iconLarge
+                    active: true
+                    color: MarketsService.tint(root.lead)
+                }
+
                 Text {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    visible: root.lead !== null
-                    text: root.lead ? root.lead.span : ""
+                    anchors.left: symbol.right
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: symbol.verticalCenter
+                    text: root.lead ? `${root.lead.name} · ${root.lead.base}/${root.lead.quote}`
+                        : MarketsService.pairs.length === 0 ? Tr.t("Nothing on the list") : Tr.t("No prices")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Font.DemiBold
                     color: Theme.textMuted
                 }
+
+                Text {
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.rowPadding
+                    anchors.verticalCenter: symbol.verticalCenter
+                    // Old prices say so in place of the span.
+                    text: MarketsService.age !== "" ? MarketsService.age : root.lead?.span ?? ""
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.textFaint
+                }
+
+                Text {
+                    id: price
+
+                    x: Theme.rowPadding
+                    y: 38
+                    text: root.lead ? MarketsService.price(root.lead) : "—"
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: Theme.fontSizeFigure
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                    color: Theme.text
+                }
+
+                Text {
+                    anchors.left: price.right
+                    anchors.leftMargin: 12
+                    anchors.baseline: price.baseline
+                    text: root.lead ? MarketsService.change(root.lead) : ""
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                    color: MarketsService.tint(root.lead)
+                }
             }
+        }
+
+        CardRows {
+            order: 2
+            visible: MarketsService.others.length > 0
 
             Repeater {
                 model: ScriptModel {
                     values: MarketsService.others
                 }
 
-                RowLayout {
+                JoinedRow {
                     id: line
 
                     required property var modelData
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.cardRow
-                    spacing: 10
-
-                    Text {
-                        Layout.preferredWidth: Theme.cardLabel
-                        text: line.modelData.kind === "currency"
-                            ? `${line.modelData.base}/${line.modelData.quote}` : line.modelData.name
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.text
-                    }
+                    width: parent.width
+                    interactive: false
+                    icon: MarketsService.glyph(line.modelData)
+                    title: line.modelData.kind === "currency"
+                        ? `${line.modelData.base}/${line.modelData.quote}` : line.modelData.name
 
                     Sparkline {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 96
+                        height: 22
                         values: MarketsService.shape(line.modelData)
                         stroke: MarketsService.tint(line.modelData)
                         showDot: false
                     }
 
                     Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 84
+                        horizontalAlignment: Text.AlignRight
                         text: MarketsService.price(line.modelData)
+                        elide: Text.ElideRight
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.fontSizeRegular
                         font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
+                        font.features: ({ "tnum": 1 })
                         color: Theme.text
                     }
 
                     Text {
-                        Layout.preferredWidth: 62
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 62
                         horizontalAlignment: Text.AlignRight
                         text: MarketsService.change(line.modelData)
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLabel
-                        font.features: { "tnum": 1 }
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
                         color: MarketsService.tint(line.modelData)
                     }
                 }

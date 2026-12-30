@@ -8,36 +8,54 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 
-// A title in small capitals, then rows `Theme.detailRowGap` apart; its height
-// is `Theme.detailSection`, which the services declare their pages with.
-ColumnLayout {
+// A heading, `Theme.detailTitle` tall, over joined rows, or over levels with
+// `levels`. Its height is `Theme.detailRows` or `Theme.detailLevels`, which the
+// services declare their pages with. `aside` goes on the heading's right.
+Column {
     id: root
 
     property string title: ""
+    property bool levels: false
+    property alias aside: tail.data
     default property alias rows: list.data
 
-    Layout.fillWidth: true
-    spacing: 0
+    width: parent ? parent.width : 0
 
-    Text {
-        Layout.preferredHeight: Theme.detailTitle
-        verticalAlignment: Text.AlignVCenter
-        text: root.title
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLabel
-        font.weight: Font.DemiBold
-        font.capitalization: Font.AllUppercase
-        color: Theme.textMuted
+    Item {
+        width: parent.width
+        height: Theme.detailTitle
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 6
+            anchors.right: tail.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.title
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+            color: Theme.textMuted
+        }
+
+        Row {
+            id: tail
+
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.panelGap
+        }
     }
 
     Column {
         id: list
 
-        Layout.fillWidth: true
-        spacing: Theme.detailRowGap
+        width: parent.width
+        spacing: root.levels ? Theme.panelGap : Theme.joinGap
     }
 }

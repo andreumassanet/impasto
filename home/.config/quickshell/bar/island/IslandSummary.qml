@@ -39,15 +39,14 @@ Item {
     Component.onDestruction: LyricsService.release()
 
     readonly property string face: ModuleService.glanceFace
-    readonly property var locale: Qt.locale(SettingsService.language)
     readonly property int margin: ModuleService.glanceMargin
     readonly property int square: ModuleService.glanceFaceHeight - 2 * root.margin
 
     // What is in use, each in its fixed colour, as the island marks it.
     readonly property var privacyMarks: [
-        { on: PrivacyService.microphone, glyph: "󰍬", tint: Theme.privacyMicrophone },
-        { on: PrivacyService.cameraOn,   glyph: "󰄀", tint: Theme.privacyCamera },
-        { on: PrivacyService.screen,     glyph: "󰍹", tint: Theme.privacyScreen }
+        { on: PrivacyService.microphone, icon: "mic", tint: Theme.privacyMicrophone },
+        { on: PrivacyService.cameraOn,   icon: "camera", tint: Theme.privacyCamera },
+        { on: PrivacyService.screen,     icon: "monitor", tint: Theme.privacyScreen }
     ].filter(mark => mark.on)
     // The first machine running, and what it is doing.
     readonly property var machine: VmService.running[0] ?? null
@@ -68,8 +67,8 @@ Item {
         ? (LyricsService.currentText !== "" ? LyricsService.currentText : "♪") : ""
 
     // What a mark does at rest, for the square and the chips alike: the
-    // take stops, the machine opens its panel, the rest open their detail
-    // — the music's opens out round its lyrics when it has them.
+    // take stops, the machine opens its panel, the rest open their detail,
+    // the music its player.
     function press(id: string): void {
         if (id === "recorder")
             RecorderService.stop()
@@ -146,15 +145,16 @@ Item {
             visible: root.face === "media" && slot.cover
         }
 
-        Glyph {
+        Icon {
+            anchors.centerIn: parent
             visible: root.face === "media" && !slot.cover
-            text: "󰎇"
-            font.pixelSize: Math.round(slot.width * 0.78)
+            name: "music"
+            size: Math.round(slot.width * 0.66)
+            active: true
         }
 
         RingIndicator {
             anchors.fill: parent
-            anchors.margins: 6
             visible: root.face === "timer"
             thickness: 10
             progress: TimerService.progress
@@ -162,17 +162,15 @@ Item {
             fillColor: TimerService.tint
         }
 
-        // The dot, and a faint ring round it for the room it would fill.
+        // The dot, on a faint disc of its own colour.
         Rectangle {
             anchors.centerIn: parent
             visible: root.face === "recorder"
             width: Math.round(slot.width * 0.86)
             height: width
             radius: width / 2
-            color: "transparent"
-            border.width: 3
-            border.color: Theme.indicatorBad
-            opacity: 0.35
+            color: Theme.indicatorBad
+            opacity: 0.22
         }
 
         Rectangle {
@@ -184,23 +182,17 @@ Item {
             color: Theme.indicatorBad
         }
 
-        Glyph {
+        Icon {
+            anchors.centerIn: parent
             visible: root.face === "machine"
-            text: VmService.mark(root.machine?.os ?? "")
-            font.pixelSize: Math.round(slot.width * 0.82)
+            name: VmService.mark(root.machine?.os ?? "")
+            size: Math.round(slot.width * 0.7)
         }
 
-        Glyph {
+        WeatherArt {
             visible: root.face === "weather"
-            text: WeatherService.glyph
-            font.pixelSize: Math.round(slot.width * 0.86)
-            color: weatherArt.shown ? "transparent" : Theme.text
-
-            WeatherArt {
-                id: weatherArt
-
-                name: WeatherService.icon
-            }
+            size: Math.round(slot.width * 0.8)
+            name: WeatherService.icon !== "" ? WeatherService.icon : "overcast"
         }
 
         Row {
@@ -211,13 +203,13 @@ Item {
             Repeater {
                 model: root.privacyMarks
 
-                Text {
+                Icon {
                     required property var modelData
 
-                    text: modelData.glyph
-                    font.family: Theme.fontMono
-                    font.pixelSize: Math.round(slot.width
-                        * (root.privacyMarks.length > 2 ? 0.34 : root.privacyMarks.length > 1 ? 0.48 : 0.72))
+                    name: modelData.icon
+                    size: Math.round(slot.width
+                        * (root.privacyMarks.length > 2 ? 0.3 : root.privacyMarks.length > 1 ? 0.44 : 0.64))
+                    active: true
                     color: modelData.tint
                 }
             }
@@ -238,8 +230,8 @@ Item {
             text: root.title(root.face)
             elide: Text.ElideRight
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Font.Bold
+            font.pixelSize: Theme.fontSizeLarge
+            font.weight: Font.DemiBold
             color: Theme.text
         }
 
@@ -253,8 +245,9 @@ Item {
             elide: Text.ElideRight
             wrapMode: root.lyric !== "" ? Text.Wrap : Text.NoWrap
             maximumLineCount: 2
-            font.family: root.face === "timer" ? Theme.fontMono : Theme.fontFamily
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
+            font.features: ({ "tnum": 1 })
             color: root.lyric !== "" ? Theme.text : Theme.textMuted
 
             onTextChanged: {
@@ -262,14 +255,12 @@ Item {
                     turn.restart()
             }
 
-            NumberAnimation {
+            Fade {
                 id: turn
                 target: line
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.durationMedium
-                easing.type: Theme.easing
             }
         }
 
@@ -285,78 +276,83 @@ Item {
             visible: ["media", "timer", "machine", "recorder"].includes(root.face)
             spacing: 8
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "media"
-                glyph: "󰒮"
-                size: 17
-                live: MediaService.canPrevious
-                onPressed: MediaService.previous()
+                icon: "prev"
+                available: MediaService.canPrevious
+                onClicked: MediaService.previous()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "media"
-                glyph: MediaService.playing ? "󰏤" : "󰐊"
-                size: 22
-                live: MediaService.canToggle
-                onPressed: MediaService.toggle()
+                icon: MediaService.playing ? "pause" : "play"
+                active: true
+                available: MediaService.canToggle
+                onClicked: MediaService.toggle()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "media"
-                glyph: "󰒭"
-                size: 17
-                live: MediaService.canNext
-                onPressed: MediaService.next()
+                icon: "next"
+                available: MediaService.canNext
+                onClicked: MediaService.next()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "timer"
-                glyph: "󰑐"
-                size: 17
-                onPressed: TimerService.restart()
+                icon: "restart"
+                onClicked: TimerService.restart()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "timer"
-                glyph: TimerService.paused ? "󰐊" : "󰏤"
-                size: 22
-                onPressed: TimerService.toggle()
+                icon: TimerService.paused ? "play" : "pause"
+                active: true
+                onClicked: TimerService.toggle()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "timer"
-                glyph: "󰅖"
-                size: 17
-                onPressed: TimerService.cancel()
+                icon: "close"
+                onClicked: TimerService.cancel()
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "machine"
-                glyph: "󰍹"
-                size: 17
-                onPressed: VmService.open(root.machine?.name ?? "")
+                icon: "monitor"
+                onClicked: VmService.open(root.machine?.name ?? "")
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "machine"
-                glyph: root.machine?.paused ? "󰐊" : "󰏤"
-                size: 22
-                onPressed: root.machine?.paused ? VmService.resume(root.machine.name)
+                icon: root.machine?.paused ? "play" : "pause"
+                active: true
+                onClicked: root.machine?.paused ? VmService.resume(root.machine.name)
                                                 : VmService.pause(root.machine?.name ?? "")
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "machine"
-                glyph: "󰐥"
-                size: 17
-                onPressed: VmService.stop(root.machine?.name ?? "")
+                icon: "power"
+                onClicked: VmService.stop(root.machine?.name ?? "")
             }
 
-            Control {
+            RoundButton {
+                size: 36
                 visible: root.face === "recorder"
-                glyph: "󰓛"
-                size: 22
-                onPressed: RecorderService.stop()
+                icon: "stop"
+                active: true
+                fill: Theme.indicatorBad
+                onClicked: RecorderService.stop()
             }
         }
     }
@@ -410,29 +406,28 @@ Item {
                     return shown
                 }
                 readonly property bool today: day.index === 2
-                readonly property string name: root.locale.toString(day.date, "ddd")
-                    .replace(".", "").toUpperCase()
+                readonly property string name: Tr.date(day.date, "ddd")
+                    .replace(".", "")
 
                 spacing: 4
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: day.today ? day.name : day.name.charAt(0)
+                    text: day.today ? day.name.charAt(0).toUpperCase() + day.name.slice(1)
+                        : day.name.charAt(0).toUpperCase()
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    font.weight: Font.Bold
-                    color: day.today ? Theme.accent : Theme.textMuted
-                    opacity: day.today ? 1 : 0.7
+                    font.weight: Font.DemiBold
+                    color: day.today ? Theme.accentInk : Theme.textFaint
                 }
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: day.date.getDate()
-                    font.family: Theme.fontFamily
-                    font.pixelSize: day.today ? 34 : 22
-                    font.weight: day.today ? Font.Black : Font.DemiBold
-                    color: day.today ? Theme.text : Theme.textMuted
-                    opacity: day.today ? 1 : 0.55
+                    font.family: Theme.fontDisplay
+                    font.pixelSize: day.today ? Theme.fontSizeFigure : Theme.fontSizeTitle
+                    font.weight: Font.DemiBold
+                    color: day.today ? Theme.text : Theme.textFaint
                 }
             }
         }
@@ -496,12 +491,12 @@ Item {
                             Repeater {
                                 model: root.privacyMarks
 
-                                Text {
+                                Icon {
                                     required property var modelData
 
-                                    text: modelData.glyph
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: Theme.fontSizeMedium
+                                    name: modelData.icon
+                                    size: Theme.iconBar
+                                    active: true
                                     color: modelData.tint
                                 }
                             }
@@ -510,21 +505,19 @@ Item {
                         RingIndicator {
                             anchors.centerIn: parent
                             visible: chip.modelData === "timer"
-                            width: 16
-                            height: 16
-                            thickness: 2
+                            width: Theme.iconBar
+                            height: Theme.iconBar
+                            thickness: 2.5
                             progress: TimerService.progress
                             trackColor: Theme.indicatorDim
                             fillColor: TimerService.tint
                         }
 
-                        Text {
+                        Icon {
                             anchors.centerIn: parent
                             visible: chip.modelData === "machine"
-                            text: VmService.mark(root.machine?.os ?? "")
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.fontSizeMedium
-                            color: Theme.text
+                            name: VmService.mark(root.machine?.os ?? "")
+                            size: Theme.iconBar
                         }
                     }
 
@@ -548,9 +541,9 @@ Item {
                         elide: Text.ElideRight
                         text: chip.modelData === "recorder" ? RecorderService.display
                             : root.value(chip.modelData)
-                        font.family: chip.modelData === "recorder" || chip.modelData === "timer"
-                            ? Theme.fontMono : Theme.fontFamily
+                        font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeRegular
+                        font.features: ({ "tnum": 1 })
                         color: Theme.textMuted
                     }
                 }
@@ -560,15 +553,7 @@ Item {
 
     // ── PIECES ──────────────────────────────────────────────────────────────
 
-    // A mark drawn in the square at the size it is given.
-    component Glyph: Text {
-        anchors.centerIn: parent
-        font.family: Theme.fontMono
-        color: Theme.text
-    }
-
-    // The time in the heaviest weight, the day and the date under it in
-    // capitals.
+    // The time large, the day and the date under it.
     component Clock: Column {
         id: face
 
@@ -576,81 +561,31 @@ Item {
         property bool dated: true
 
         // Its own width, since its lines hang from its right edge.
-        width: Math.max(hour.implicitWidth, face.dated ? weekday.implicitWidth : 0,
-                        face.dated ? date.implicitWidth : 0)
-        spacing: -6
+        width: Math.max(hour.implicitWidth, face.dated ? date.implicitWidth : 0)
+        spacing: -4
 
         Text {
             id: hour
             anchors.right: parent.right
             text: Tr.date(clock.date, SettingsService.clockFormat)
-            font.family: Theme.fontFamily
-            font.pixelSize: 62
-            font.weight: Font.Black
-            color: Theme.text
-        }
-
-        Text {
-            id: weekday
-            visible: face.dated
-            anchors.right: parent.right
-            text: root.locale.toString(clock.date, "dddd").toUpperCase()
-            font.family: Theme.fontFamily
-            font.pixelSize: 20
-            font.weight: Font.Black
+            font.family: Theme.fontDisplay
+            font.pixelSize: Theme.fontSizeDisplay
+            font.weight: Font.DemiBold
             color: Theme.text
         }
 
         Text {
             id: date
+
+            readonly property string words: Tr.date(clock.date, "dddd d MMMM")
+
             visible: face.dated
             anchors.right: parent.right
-            text: root.locale.toString(clock.date, "d MMMM").toUpperCase()
+            text: date.words.charAt(0).toUpperCase() + date.words.slice(1)
             font.family: Theme.fontFamily
-            font.pixelSize: 15
-            font.weight: Font.Black
+            font.pixelSize: Theme.fontSizeMedium
+            font.weight: Font.Medium
             color: Theme.textMuted
-        }
-    }
-
-    // A player control: its glyph, lit under the pointer.
-    component Control: Item {
-        id: control
-
-        property string glyph: ""
-        property int size: 20
-        property bool live: true
-        signal pressed()
-
-        width: control.size + 16
-        height: width
-        opacity: control.live ? 1 : 0.35
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: Theme.surfaceHoverIn(QsWindow.window)
-            opacity: mouse.containsMouse && control.live ? 1 : 0
-
-            Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-        }
-
-        Text {
-            anchors.centerIn: parent
-            text: control.glyph
-            font.family: Theme.fontMono
-            font.pixelSize: control.size
-            color: Theme.text
-        }
-
-        MouseArea {
-            id: mouse
-
-            anchors.fill: parent
-            enabled: control.live
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: control.pressed()
         }
     }
 }

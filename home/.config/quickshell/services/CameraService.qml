@@ -25,8 +25,11 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/camera.py")
 
     // Declared for the island, which is sized before the panel exists.
-    readonly property int panelWidth: 820
-    readonly property int panelHeight: 517
+    readonly property int panelWidth: Theme.panelWide
+    // A line over the picture while there is a virtual camera to switch, or
+    // something wrong to say.
+    readonly property bool headed: root.ready || root.error !== ""
+    readonly property int panelHeight: 472 - (root.headed ? 0 : Theme.panelHeader + Theme.panelGap)
 
     // What `status` found: whether the effects can run, and what is missing.
     property bool ready: false
@@ -36,8 +39,6 @@ Singleton {
     // What the server last said.
     property string state: "off"
     property var readers: []
-    property real fps: 0
-    property int faces: -1
     property string error: ""
 
     // Who sees the camera besides the panel's own preview.
@@ -65,6 +66,7 @@ Singleton {
         { id: "peace",      gesture: "✌️", label: "Peace" },
         { id: "horns",      gesture: "🤘", label: "Horns" },
         { id: "ok",         gesture: "👌", label: "OK" },
+        { id: "palm",       gesture: "🖐️", label: "High five" },
         { id: "middle",     gesture: "🖕", label: "Middle finger" }
     ]
 
@@ -194,19 +196,11 @@ Singleton {
             root.state = said.state
             if (said.state !== "error")
                 root.error = ""
-            if (said.state !== "live") {
-                root.fps = 0
-                root.faces = -1
-            }
         }
         if (said.readers !== undefined)
             root.readers = said.readers
         if (said.error !== undefined)
             root.error = said.error
-        if (said.fps !== undefined) {
-            root.fps = said.fps
-            root.faces = said.faces ?? -1
-        }
     }
 
     // ── PHOTO ───────────────────────────────────────────────────────────────
@@ -228,10 +222,10 @@ Singleton {
                     reply = JSON.parse(text)
                 } catch (error) {}
                 if (reply.saved) {
-                    OsdService.requested("󰄀", reply.copied ? Tr.t("Photo saved and copied") : Tr.t("Photo saved"), -1)
+                    OsdService.requested("camera", reply.copied ? Tr.t("Photo saved and copied") : Tr.t("Photo saved"), -1)
                     root.snapped(true)
                 } else {
-                    OsdService.requested("󰀦", reply.error ?? Tr.t("No photo was taken"), -1)
+                    OsdService.requested("alert", reply.error ?? Tr.t("No photo was taken"), -1)
                     root.snapped(false)
                 }
             }

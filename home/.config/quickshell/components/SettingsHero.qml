@@ -12,30 +12,62 @@ import QtQuick.Layouts
 
 import "../theme"
 
-// Settings page header: mark and name, left-aligned, a step larger than the
-// group headings.
+// Every settings page's header: its mark, its name, one plain sentence, and
+// the window's buttons at the end.
 RowLayout {
     id: root
 
     property string icon: ""
     property string title: ""
+    property string detail: ""
 
-    spacing: 10
+    default property alias buttons: tail.data
 
-    Text {
-        Layout.leftMargin: 4
-        text: root.icon
-        font.family: Theme.fontMono
-        font.pixelSize: 17
-        color: Theme.accent
+    spacing: 14
+
+    Rectangle {
+        implicitWidth: 48
+        implicitHeight: 48
+        radius: 16
+        color: Theme.accentFill
+
+        Icon {
+            anchors.centerIn: parent
+            name: root.icon
+            size: 26
+            active: true
+            color: Theme.accentOn
+        }
     }
 
-    Text {
+    ColumnLayout {
         Layout.fillWidth: true
-        text: root.title
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLarge
-        font.weight: Font.DemiBold
-        color: Theme.text
+        spacing: 0
+
+        Text {
+            Layout.fillWidth: true
+            text: root.title
+            elide: Text.ElideRight
+            font.family: Theme.fontDisplay
+            font.pixelSize: Theme.fontSizeTitle
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: root.detail
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.textMuted
+        }
+    }
+
+    Row {
+        id: tail
+
+        Layout.alignment: Qt.AlignVCenter
+        spacing: 6
     }
 }

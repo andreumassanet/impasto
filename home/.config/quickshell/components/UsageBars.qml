@@ -24,7 +24,7 @@ Item {
     property real ceiling: 0
     property real average: 0
     property real gap: 3
-    property color accent: Theme.accent
+    property color accent: Theme.accentInk
     property color ink: Theme.text
     property color track: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.06)
 

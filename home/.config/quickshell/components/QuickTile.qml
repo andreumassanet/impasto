@@ -9,14 +9,11 @@
 
 import QtQuick
 import Quickshell
-import QtQuick.Layouts
 
 import "../theme"
-import "../services"
 
 // A toggle that states what it is doing ("Bluetooth · WH-1000XM4", not
-// "On"). The on state shows on the icon badge; filling the whole tile would
-// turn a panel of toggles into blocks of accent.
+// "On"): its button paints in and the tile takes the accent's tint.
 Rectangle {
     id: root
 
@@ -26,127 +23,83 @@ Rectangle {
     property bool active: false
     property bool available: true
 
-    // Tiles with a detail view get a chevron that opens it; the rest of the
-    // tile still toggles.
+    // Tiles with a detail view get a chevron, and open it from anywhere on
+    // the tile but the button, which is what toggles.
     property bool expandable: false
-    // An expandable tile opens its menu from anywhere on it but the icon,
-    // which is what toggles.
-    readonly property bool labelOpens: root.expandable
 
     signal toggled()
     signal expanded()
 
     radius: Theme.radiusMedium
-    opacity: root.available ? 1 : 0.45
-
-    color: mouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-    border.color: root.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-    border.width: 1
+    opacity: root.available ? 1 : Theme.disabled
+    color: root.active ? Theme.accentTint
+        : mouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-
-    // Above the tile-wide click area, so the icon's own area under it takes
-    // the icon's clicks; the texts take none, and a click on them falls through.
-    RowLayout {
-        z: 1
-        anchors.fill: parent
-        anchors.margins: 12
-        spacing: 11
-
-        Rectangle {
-            Layout.preferredWidth: 34
-            Layout.preferredHeight: 34
-            Layout.alignment: Qt.AlignVCenter
-            radius: width / 2
-            color: root.active ? Theme.accent : Theme.surfaceHoverIn(QsWindow.window)
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: root.available && root.labelOpens
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggled()
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: root.icon
-                font.family: Theme.fontMono
-                font.pixelSize: 16
-                color: root.active ? Theme.accentText : Theme.textMuted
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 1
-            // Room for the chevron, which sits above this row rather than in
-            // the layout so it can have its own hit area.
-            Layout.rightMargin: root.expandable ? 16 : 0
-
-            Text {
-                Layout.fillWidth: true
-                text: root.label
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: root.detail
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLabel
-                color: root.active ? Theme.accent : Theme.textMuted
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-            }
-        }
-    }
+    Behavior on opacity { Fade {} }
 
     MouseArea {
         id: mouse
+
         anchors.fill: parent
         hoverEnabled: true
         enabled: root.available
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.labelOpens ? root.expanded() : root.toggled()
+        onClicked: root.expandable ? root.expanded() : root.toggled()
     }
 
-    // Declared last so it sits above the tile's own mouse area.
-    Item {
+    RoundButton {
+        id: badge
+
+        anchors.left: parent.left
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        size: Theme.controlHeight
+        icon: root.icon
+        active: root.active
+        ground: Theme.surfaceHoverIn(QsWindow.window)
+        onClicked: if (root.available) root.toggled()
+    }
+
+    Column {
+        anchors.left: badge.right
+        anchors.leftMargin: 11
         anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 28
-        visible: root.expandable
+        anchors.rightMargin: chevron.visible ? 30 : 10
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 1
 
         Text {
-            anchors.centerIn: parent
-            text: "󰅂"
-            font.family: Theme.fontMono
-            font.pixelSize: 13
-            color: chevron.containsMouse ? Theme.accent : Theme.textMuted
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            width: parent.width
+            text: root.label
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+            color: Theme.text
         }
 
-        MouseArea {
-            id: chevron
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: root.available
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.expanded()
+        Text {
+            width: parent.width
+            visible: text !== ""
+            text: root.detail
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeLabel
+            color: root.active ? Theme.accentInk : Theme.textMuted
         }
+    }
+
+    // Only where the words leave it room; the tile opens the same without.
+    Icon {
+        id: chevron
+
+        visible: root.expandable && root.width >= 190
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        name: "right"
+        size: Theme.iconSmall
+        color: root.active ? Theme.accentInk : Theme.textMuted
     }
 }

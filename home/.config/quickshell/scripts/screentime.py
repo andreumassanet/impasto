@@ -298,38 +298,22 @@ def report(view, day):
     since = first_day()
     start, end = period(view, day)
 
-    days, classes, notifications = [], {}, {}
-    heat = [[0] * 24 for _ in range(7)]
-    chart, longest, unlocks = [], None, 0
-    counted = 0
+    chart, classes = [], {}
+    total = first = unlocks = notifications = counted = 0
     for date in dates(start, end):
         spans, opened, notes = read_day(date)
-        hours = by_hour(spans)
-        total = sum(e - s for s, e, _ in spans)
         if since and since <= date <= today:
             counted += 1
+        first = first or (round(spans[0][0]) if spans else 0)
         unlocks += len(opened)
-        for app in notes:
-            add(notifications, app, 1)
+        notifications += len(notes)
         per_class = {}
         for s, e, window in spans:
             add(per_class, window, e - s)
             add(classes, window, e - s)
-        for hour, table in enumerate(hours):
-            heat[date.weekday()][hour] += sum(table.values())
-        for session in sessions(spans):
-            if longest is None or session[1] - session[0] > longest[1] - longest[0]:
-                longest = session
-        days.append({
-            "date": date.isoformat(),
-            "total": round(total),
-            "unlocks": len(opened),
-            "notifications": len(notes),
-            "first": round(spans[0][0]) if spans else 0,
-        })
+        total += round(sum(per_class.values()))
         chart.append({k: round(v) for k, v in per_class.items()})
 
-    total = sum(d["total"] for d in days)
     names = {window: steam_name(window) for window in classes}
     reply = {
         "view": view,
@@ -341,18 +325,14 @@ def report(view, day):
         "total": total,
         "average": round(total / counted) if counted else 0,
         "classes": {k: round(v) for k, v in classes.items()},
-        "notifications": notifications,
         "names": {window: name for window, name in names.items() if name},
+        "first": first,
         "unlocks": unlocks,
-        "days": days,
-        "longest": {"seconds": round(longest[1] - longest[0]), "class": longest[2],
-                    "start": round(longest[0])} if longest else None,
+        "notifications": notifications,
+        # Daily averages, so a month under way is not set against a whole one.
+        "previousAverage": round(average_of(*previous(view, start), since, today)),
     }
 
-    before = previous(view, start)
-    reply["previous"] = round(total_of(*before))
-    # Daily averages, so a month under way is not set against a whole one.
-    reply["previousAverage"] = round(average_of(*before, since, today))
     if view == "day":
         spans = read_day(day)[0]
         reply["chart"] = [{k: round(v) for k, v in h.items()} for h in by_hour(spans)]
@@ -363,7 +343,6 @@ def report(view, day):
         reply["baseline"] = round(sum(total_of(d, d) for d in week) / len(week)) if week else 0
     else:
         reply["chart"] = chart
-        reply["heat"] = [[round(v) for v in row] for row in heat]
     return reply
 
 

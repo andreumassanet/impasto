@@ -8,42 +8,50 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
 // Opened from the power tile, whose press goes between balanced and the last
-// other profile picked: here every profile the daemon offers, the night
-// light's presets in shape. Sizes are `SystemService`'s.
-ColumnLayout {
+// other profile picked: here every profile the daemon offers. Sizes are
+// `SystemService`'s.
+DetailPage {
     id: root
 
-    signal back()
+    readonly property var notes: ({
+        "power-saver": Tr.t("Quieter, and longer on the battery"),
+        "balanced": Tr.t("The machine decides"),
+        "performance": Tr.t("As fast as it goes")
+    })
 
-    spacing: Theme.detailGap
+    title: Tr.t("Power")
+    detail: Tr.t(SystemService.powerLabel)
 
-    DetailHeading {
-        title: Tr.t("Power")
-        detail: Tr.t(SystemService.powerLabel)
-        onBack: root.back()
-    }
+    Rise {
+        order: 1
+        width: parent.width
 
-    DetailSection {
-        title: Tr.t("Profile")
+        Column {
+            width: parent.width
+            spacing: Theme.joinGap
 
-        Repeater {
-            model: SystemService.powerProfiles
+            Repeater {
+                model: SystemService.powerProfiles
 
-            DetailChoice {
-                required property var modelData
+                ChoiceRow {
+                    required property var modelData
+                    required property int index
 
-                text: `${modelData.icon}   ${Tr.t(modelData.label)}`
-                chosen: SystemService.powerProfile === modelData.id
-                onPicked: SystemService.setPowerProfile(modelData.id)
+                    place: index
+                    count: SystemService.powerProfiles.length
+                    icon: modelData.icon
+                    title: Tr.t(modelData.label)
+                    detail: root.notes[modelData.id] ?? ""
+                    active: SystemService.powerProfile === modelData.id
+                    onClicked: SystemService.setPowerProfile(modelData.id)
+                }
             }
         }
     }
-
-    Item { Layout.fillHeight: true }
 }

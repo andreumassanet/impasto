@@ -8,49 +8,90 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
-// Opened from the control centre's brightness when more than one screen can
-// be dimmed: a level for each, named, as the sound page is laid out. The
-// slider in the control centre sets the focused screen. Sizes are
-// `BrightnessService`'s.
-ColumnLayout {
-    id: root
-
-    signal back()
-
-    spacing: Theme.detailGap
+// The screen's page, from the control centre's brightness and night light or
+// the bar's module: a level for each screen that can be dimmed, named when
+// there are several, then the night light with its switch, its warmth and four
+// warmths to pick with one press. Sizes are `BrightnessService`'s.
+DetailPage {
+    title: Tr.t("Screen")
+    detail: BrightnessService.several
+        ? Tr.t("%1 screens").arg(BrightnessService.dimmable.length) : ""
 
     Component.onCompleted: BrightnessService.refresh()
 
-    DetailHeading {
-        title: Tr.t("Brightness")
-        detail: Tr.t("%1 screens").arg(BrightnessService.dimmable.length)
-        onBack: root.back()
-    }
+    Rise {
+        order: 1
+        width: parent.width
+        visible: BrightnessService.dimmable.length > 0
 
-    DetailSection {
-        title: Tr.t("Screens")
+        Column {
+            width: parent.width
+            spacing: Theme.panelGap
 
-        Repeater {
-            model: BrightnessService.dimmable
+            Repeater {
+                model: BrightnessService.dimmable
 
-            LevelRow {
-                id: screen
+                SliderRow {
+                    id: screen
 
-                required property var modelData
+                    required property var modelData
 
-                glyph: screen.modelData.icon
-                name: screen.modelData.title
-                value: screen.modelData.slider
-                from: BrightnessService.sliderMinimum
-                onMoved: value => screen.modelData.setSlider(value)
+                    width: parent.width
+                    height: Theme.centreLevel
+                    icon: screen.modelData.icon
+                    label: BrightnessService.several ? screen.modelData.title : ""
+                    value: screen.modelData.slider
+                    from: BrightnessService.sliderMinimum
+                    onMoved: value => screen.modelData.setSlider(value)
+                }
             }
         }
     }
 
-    Item { Layout.fillHeight: true }
+    // The warmest at the left, nearly daylight at the right.
+    Rise {
+        order: 2
+        width: parent.width
+        visible: SunsetService.available
+
+        DetailSection {
+            title: Tr.t("Night light")
+            levels: true
+
+            aside: ToggleSwitch {
+                checked: SunsetService.on
+                onToggled: SunsetService.toggle()
+            }
+
+            SliderRow {
+                width: parent.width
+                height: Theme.centreLevel
+                icon: SunsetService.icon
+                label: Tr.t("Warmth")
+                unit: " K"
+                from: SunsetService.warmest
+                to: SunsetService.coolest
+                value: SunsetService.temperature
+                dimmed: !SunsetService.on
+                onMoved: value => SunsetService.setTemperature(value)
+                iconActs: true
+                onIconClicked: SunsetService.toggle()
+            }
+
+            SegmentedControl {
+                width: parent.width
+                stretch: true
+                onCard: false
+                options: SunsetService.presets.map(preset =>
+                    ({ id: String(preset.kelvin), label: Tr.t(preset.label) }))
+                current: String(SunsetService.temperature)
+                onSelected: id => SunsetService.setTemperature(Number(id))
+            }
+        }
+    }
 }

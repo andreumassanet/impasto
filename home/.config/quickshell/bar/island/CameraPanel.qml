@@ -11,7 +11,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Layouts
 import QtMultimedia
 import Quickshell
 import Quickshell.Widgets
@@ -23,12 +22,14 @@ import "../../components"
 // What the virtual camera sends, read back from it as any call would, so the
 // preview is the picture the others get. Beside it the gestures that set off
 // a reaction; under it the effects, one at a time.
-ColumnLayout {
+Item {
     id: root
 
     signal closed()
 
-    spacing: 14
+    // At the declared size, not the island's, which is still growing.
+    readonly property int roomWidth: CameraService.panelWidth - 2 * Theme.panelPadding
+    readonly property int headingHeight: 32
 
     readonly property bool live: CameraService.ready && CameraService.enabled
 
@@ -37,8 +38,17 @@ ColumnLayout {
         root.forceActiveFocus()
     }
 
-    Keys.onLeftPressed: strip.step(-1)
-    Keys.onRightPressed: strip.step(1)
+    readonly property int chosen: Math.max(0,
+        CameraService.effects.findIndex(entry => entry.id === CameraService.effect))
+
+    function pick(index: int): void {
+        const entry = CameraService.effects[Math.max(0, Math.min(CameraService.effects.length - 1, index))]
+        if (entry.id !== CameraService.effect)
+            SettingsService.set("cameraEffect", entry.id)
+    }
+
+    Keys.onLeftPressed: root.pick(root.chosen - 1)
+    Keys.onRightPressed: root.pick(root.chosen + 1)
 
     // One effect on the sample portrait, drawn once: the colour ones graded
     // in the palette, the blur behind the cut-out person, centre stage
@@ -68,7 +78,7 @@ ColumnLayout {
             saturation: sample.effect === "mono" ? -1 : sample.effect === "palette" ? -0.6 : 0
             contrast: sample.effect === "mono" ? 0.15 : 0
             colorization: sample.effect === "palette" ? 0.45 : sample.effect === "warm" ? 0.25 : 0
-            colorizationColor: sample.effect === "warm" ? Theme.yellow : Theme.accent
+            colorizationColor: sample.effect === "warm" ? Theme.yellow : Theme.accentFill
             blurEnabled: sample.effect === "blur"
             blur: 1
             blurMax: 32
@@ -117,7 +127,7 @@ ColumnLayout {
         implicitWidth: row.implicitWidth + 24
         implicitHeight: 26
         radius: height / 2
-        color: Theme.island
+        color: Theme.scrim
 
         Row {
             id: row
@@ -138,28 +148,79 @@ ColumnLayout {
                 text: pill.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
-                font.weight: pill.lit ? Font.Bold : Font.Normal
-                color: pill.lit ? Theme.text : Theme.textMuted
+                font.weight: pill.lit ? Font.DemiBold : Font.Medium
+                font.features: ({ "tnum": 1 })
+                color: Theme.scrimText
             }
         }
     }
 
-    // ── PREVIEW AND REACTIONS ───────────────────────────────────────────────
+    component Heading: Text {
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+        font.weight: Font.DemiBold
+        color: Theme.textMuted
+    }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 14
+    // ── HEADING ─────────────────────────────────────────────────────────────
+
+    // Who has it, or how to use it, and the switch for the device itself.
+    Rise {
+        id: banner
+
+        order: 0
+        visible: CameraService.headed
+        y: Theme.panelTop - Theme.panelPadding
+        width: root.roomWidth
+        height: Theme.panelHeader
+
+        PanelNote {
+            anchors.fill: parent
+            alert: root.live ? CameraService.error : ""
+            note: !root.live || CameraService.error !== "" ? ""
+                : CameraService.others.length > 0
+                  ? `${Tr.t("In use by")} ${CameraService.others.map(name => name.charAt(0).toUpperCase() + name.slice(1)).join(", ")}`
+                : `${Tr.t("Pick")} “impasto camera” ${Tr.t("in any call")}`
+
+            Row {
+                visible: CameraService.ready
+                rightPadding: 6
+                spacing: 12
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Tr.t("Virtual camera")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    font.weight: Font.Medium
+                    color: Theme.text
+                }
+
+                ToggleSwitch {
+                    anchors.verticalCenter: parent.verticalCenter
+                    checked: CameraService.enabled
+                    onToggled: checked => SettingsService.set("cameraEnabled", checked)
+                }
+            }
+        }
+    }
+
+    // ── PREVIEW ─────────────────────────────────────────────────────────────
+
+    Rise {
+        id: middle
+
+        order: 1
+        y: banner.y + (banner.visible ? banner.height + Theme.panelGap : 0)
+        width: 448
+        height: 252
 
         ClippingRectangle {
             id: preview
 
-            Layout.preferredWidth: 480
-            Layout.preferredHeight: 270
+            anchors.fill: parent
             radius: Theme.radiusMedium
             color: Theme.surfaceIn(QsWindow.window)
-            border.color: Theme.borderIn(QsWindow.window)
-            border.width: 1
-            contentUnderBorder: true
 
             MediaDevices { id: media }
 
@@ -171,10 +232,22 @@ ColumnLayout {
 
                 sourceComponent: Item {
                     CaptureSession {
+                        // A Camera with no device given takes the default one,
+                        // the real webcam: it only runs once its device is
+                        // the virtual one.
                         camera: Camera {
-                            cameraDevice: media.videoInputs.find(
-                                device => device.description === "impasto camera") ?? null
-                            active: cameraDevice !== null
+                            id: lens
+
+                            readonly property var found: media.videoInputs.find(
+                                device => device.description === "impasto camera")
+
+                            Binding on cameraDevice {
+                                when: lens.found !== undefined
+                                value: lens.found
+                                restoreMode: Binding.RestoreNone
+                            }
+
+                            active: lens.cameraDevice.description === "impasto camera"
                         }
                         videoOutput: output
                     }
@@ -240,237 +313,201 @@ ColumnLayout {
             }
 
             // The shutter: the picture as the preview shows it, saved and copied.
-            Rectangle {
-                id: shutter
-
+            RoundButton {
                 anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
                 visible: root.live && CameraService.state === "live"
-                width: 46
-                height: 46
-                radius: width / 2
-                color: "transparent"
-                border.width: 3
-                border.color: Theme.text
-                opacity: CameraService.snapping ? 0.5 : 1
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: press.pressed ? 30 : 36
-                    height: width
-                    radius: width / 2
-                    color: Theme.text
-
-                    Behavior on width { NumberAnimation { duration: Theme.durationFast } }
+                size: 48
+                icon: "camera"
+                active: true
+                fill: Theme.scrimText
+                iconColor: Theme.island
+                available: !CameraService.snapping
+                onClicked: {
+                    flashing.restart()
+                    CameraService.snap()
                 }
-
-                MouseArea {
-                    id: press
-
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        flashing.restart()
-                        CameraService.snap()
-                    }
-                }
-            }
-
-            Pill {
-                anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
-                visible: root.live && CameraService.fps > 0
-                label: (CameraService.faces >= 0
-                        ? `${CameraService.faces} ${CameraService.faces === 1 ? Tr.t("face") : Tr.t("faces")} · ` : "")
-                    + `${Math.round(CameraService.fps)} fps`
             }
         }
+    }
 
-        Card {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+    // ── REACTIONS ───────────────────────────────────────────────────────────
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
+    // A tile per gesture, lit while it sets off its reaction.
+    Rise {
+        order: 2
+        x: middle.width + Theme.panelGap
+        y: middle.y
+        width: root.roomWidth - x
+        height: middle.height
 
-                CardHeading {
-                    Layout.preferredHeight: Theme.cardRow + 4
-                    verticalAlignment: Text.AlignTop
-                    text: Tr.t("Reactions")
-                }
+        Heading {
+            x: 6
+            y: 4
+            text: Tr.t("Reactions")
+        }
 
-                // A tile per gesture, lit while it sets off its reaction.
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: 8
-                    columnSpacing: 8
+        Grid {
+            id: reactions
 
-                    Repeater {
-                        model: CameraService.reactions
+            readonly property int lines: Math.ceil(CameraService.reactions.length / 2)
+            readonly property real cellWidth: Math.floor((parent.width - Theme.panelGap) / 2)
+            readonly property real cellHeight:
+                (parent.height - y - (reactions.lines - 1) * Theme.panelGap) / reactions.lines
 
-                        Rectangle {
-                            id: reaction
+            y: root.headingHeight - 6
+            columns: 2
+            spacing: Theme.panelGap
 
-                            required property var modelData
+            Repeater {
+                model: CameraService.reactions
 
-                            readonly property bool on: CameraService.reacting(reaction.modelData.id)
+                Rectangle {
+                    id: reaction
 
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 44
-                            radius: Theme.radiusSmall
-                            color: hover.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
-                                : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
-                            border.width: 1
-                            border.color: reaction.on ? Theme.accent : Theme.borderIn(QsWindow.window)
+                    required property var modelData
 
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                    readonly property bool on: CameraService.reacting(reaction.modelData.id)
 
-                            MouseArea {
-                                id: hover
+                    width: reactions.cellWidth
+                    height: reactions.cellHeight
+                    radius: Theme.radiusMedium
+                    color: reaction.on ? Theme.accentTint
+                        : hover.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                        : Theme.surfaceIn(QsWindow.window)
 
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: CameraService.setReaction(reaction.modelData.id, !reaction.on)
-                            }
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
-                                spacing: 8
+                    MouseArea {
+                        id: hover
 
-                                Text {
-                                    text: reaction.modelData.gesture
-                                    font.pixelSize: 18
-                                    opacity: reaction.on ? 1 : 0.4
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: CameraService.setReaction(reaction.modelData.id, !reaction.on)
+                    }
 
-                                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-                                }
+                    Text {
+                        id: gesture
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: Tr.t(reaction.modelData.label)
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: reaction.on ? Font.DemiBold : Font.Normal
-                                    color: reaction.on ? Theme.text : Theme.textMuted
-                                }
-                            }
-                        }
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: reaction.modelData.gesture
+                        font.pixelSize: Theme.iconMedium
+                        opacity: reaction.on ? 1 : Theme.disabled
+
+                        Behavior on opacity { Fade {} }
+                    }
+
+                    Text {
+                        anchors.left: gesture.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: Tr.t(reaction.modelData.label)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: reaction.on ? Font.DemiBold : Font.Medium
+                        color: reaction.on ? Theme.text : Theme.textMuted
                     }
                 }
-
-                Item { Layout.fillHeight: true }
             }
         }
     }
 
     // ── EFFECTS ─────────────────────────────────────────────────────────────
 
-    Carousel {
-        id: strip
+    // Every effect at once, the one in use ringed.
+    Rise {
+        order: 3
+        y: middle.y + middle.height + Theme.panelGap
+        width: root.roomWidth
+        height: root.headingHeight + strip.height
 
-        Layout.fillWidth: true
-        Layout.preferredHeight: implicitHeight
-        tileWidth: 84
-        tileHeight: 84
-        centreScale: 1.2
-        gap: 10
-        reach: 5
-        model: CameraService.effects
-        // An initial value, so the strip opens on the effect in use rather
-        // than sliding to it.
-        current: Math.max(0, CameraService.effects.findIndex(entry => entry.id === CameraService.effect))
-
-        onCurrentChanged: {
-            const chosen = CameraService.effects[strip.current]
-            if (chosen && chosen.id !== CameraService.effect)
-                SettingsService.set("cameraEffect", chosen.id)
+        Heading {
+            x: 6
+            y: 4
+            text: Tr.t("Effects")
         }
 
-        delegate: CarouselTile {
-            id: tile
+        Row {
+            id: strip
 
-            ClippingRectangle {
-                anchors.fill: parent
-                radius: 24
-                color: Theme.islandSurface
+            readonly property real tile: Math.floor(
+                (parent.width - (CameraService.effects.length - 1) * spacing) / CameraService.effects.length)
 
-                Sample {
-                    anchors.fill: parent
-                    effect: tile.modelData.id
+            y: root.headingHeight - 4
+            spacing: Theme.panelGap
+
+            Repeater {
+                model: CameraService.effects
+
+                Column {
+                    id: effect
+
+                    required property var modelData
+                    required property int index
+
+                    readonly property bool on: effect.index === root.chosen
+
+                    width: strip.tile
+                    spacing: 7
+
+                    Item {
+                        width: strip.tile
+                        height: strip.tile
+                        scale: hold.pressed ? Theme.pressed : 1
+
+                        Behavior on scale { Move { duration: Theme.durationMedium } }
+
+                        // The picture steps in from the ring round it.
+                        ClippingRectangle {
+                            anchors.fill: parent
+                            anchors.margins: effect.on ? 4 : 0
+                            radius: Theme.radiusMedium - anchors.margins
+                            color: Theme.surfaceIn(QsWindow.window)
+
+                            Behavior on anchors.margins { Move { duration: Theme.durationMedium } }
+
+                            Sample {
+                                anchors.fill: parent
+                                effect: effect.modelData.id
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radiusMedium
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Theme.accentInk
+                            opacity: effect.on ? 1 : 0
+
+                            Behavior on opacity { Fade { duration: Theme.durationFast } }
+                        }
+
+                        MouseArea {
+                            id: hold
+
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.pick(effect.index)
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: Tr.t(effect.modelData.label)
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.weight: effect.on ? Font.DemiBold : Font.Medium
+                        color: effect.on ? Theme.accentInk : Theme.textMuted
+                    }
                 }
             }
-
-            // The ring is a plain Rectangle over the picture: the clipping
-            // one's own border is not antialiased once the carousel scales
-            // the centred tile up.
-            Rectangle {
-                anchors.fill: parent
-                radius: 24
-                color: "transparent"
-                border.width: 2
-                border.color: Theme.accent
-                antialiasing: true
-                visible: tile.centred
-            }
-        }
-    }
-
-    Text {
-        Layout.alignment: Qt.AlignHCenter
-        Layout.topMargin: -8
-        text: Tr.t(CameraService.effects[strip.current]?.label ?? "")
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        font.weight: Font.Bold
-        color: Theme.text
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.borderIn(QsWindow.window)
-    }
-
-    // ── STATUS LINE ─────────────────────────────────────────────────────────
-
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        spacing: 12
-
-        Text {
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            text: !CameraService.checked ? ""
-                : !CameraService.ready ? Tr.t("Not set up")
-                : !CameraService.enabled ? Tr.t("Off · no program can use it")
-                : CameraService.error !== "" ? CameraService.error
-                : CameraService.others.length > 0
-                  ? `${Tr.t("In use by")} ${CameraService.others.map(name => name.charAt(0).toUpperCase() + name.slice(1)).join(", ")}`
-                : `${Tr.t("Pick")} “impasto camera” ${Tr.t("in any call")}`
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: CameraService.error !== "" ? Theme.indicatorBad : Theme.textMuted
-        }
-
-        Text {
-            visible: CameraService.ready
-            text: Tr.t("Virtual camera")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.text
-        }
-
-        ToggleSwitch {
-            visible: CameraService.ready
-            checked: CameraService.enabled
-            onToggled: checked => SettingsService.set("cameraEnabled", checked)
         }
     }
 }

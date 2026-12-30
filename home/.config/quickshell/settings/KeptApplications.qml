@@ -10,6 +10,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 
 import "../theme"
 import "../services"
@@ -18,7 +19,7 @@ import "../components"
 // The kept (pinned) applications, one row each, and a row to add one, whose
 // matches open under it as you type. Stored as the dock's pinned list, but
 // the launcher also ranks them first, so the rows stay editable while the
-// dock is off. Sits in a `SettingGroup`'s card.
+// dock is off. Sits in a `SettingGroup`.
 ColumnLayout {
     id: root
 
@@ -41,7 +42,7 @@ ColumnLayout {
     }
 
     Layout.fillWidth: true
-    spacing: 0
+    spacing: Theme.joinGap
 
     SettingBlock {
         visible: DockService.pinnedCount === 0
@@ -64,79 +65,39 @@ ColumnLayout {
             id: kept
 
             required property string modelData
-            required property int index
 
             readonly property var entry: DockService.entryOf(kept.modelData)
-            readonly property string picture: kept.entry && kept.entry.icon
-                ? Theme.appIcon(kept.entry.icon) : ""
 
             Layout.fillWidth: true
-            implicitHeight: 52
+            implicitHeight: Theme.rowTall
 
-            SettingDivider {}
+            SettingGround {}
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 12
+                anchors.leftMargin: Theme.rowPadding
+                anchors.rightMargin: Theme.rowPadding - 6
+                spacing: Theme.rowGap
 
-                Text {
-                    Layout.preferredWidth: 14
-                    text: `${kept.index + 1}`
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
+                AppPicture {
+                    size: 30
+                    icon: kept.entry ? kept.entry.icon : ""
                 }
 
-                Image {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    source: kept.picture
-                    sourceSize: Qt.size(48, 48)
-                    fillMode: Image.PreserveAspectFit
-                    visible: kept.picture !== "" && status === Image.Ready
-                }
-
-                Text {
-                    visible: kept.picture === ""
-                    text: "󰀻"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 18
-                    color: Theme.textMuted
-                }
-
-                ColumnLayout {
+                // An uninstalled entry keeps its place and says so.
+                SettingLabel {
                     Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: kept.entry ? kept.entry.name
-                            : kept.modelData.replace(/\.desktop$/, "")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
-                        color: Theme.text
-                    }
-
-                    // An uninstalled entry keeps its place and says so.
-                    Text {
-                        Layout.fillWidth: true
-                        text: kept.entry ? kept.modelData
-                            : Tr.t("This application is no longer installed")
-                        elide: Text.ElideRight
-                        font.family: kept.entry ? Theme.fontMono : Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: kept.entry ? Theme.textMuted : Theme.yellow
-                    }
+                    label: kept.entry ? kept.entry.name
+                        : kept.modelData.replace(/\.desktop$/, "")
+                    reading: kept.entry ? "" : Tr.t("This application is no longer installed")
+                    alarm: !kept.entry
                 }
 
-                IconButton {
-                    Layout.alignment: Qt.AlignVCenter
-                    icon: "󰅖"
-                    iconSize: 12
+                RoundButton {
+                    icon: "close"
+                    size: Theme.controlSmall
+                    quiet: true
+                    iconColor: Theme.textMuted
                     onClicked: DockService.unpin(kept.modelData)
                 }
             }
@@ -148,140 +109,106 @@ ColumnLayout {
     SettingRow {
         label: Tr.t("Add an application")
 
-        Rectangle {
-            implicitWidth: 300
-            implicitHeight: 30
-            radius: Theme.radiusSmall
-            color: Theme.island
-            border.color: search.activeFocus ? Theme.accent : Theme.islandBorder
-            border.width: 1
+        TextEntry {
+            id: search
 
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            icon: "search"
+            placeholder: Tr.t("Search applications")
+            onAccepted: {
+                if (root.offered.length > 0)
+                    DockService.pin(root.offered[0].id)
+            }
+        }
+    }
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 9
-                anchors.rightMargin: 9
-                spacing: 8
+    SettingBlock {
+        visible: root.offered.length > 0
+        padding: 6
 
-                Text {
-                    text: "󰍉"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 12
-                    color: Theme.textMuted
-                }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(root.offered.length, 6) * 42
+            clip: true
+            model: ScriptModel {
+                values: root.offered
+            }
+            boundsBehavior: Flickable.StopAtBounds
 
-                TextInput {
-                    id: search
+            delegate: Rectangle {
+                id: option
 
-                    Layout.fillWidth: true
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.text
-                    selectByMouse: true
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
-                    clip: true
+                required property var modelData
 
-                    Keys.onEscapePressed: event => {
-                        if (search.text === "") {
-                            event.accepted = false
-                            return
-                        }
-                        search.text = ""
+                width: ListView.view.width
+                height: 42
+                radius: Theme.radiusMedium - 6
+                color: optionMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                    : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
+
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 14
+                    spacing: Theme.rowGap
+
+                    AppPicture {
+                        size: 24
+                        icon: option.modelData.icon ?? ""
                     }
 
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: search.text === ""
-                        text: Tr.t("Search applications")
-                        font: search.font
-                        color: Theme.textMuted
+                        Layout.fillWidth: true
+                        text: option.modelData.name
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeRegular
+                        color: Theme.text
                     }
+
+                    Icon {
+                        visible: optionMouse.containsMouse
+                        name: "plus"
+                        size: Theme.iconSmall
+                        color: Theme.accentInk
+                    }
+                }
+
+                MouseArea {
+                    id: optionMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: DockService.pin(option.modelData.id)
                 }
             }
         }
     }
 
-    ListView {
-        Layout.fillWidth: true
-        Layout.leftMargin: 6
-        Layout.rightMargin: 6
-        Layout.bottomMargin: root.offered.length > 0 ? 6 : 0
-        Layout.preferredHeight: Math.min(root.offered.length, 6) * 34
-        visible: root.offered.length > 0
-        clip: true
-        model: ScriptModel {
-            values: root.offered
+    // The application's own icon, or a plain one where it has none.
+    component AppPicture: Item {
+        property string icon: ""
+        property int size: 24
+
+        implicitWidth: size
+        implicitHeight: size
+
+        IconImage {
+            id: picture
+
+            anchors.fill: parent
+            source: parent.icon !== "" ? Theme.appIcon(parent.icon) : ""
+            visible: status === Image.Ready
         }
-        boundsBehavior: Flickable.StopAtBounds
 
-        delegate: Rectangle {
-            id: option
-
-            required property var modelData
-
-            readonly property string picture: option.modelData.icon
-                ? Theme.appIcon(option.modelData.icon) : ""
-
-            width: ListView.view.width
-            height: 34
-            radius: Theme.radiusSmall
-            color: optionMouse.containsMouse ? Theme.islandSurfaceHover : Qt.alpha(Theme.islandSurfaceHover, 0)
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 10
-                spacing: 10
-
-                Image {
-                    Layout.preferredWidth: 20
-                    Layout.preferredHeight: 20
-                    source: option.picture
-                    sourceSize: Qt.size(40, 40)
-                    fillMode: Image.PreserveAspectFit
-                    visible: option.picture !== "" && status === Image.Ready
-                }
-
-                Text {
-                    visible: option.picture === ""
-                    Layout.preferredWidth: 20
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "󰀻"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 14
-                    color: Theme.textMuted
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: option.modelData.name
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.text
-                }
-
-                Text {
-                    visible: optionMouse.containsMouse
-                    text: "󰐕"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 12
-                    color: Theme.accent
-                }
-            }
-
-            MouseArea {
-                id: optionMouse
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: DockService.pin(option.modelData.id)
-            }
+        Icon {
+            anchors.centerIn: parent
+            visible: !picture.visible
+            name: "grid"
+            size: Math.round(parent.size * 0.8)
+            color: Theme.textMuted
         }
     }
 }

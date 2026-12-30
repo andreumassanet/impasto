@@ -8,26 +8,23 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// Condition glyph and temperature on the chip; the detail adds the location,
-// feels-like and the next hours. Shows the reading's age, since it comes from
-// the network.
+// Condition and temperature on the chip; the detail adds the location,
+// feels-like and the next hours, and the reading's age once it is an old one.
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     Component.onCompleted: WeatherService.subscribe()
     Component.onDestruction: WeatherService.release()
 
-    // Six hours rather than the card's four: this detail is wider.
     readonly property var hoursAhead: {
         const hour = WeatherService.clock.date.getHours()
         return (WeatherService.hourly ?? [])
@@ -35,100 +32,76 @@ Item {
             .slice(0, 6)
     }
 
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
+    ModuleCard {
+        id: card
 
-    // The condition is the mark and the temperature the figure; under them,
-    // the next hours.
-    Component {
-        id: detail
+        figure: `${WeatherService.temperature}°`
+        title: WeatherService.description !== "" ? WeatherService.description : WeatherService.place
+        subtitle: [card.sentence(Tr.t("feels %1°").arg(WeatherService.feelsLike)),
+                   WeatherService.description !== "" ? WeatherService.place : "",
+                   WeatherService.age].filter(part => part !== "").join(" · ")
 
-        ModuleCard {
-            title: WeatherService.place
-            subtitle: {
-                const parts = []
-                if (WeatherService.description !== "")
-                    parts.push(WeatherService.description)
-                parts.push(Tr.t("feels %1°").arg(WeatherService.feelsLike))
-                if (WeatherService.age !== "")
-                    parts.push(WeatherService.age)
-                return parts.join(" · ")
-            }
-            figure: `${WeatherService.temperature}°`
+        mark: WeatherArt {
+            size: 84
+            name: WeatherService.icon !== "" ? WeatherService.icon : "overcast"
+        }
 
-            mark: Text {
-                anchors.fill: parent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: WeatherService.glyph
-                font.family: Theme.fontMono
-                font.pixelSize: 30
-                color: weatherArt1.shown ? "transparent" : Theme.indicator
+        Rise {
+            order: 1
+            visible: root.hoursAhead.length > 0
+            width: parent.width
+            height: Theme.cardStrip
 
-                WeatherArt {
-                    id: weatherArt1
+            Card {
+                width: parent.width
+                height: parent.height
+                padding: 0
 
-                    name: WeatherService.icon
-                }
-            }
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: 8
 
-            // Columns divide the width by hand: a RowLayout sizes from its
-            // children's implicit widths and packs them to the left.
-            Row {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 50
-
-                Repeater {
-                    model: ScriptModel {
-                        values: root.hoursAhead
-                    }
-
-                    Item {
-                        id: block
-
-                        required property var modelData
-
-                        width: parent.width / Math.max(1, root.hoursAhead.length)
-                        height: parent.height
+                    Repeater {
+                        model: ScriptModel {
+                            values: root.hoursAhead
+                        }
 
                         Column {
-                            anchors.centerIn: parent
-                            spacing: 1
+                            id: block
 
+                            required property var modelData
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width / Math.max(1, root.hoursAhead.length)
+                            spacing: 8
+
+                            // Tomorrow's hours are fainter.
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: {
-                                    const hour = `${block.modelData.hour}`.padStart(2, "0")
-                                    return block.modelData.tomorrow
-                                        ? `${hour}:00⁺` : `${hour}:00`
-                                }
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizeLabel
-                                color: Theme.textMuted
+                                text: `${`${block.modelData.hour}`.padStart(2, "0")}:00`
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.features: ({ "tnum": 1 })
+                                color: block.modelData.tomorrow ? Theme.textFaint : Theme.textMuted
                             }
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: block.modelData.glyph
-                                font.family: Theme.fontMono
-                                font.pixelSize: 15
-                                color: weatherArt2.shown ? "transparent" : Theme.indicator
+                            Item {
+                                width: parent.width
+                                height: Theme.iconHuge
 
                                 WeatherArt {
-                                    id: weatherArt2
-
-                                    name: block.modelData.icon ?? ""
+                                    size: Theme.iconHuge
+                                    name: block.modelData.icon ?? "overcast"
                                 }
                             }
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: `${block.modelData.temperature}°`
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizeLabel
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeRegular
+                                font.weight: Font.DemiBold
+                                font.features: ({ "tnum": 1 })
                                 color: Theme.text
                             }
                         }

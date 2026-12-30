@@ -237,7 +237,11 @@ def snap():
     stamp = datetime.now().strftime(STAMP)
     taken = RUNTIME / f"snap-{stamp}.png"
     RUNTIME.mkdir(parents=True, exist_ok=True)
-    SNAP.write_text(str(taken))
+    # Renamed into place: `run` looks on every frame, and an empty request
+    # would stop the video.
+    staged = SNAP.with_suffix(".part")
+    staged.write_text(str(taken))
+    os.replace(staged, SNAP)
     for _ in range(40):
         if taken.exists():
             break
@@ -854,7 +858,7 @@ def run(out_fd):
 
     # ── reactions: the gesture's own emoji, rising from the hand that made it
     REACTIONS = {"thumbsup": "👍", "heart": "❤️", "peace": "✌️", "thumbsdown": "👎",
-                 "horns": "🤘", "ok": "👌", "middle": "🖕"}
+                 "horns": "🤘", "ok": "👌", "palm": "🖐️", "middle": "🖕"}
     particles = []
 
     def burst(kind, origin):
@@ -940,15 +944,13 @@ def run(out_fd):
         return None
 
     gestures = {"Thumb_Up": "thumbsup", "Victory": "peace", "Thumb_Down": "thumbsdown",
-                "ILoveYou": "horns"}
+                "ILoveYou": "horns", "Open_Palm": "palm"}
     held_kind, held_frames, last_fire = None, 0, 0.0
 
     stamp = 0
     frame_count = 0
     person_mask = {"mask": None}
     previous = time.time()
-    counted, since = 0, time.time()
-    faces = 0
 
     say(state="live", camera=source)
     while True:
@@ -974,10 +976,8 @@ def run(out_fd):
 
         landmarks = None
         head = None
-        faces = -1
         if effect in ("shades", "crown", "sparkle", "stage"):
             found = face.detect_for_video(image, stamp)
-            faces = len(found.face_landmarks)
             landmarks = found.face_landmarks[0] if found.face_landmarks else None
             if landmarks is not None:
                 head = solve_pose(landmarks)
@@ -1058,11 +1058,7 @@ def run(out_fd):
 
         os.write(out_fd, cv2.cvtColor(out, cv2.COLOR_RGB2YUV_I420).tobytes())
 
-        counted += 1
         frame_count += 1
-        if now - since >= 2:
-            say(state="live", fps=round(counted / (now - since), 1), faces=faces)
-            counted, since = 0, now
 
 
 def main():

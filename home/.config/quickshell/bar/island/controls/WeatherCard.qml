@@ -30,11 +30,10 @@ Card {
     readonly property bool beside: root.cols >= 4 && root.rows <= 2
     readonly property bool showAhead: !root.oneLine && (root.rows >= 3 || root.beside)
 
-    // A tap opens the weather: the dashboard's tab, or the weather card.
+    // A tap opens the weather's detail.
     signal panelRequested(string panel)
 
-    Component.onCompleted: WeatherService.subscribe()
-    Component.onDestruction: WeatherService.release()
+    Presence { service: WeatherService }
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
@@ -52,24 +51,23 @@ Card {
         visible: root.oneLine
         spacing: 10
 
-        Text {
-            text: WeatherService.available ? WeatherService.glyph : "󰅤"
-            font.family: Theme.fontMono
-            font.pixelSize: 22
-            color: weatherArt1.shown ? "transparent" : Theme.accent
+        Item {
+            Layout.preferredWidth: Theme.iconHuge
+            Layout.preferredHeight: Theme.iconHuge
 
             WeatherArt {
-                id: weatherArt1
-
-                name: WeatherService.available ? WeatherService.icon : ""
+                size: Theme.iconHuge
+                ink: WeatherService.available ? Theme.text : Theme.textFaint
+                name: WeatherService.available && WeatherService.icon !== "" ? WeatherService.icon : "overcast"
             }
         }
 
         Text {
             text: WeatherService.available ? `${WeatherService.temperature}°` : "—"
             font.family: Theme.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: Theme.fontSizeLarge
             font.weight: Font.DemiBold
+            font.features: ({ "tnum": 1 })
             color: Theme.text
         }
 
@@ -87,8 +85,9 @@ Card {
         Text {
             visible: WeatherService.available
             text: `${WeatherService.high}° / ${WeatherService.low}°`
-            font.family: Theme.fontMono
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
+            font.features: ({ "tnum": 1 })
             color: Theme.textMuted
         }
     }
@@ -112,16 +111,14 @@ Card {
             Layout.alignment: Qt.AlignTop
             spacing: 12
 
-            Text {
-                text: WeatherService.available ? WeatherService.glyph : "󰅤"
-                font.family: Theme.fontMono
-                font.pixelSize: 40
-                color: weatherArt2.shown ? "transparent" : Theme.accent
+            Item {
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 48
 
                 WeatherArt {
-                    id: weatherArt2
-
-                    name: WeatherService.available ? WeatherService.icon : ""
+                    size: 48
+                    ink: WeatherService.available ? Theme.text : Theme.textFaint
+                    name: WeatherService.available && WeatherService.icon !== "" ? WeatherService.icon : "overcast"
                 }
             }
 
@@ -137,9 +134,10 @@ Card {
                         text: WeatherService.available
                             ? `${WeatherService.temperature}°`
                             : "—"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 28
+                        font.family: Theme.fontDisplay
+                        font.pixelSize: Theme.fontSizeFigure
                         font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
                         color: Theme.text
                     }
 
@@ -151,8 +149,9 @@ Card {
                         Layout.bottomMargin: 5
                         visible: WeatherService.available
                         text: `${WeatherService.high}° / ${WeatherService.low}°`
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
                         color: Theme.textMuted
                     }
                 }
@@ -173,13 +172,12 @@ Card {
                 Text {
                     Layout.fillWidth: true
                     visible: WeatherService.available
-                    text: `󰍎 ${WeatherService.place}, ${WeatherService.region}`
-                        + `  ·  ${WeatherService.age}`
+                    text: [WeatherService.place, WeatherService.region, WeatherService.age]
+                        .filter(part => part !== "").join(" · ")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
-                    opacity: 0.75
+                    color: Theme.textFaint
                 }
             }
         }
@@ -224,36 +222,32 @@ Card {
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            // Marks hours past midnight, so 21, 0, 3, 6 doesn't
-                            // read as a broken sort.
-                            text: {
-                                const hour = `${block.modelData.hour}`.padStart(2, "0")
-                                return block.modelData.tomorrow ? `${hour}:00⁺` : `${hour}:00`
-                            }
-                            font.family: Theme.fontMono
+                            // Tomorrow's hours are fainter, so 21, 0, 3, 6
+                            // doesn't read as a broken sort.
+                            text: `${`${block.modelData.hour}`.padStart(2, "0")}:00`
+                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel
-                            color: Theme.textMuted
+                            font.features: ({ "tnum": 1 })
+                            color: block.modelData.tomorrow ? Theme.textFaint : Theme.textMuted
                         }
 
-                        Text {
+                        Item {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: block.modelData.glyph
-                            font.family: Theme.fontMono
-                            font.pixelSize: 16
-                            color: weatherArt3.shown ? "transparent" : Theme.text
+                            width: Theme.iconLarge
+                            height: width
 
                             WeatherArt {
-                                id: weatherArt3
-
-                                name: block.modelData.icon ?? ""
+                                size: Theme.iconLarge
+                                name: block.modelData.icon ?? "overcast"
                             }
                         }
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: `${block.modelData.temperature}°`
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
+                            font.features: ({ "tnum": 1 })
                             font.weight: Font.DemiBold
                             color: Theme.text
                         }
@@ -263,9 +257,10 @@ Card {
                             anchors.horizontalCenter: parent.horizontalCenter
                             visible: block.modelData.rain >= 20
                             text: `${block.modelData.rain}%`
-                            font.family: Theme.fontMono
+                            font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel
-                            color: Theme.blue
+                            font.features: ({ "tnum": 1 })
+                            color: Theme.skyRain
                         }
                     }
                 }

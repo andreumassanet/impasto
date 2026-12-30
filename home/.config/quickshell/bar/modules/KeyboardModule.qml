@@ -9,7 +9,6 @@
 
 import QtQuick
 
-import "../../theme"
 import "../../services"
 import "../../components"
 
@@ -20,8 +19,6 @@ import "../../components"
 Item {
     id: root
 
-    property bool compact: false
-
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
 
@@ -31,29 +28,21 @@ Item {
     ModuleCard {
         id: card
 
-        anchors.fill: parent
-        title: Tr.t("Keyboard")
-        subtitle: KeyboardService.layout
-        figure: KeyboardService.shortCode
+        reading: false
 
-        mark: Text {
-            anchors.centerIn: parent
-            text: "󰌌"
-            font.family: Theme.fontMono
-            font.pixelSize: 20
-            color: Theme.indicator
-        }
+        CardRows {
+            Repeater {
+                model: KeyboardService.layoutList
 
-        Repeater {
-            model: KeyboardService.layoutList
+                CardChoice {
+                    required property var modelData
+                    required property int index
 
-            CardChoice {
-                required property var modelData
-                required property int index
-
-                text: modelData.name
-                chosen: index === KeyboardService.activeIndex
-                onPicked: KeyboardService.select(index)
+                    icon: "keyboard"
+                    text: modelData.name
+                    chosen: index === KeyboardService.activeIndex
+                    onPicked: KeyboardService.select(index)
+                }
             }
         }
     }

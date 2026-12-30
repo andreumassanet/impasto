@@ -111,15 +111,21 @@ def copy_image(path):
 
 
 def languages():
-    """The installed subset of Spanish and English for tesseract.
+    """Every language installed for tesseract, English last.
 
     Language packs are separate packages, and requesting a missing one fails.
+    `osd` and `equ` are not languages. Each one is another pass over the
+    picture, so with the whole group installed only two are used.
     """
     result = run(["tesseract", "--list-langs"])
     if result is None or result.returncode != 0:
         return "eng"
     installed = {line.strip() for line in result.stdout.splitlines()[1:]}
-    wanted = [name for name in ("spa", "eng") if name in installed]
+    wanted = sorted((name for name in installed
+                     if name and "/" not in name and name not in ("osd", "equ")),
+                    key=lambda name: (name == "eng", name))
+    if len(wanted) > 6:
+        wanted = [name for name in ("spa", "eng") if name in installed]
     return "+".join(wanted) if wanted else "eng"
 
 

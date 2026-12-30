@@ -33,25 +33,36 @@ Item {
     readonly property int coverSize: 220
     readonly property int sheetWidth: 500
     readonly property int gap: 56
+    readonly property int controlSize: 48
 
     implicitWidth: root.lined ? root.coverSize + root.gap + root.sheetWidth : root.coverSize
     implicitHeight: player.implicitHeight
 
-    Behavior on implicitWidth {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
+    Behavior on implicitWidth { Move {} }
+
+    // Whether this holds the lyrics: a bound value also reports its change
+    // while the item is being built.
+    property bool reading: false
+
+    function follow(wanted: bool): void {
+        if (root.reading === wanted)
+            return
+        root.reading = wanted
+        if (wanted)
+            LyricsService.subscribe()
+        else
+            LyricsService.release()
     }
 
     Component.onCompleted: {
         MediaService.subscribe()
-        if (root.lyrics)
-            LyricsService.subscribe()
+        root.follow(root.lyrics)
     }
     Component.onDestruction: {
         MediaService.release()
-        if (root.lyrics)
-            LyricsService.release()
+        root.follow(false)
     }
-    onLyricsChanged: root.lyrics ? LyricsService.subscribe() : LyricsService.release()
+    onLyricsChanged: root.follow(root.lyrics)
 
     function clock(seconds: real): string {
         const total = Math.max(0, Math.floor(seconds))
@@ -95,13 +106,12 @@ Item {
                 sourceSize.height: 2 * root.coverSize
             }
 
-            Text {
+            Icon {
                 anchors.centerIn: parent
                 visible: art.status !== Image.Ready
-                text: "󰎇"
-                font.family: Theme.fontMono
-                font.pixelSize: Math.round(root.coverSize * 0.5)
-                color: Theme.text
+                name: "music"
+                size: Math.round(root.coverSize * 0.36)
+                color: Theme.textMuted
             }
         }
 
@@ -115,8 +125,8 @@ Item {
                 elide: Text.ElideRight
                 horizontalAlignment: root.lined ? Text.AlignLeft : Text.AlignHCenter
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLarge + 1
-                font.weight: Font.Bold
+                font.pixelSize: Theme.fontSizeLarge
+                font.weight: Font.DemiBold
                 color: Theme.text
             }
 
@@ -127,7 +137,7 @@ Item {
                 elide: Text.ElideRight
                 horizontalAlignment: root.lined ? Text.AlignLeft : Text.AlignHCenter
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeMedium
+                font.pixelSize: Theme.fontSizeRegular
                 color: Theme.text
                 opacity: 0.7
             }
@@ -151,7 +161,8 @@ Item {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 text: root.clock(MediaService.position)
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeLabel
                 color: Theme.text
                 opacity: 0.7
@@ -161,7 +172,8 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 text: root.clock(MediaService.length)
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeLabel
                 color: Theme.text
                 opacity: 0.7
@@ -172,52 +184,76 @@ Item {
         // reached for, not the password.
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 18
+            spacing: 12
 
-            Repeater {
-                model: [
-                    { glyph: "󰒮", size: 20, live: MediaService.canPrevious, act: () => MediaService.previous() },
-                    { glyph: MediaService.playing ? "󰏤" : "󰐊", size: 28, live: MediaService.canToggle, act: () => MediaService.toggle() },
-                    { glyph: "󰒭", size: 20, live: MediaService.canNext, act: () => MediaService.next() }
-                ]
-
-                Item {
-                    id: control
-
-                    required property var modelData
-
-                    width: 44
-                    height: 44
-                    opacity: control.modelData.live ? 1 : 0.35
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: Qt.rgba(1, 1, 1, 0.14)
-                        opacity: press.containsMouse && control.modelData.live ? 1 : 0
-
-                        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: control.modelData.glyph
-                        font.family: Theme.fontMono
-                        font.pixelSize: control.modelData.size
-                        color: Theme.text
-                    }
-
-                    MouseArea {
-                        id: press
-
-                        anchors.fill: parent
-                        enabled: control.modelData.live
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: control.modelData.act()
-                    }
-                }
+            Control {
+                name: "prev"
+                available: MediaService.canPrevious
+                onPressed: MediaService.previous()
             }
+
+            // White, and squarer while it plays.
+            Control {
+                name: MediaService.playing ? "pause" : "play"
+                available: MediaService.canToggle
+                on: true
+                squared: MediaService.playing
+                onPressed: MediaService.toggle()
+            }
+
+            Control {
+                name: "next"
+                available: MediaService.canNext
+                onPressed: MediaService.next()
+            }
+        }
+    }
+
+    // Round, on a veil: over the blur an opaque fill reads as a hole.
+    component Control: Item {
+        id: control
+
+        property string name: ""
+        property bool available: true
+        property bool on: false
+        property bool squared: false
+
+        signal pressed()
+
+        width: root.controlSize
+        height: root.controlSize
+        opacity: control.available ? 1 : Theme.disabled
+
+        Rectangle {
+            anchors.fill: parent
+            // The way from round to square, so that being given a size moves nothing.
+            property real squared: control.squared ? 1 : 0
+
+            radius: height / 2 + (Math.round(height * 0.32) - height / 2) * squared
+            color: control.on ? Theme.text
+                : press.containsMouse ? Theme.veilRaisedOf("glass") : Theme.veilHoverOf("glass")
+            scale: press.pressed ? Theme.pressed : 1
+
+            Behavior on squared { Move {} }
+            Behavior on scale { Move { duration: Theme.durationMedium } }
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+            Icon {
+                anchors.centerIn: parent
+                name: control.name
+                size: Theme.iconLarge
+                color: control.on ? Theme.island : Theme.text
+            }
+        }
+
+        MouseArea {
+            id: press
+
+            anchors.fill: parent
+            enabled: control.available
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: control.pressed()
         }
     }
 

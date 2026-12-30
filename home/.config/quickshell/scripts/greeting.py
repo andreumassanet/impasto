@@ -722,6 +722,8 @@ STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME")
 #   names, the moment the last full set landed, and what the drawing said
 PAINT_FILE = os.path.join(STATE_DIR, "greeting-paint.json")
 CHOICE_FILE = os.path.join(STATE_DIR, "greeting")
+# · there while a terminal greets as it opens; .zshrc looks for it
+OPEN_FILE = os.path.join(STATE_DIR, "greeting-on-open")
 LINK = os.path.join(STATE_DIR, "greeting.gif")
 STAMP_FILE = os.path.join(STATE_DIR, "greeting.stamp")
 LOG_FILE = os.path.join(STATE_DIR, "greeting.log")
@@ -842,6 +844,13 @@ def choose(choice):
     return True
 
 
+def greet_on_open(wanted):
+    if wanted:
+        replace_text(OPEN_FILE, "")
+    elif os.path.exists(OPEN_FILE):
+        os.unlink(OPEN_FILE)
+
+
 def seed():
     """What a machine gets before the shell has ever pushed a palette.
 
@@ -866,7 +875,7 @@ SAMPLE_PAINT = {"accent": "#597cce", "green": "#a6e3a1", "yellow": "#f9e2af",
                 "text": "#eef2f7", "muted": "#94a1b2"}
 
 
-USAGE = ("greeting.py draw | choose <" + "|".join(CHOICES) + "> | seed"
+USAGE = ("greeting.py draw | choose <" + "|".join(CHOICES) + "> [open|ask] | seed"
          " | <" + "|".join(SCENES) + "> <out.gif>")
 
 
@@ -876,6 +885,11 @@ if __name__ == "__main__":
         sys.exit(0 if draw() else 1)
     elif verb == "choose" and len(sys.argv) == 3:
         sys.exit(0 if choose(sys.argv[2]) else 1)
+    elif verb == "choose" and len(sys.argv) == 4 and sys.argv[3] in ("open", "ask"):
+        if not choose(sys.argv[2]):
+            sys.exit(1)
+        greet_on_open(sys.argv[3] == "open")
+        sys.exit(0)
     elif verb == "seed" and len(sys.argv) == 2:
         sys.exit(0 if seed() else 1)
     elif verb in SCENES and len(sys.argv) == 3:

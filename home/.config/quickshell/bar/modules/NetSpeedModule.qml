@@ -8,21 +8,17 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// Download and upload on the chip (`ModuleService`); the card adds the
-// totals, the interface the traffic leaves by and its address, and both
-// histories on one ceiling so the two compare. Everything is `StatsService`'s
-// sampler, which runs from boot. The connection itself is the network
-// module's.
+// Download and upload on the chip (`ModuleService`); the detail charts both on
+// one ceiling so the two compare, under the machine's address. Everything is
+// `StatsService`'s sampler, which runs from boot. The connection itself is the
+// network module's.
 Item {
     id: root
-
-    property bool compact: false
 
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
@@ -33,58 +29,38 @@ Item {
     ModuleCard {
         id: card
 
-        anchors.fill: parent
-        title: Tr.t("Network speed")
-        subtitle: StatsService.window
+        reading: false
 
-        mark: RingIndicator {
-            anchors.fill: parent
-            thickness: 3
-            progress: 0
-            trackColor: Theme.indicatorDim
+        Rise {
+            order: 1
+            width: parent.width
+            height: Theme.cardReading
 
-            Text {
-                anchors.centerIn: parent
-                text: "󰓅"
-                font.family: Theme.fontMono
-                font.pixelSize: 18
-                color: Theme.indicator
-            }
-        }
+            Row {
+                spacing: Theme.panelGap
 
-        CardFact {
-            name: Tr.t("Now")
-            value: `↓ ${StatsService.rate(StatsService.networkDown)}   ↑ ${StatsService.rate(StatsService.networkUp)}`
-        }
+                StatCard {
+                    width: (card.width - Theme.panelGap) / 2
+                    height: Theme.cardReading
+                    icon: "arrowdown"
+                    title: Tr.t("Download")
+                    reading: StatsService.rate(StatsService.networkDown)
+                    series: StatsService.downHistory
+                    maximum: root.ceiling
+                    accent: Theme.accentInk
+                }
 
-        CardFact {
-            name: Tr.t("Since boot")
-            value: `↓ ${StatsService.bytes(StatsService.networkReceived)}   ↑ ${StatsService.bytes(StatsService.networkSent)}`
-        }
-
-        CardFact {
-            name: StatsService.networkInterface !== "" ? StatsService.networkInterface : Tr.t("Address")
-            value: StatsService.networkAddress !== "" ? StatsService.networkAddress : Tr.t("Offline")
-            valueColor: StatsService.networkAddress !== "" ? Theme.text : Theme.textMuted
-        }
-
-        // Down in the accent, up muted, on the one ceiling.
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 36
-
-            Sparkline {
-                anchors.fill: parent
-                values: StatsService.downHistory
-                maximum: root.ceiling
-            }
-
-            Sparkline {
-                anchors.fill: parent
-                values: StatsService.upHistory
-                maximum: root.ceiling
-                stroke: Theme.textMuted
-                showDot: false
+                StatCard {
+                    width: (card.width - Theme.panelGap) / 2
+                    height: Theme.cardReading
+                    icon: "arrowup"
+                    title: Tr.t("Upload")
+                    detail: StatsService.networkAddress !== "" ? StatsService.networkAddress : Tr.t("Offline")
+                    reading: StatsService.rate(StatsService.networkUp)
+                    series: StatsService.upHistory
+                    maximum: root.ceiling
+                    accent: Theme.textMuted
+                }
             }
         }
     }

@@ -8,19 +8,20 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import Quickshell
 import QtQuick.Layouts
 
 import "../theme"
 
-// Its heading, then one card holding the group's rows, divided by hairlines.
-// `bare` leaves the card out, for a control that draws its own surface.
+// Its heading, then its rows, joined: a hair apart, with the group's corners
+// on the first and the last (`SettingGround`). A `SettingTiles` among them
+// stands on the page itself and parts the rows either side of it. `bare`
+// spaces the children out, for controls that draw their own surfaces.
 ColumnLayout {
     id: root
 
     property string title: ""
 
-    // Both open behind the heading's info glyph.
+    // Both open behind the heading's info mark.
     property string note: ""
     property string hint: ""
 
@@ -29,7 +30,7 @@ ColumnLayout {
     default property alias rows: list.data
 
     Layout.fillWidth: true
-    spacing: 7
+    spacing: 8
 
     GroupHeading {
         visible: root.title !== ""
@@ -38,19 +39,14 @@ ColumnLayout {
         hint: root.hint
     }
 
-    Rectangle {
+    ColumnLayout {
+        id: list
+
+        readonly property bool joinsRows: true
+        readonly property var breaks:
+            Array.from(list.children).filter(item => item.partsRows === true && item.visible)
+
         Layout.fillWidth: true
-        implicitHeight: list.implicitHeight
-        radius: Theme.radiusMedium
-        color: root.bare ? "transparent" : Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: root.bare ? 0 : 1
-
-        ColumnLayout {
-            id: list
-
-            width: parent.width
-            spacing: root.bare ? 10 : 0
-        }
+        spacing: root.bare ? Theme.panelGap : Theme.joinGap
     }
 }

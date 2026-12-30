@@ -8,68 +8,53 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// Yearly count, streak and the contribution grid. Desktop only
-// (`bar: false` in the catalogue). Shows the reading's age, since it comes
-// from the network.
+// Yearly count, streak and the contribution grid, and the reading's age once
+// it is an old one. Desktop only (`bar: false` in the catalogue).
 Item {
     id: root
 
-    implicitWidth: holder.implicitWidth
-    implicitHeight: holder.implicitHeight
+    implicitWidth: card.implicitWidth
+    implicitHeight: card.implicitHeight
 
     Component.onCompleted: GithubService.subscribe()
     Component.onDestruction: GithubService.release()
 
-    Loader {
-        id: holder
-        anchors.fill: parent
-        sourceComponent: detail
-    }
+    ModuleCard {
+        id: card
 
-    Component {
-        id: detail
+        figure: GithubService.totalLabel
+        title: card.sentence(Tr.t("contributions this year"))
+        subtitle: [GithubService.user,
+                   GithubService.streak > 0 ? Tr.t("%1-day streak").arg(GithubService.streak) : "",
+                   GithubService.age].filter(part => part !== "").join(" · ")
 
-        ModuleCard {
-            title: GithubService.user !== "" ? GithubService.user : "GitHub"
-            subtitle: {
-                const parts = [Tr.t("contributions this year")]
-                if (GithubService.streak > 0)
-                    parts.push(Tr.t("%1-day streak").arg(GithubService.streak))
-                if (GithubService.age !== "")
-                    parts.push(GithubService.age)
-                return parts.join(" · ")
-            }
-            figure: GithubService.totalLabel
+        mark: Icon {
+            anchors.centerIn: parent
+            name: "github"
+            size: 72
+        }
 
-            mark: RingIndicator {
-                anchors.fill: parent
-                thickness: 3
-                progress: 0
-                trackColor: Theme.indicatorDim
+        Rise {
+            order: 1
+            width: parent.width
+            height: GithubService.cardGrid + 32
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰊤"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
-                    color: Theme.indicator
+            Card {
+                width: parent.width
+                height: parent.height
+
+                // As many recent weeks as fit; the full year is the widget's.
+                ContributionGrid {
+                    anchors.fill: parent
+                    weeks: GithubService.weeks
+                    maxWeeks: 36
+                    spacing: 3
                 }
-            }
-
-            ContributionGrid {
-                Layout.fillWidth: true
-                Layout.preferredHeight: GithubService.cardGrid
-                weeks: GithubService.weeks
-                // As many recent weeks as fit the island; the full year is the
-                // widget's.
-                maxWeeks: 30
-                spacing: 3
             }
         }
     }

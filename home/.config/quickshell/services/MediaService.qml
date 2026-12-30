@@ -13,8 +13,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
 
-import "."
-
 // Picks one MPRIS player and exposes it flatly: the one that is playing,
 // otherwise the first controllable one, so a paused track stays on the island.
 // A player with nothing in it does not count: a browser keeps one registered,

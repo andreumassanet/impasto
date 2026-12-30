@@ -26,10 +26,15 @@ Singleton {
 
     readonly property var devices: Networking.devices.values
 
-    readonly property NetworkDevice wifiDevice:
-        root.devices.find(device => device.type === DeviceType.Wifi) ?? null
-    readonly property NetworkDevice wiredDevice:
-        root.devices.find(device => device.type === DeviceType.Ethernet) ?? null
+    readonly property NetworkDevice wifiDevice: root.deviceOf(DeviceType.Wifi)
+    readonly property NetworkDevice wiredDevice: root.deviceOf(DeviceType.Wired)
+
+    // The connected one where there are several, as with a dock's port beside
+    // the laptop's own.
+    function deviceOf(type: int): NetworkDevice {
+        const found = root.devices.filter(device => device.type === type)
+        return found.find(device => device.connected) ?? found[0] ?? null
+    }
 
     readonly property bool wifiEnabled: root.radioOn
     readonly property bool wifiConnected: root.wifiDevice !== null && root.wifiDevice.connected
@@ -132,13 +137,6 @@ Singleton {
     property string busySsid: ""
 
     readonly property string script: Quickshell.shellPath("scripts/network.py")
-
-    function strengthIcon(signal: int): string {
-        if (signal >= 75) return "󰤨"
-        if (signal >= 50) return "󰤥"
-        if (signal >= 25) return "󰤢"
-        return "󰤟"
-    }
 
     readonly property Process listProcess: Process {
         onExited: root.scanning = false

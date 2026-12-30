@@ -48,7 +48,7 @@ Singleton {
     }
 
     readonly property string display: {
-        const total = Math.max(0, Math.ceil(root.remaining / 1000))
+        const total = root.seconds
         const hours = Math.floor(total / 3600)
         const minutes = Math.floor((total % 3600) / 60)
         const seconds = total % 60
@@ -164,7 +164,7 @@ Singleton {
 
         // Through the shell's own notification daemon, so it lands on the
         // island like any other notification.
-        root.notifier.command = ["notify-send", "-u", "critical",
+        root.notifier.command = ["notify-send", "-a", "impasto", "-i", "impasto-timer", "-u", "critical",
                                  finishedLabel === "" ? Tr.t("Timer finished") : finishedLabel,
                                  Tr.t("The countdown has run out.")]
         root.notifier.running = true

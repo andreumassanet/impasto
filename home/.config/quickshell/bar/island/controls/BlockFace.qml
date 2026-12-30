@@ -22,7 +22,7 @@ Item {
     property string blockId: ""
     property string size: "2x2"
 
-    // The grid row this face draws; only the toggles block needs it.
+    // The grid row this face draws, for the blocks that carry a list.
     property string blockKey: ""
 
     // Nothing is built for a block that is not on the grid.
@@ -35,6 +35,7 @@ Item {
     readonly property var shape: ControlsService.parse(root.size)
 
     readonly property var components: ({
+        connectivity: connectivityBlock,
         toggles: togglesBlock,
         volume: volumeBlock,
         brightness: brightnessBlock,
@@ -60,6 +61,11 @@ Item {
     }
 
     Component {
+        id: connectivityBlock
+        ConnectivityBlock { onPanelRequested: panel => root.panelRequested(panel) }
+    }
+
+    Component {
         id: togglesBlock
         TogglesBlock {
             blockKey: root.blockKey
@@ -70,45 +76,36 @@ Item {
         }
     }
 
-    // Sliders are shorter than a cell and centred in it.
     Component {
         id: volumeBlock
-        Item {
-            SliderRow {
-                anchors.centerIn: parent
-                width: parent.width
-                height: Math.min(parent.height, 48)
-                icon: AudioService.icon
-                value: AudioService.volume
-                to: AudioService.ceiling
-                available: AudioService.ready
-                dimmed: AudioService.muted
-                expandable: true
-                onMoved: value => AudioService.setVolume(value)
-                onIconClicked: AudioService.toggleMute()
-                onExpandClicked: root.panelRequested("sound")
-            }
+        SliderRow {
+            icon: AudioService.icon
+            value: AudioService.volume
+            to: AudioService.ceiling
+            available: AudioService.ready
+            dimmed: AudioService.muted
+            expandable: true
+            onMoved: value => AudioService.setVolume(value)
+            iconActs: true
+            dimmedText: Tr.t("Muted")
+            onIconClicked: AudioService.toggleMute()
+            onExpandClicked: root.panelRequested("sound")
         }
     }
 
     Component {
         id: brightnessBlock
-        Item {
-            Component.onCompleted: BrightnessService.refresh()
+        SliderRow {
+            onVisibleChanged: if (visible) BrightnessService.refresh()
+            Component.onCompleted: if (visible) BrightnessService.refresh()
 
-            SliderRow {
-                anchors.centerIn: parent
-                width: parent.width
-                height: Math.min(parent.height, 48)
-                icon: BrightnessService.icon
-                value: BrightnessService.slider
-                from: BrightnessService.sliderMinimum
-                available: BrightnessService.available
-                // A page only when there is more than one screen to set.
-                expandable: BrightnessService.several
-                onMoved: value => BrightnessService.setSlider(value)
-                onExpandClicked: root.panelRequested("brightness")
-            }
+            icon: BrightnessService.icon
+            value: BrightnessService.slider
+            from: BrightnessService.sliderMinimum
+            available: BrightnessService.available
+            expandable: true
+            onMoved: value => BrightnessService.setSlider(value)
+            onExpandClicked: root.panelRequested("brightness")
         }
     }
 
@@ -137,6 +134,18 @@ Item {
 
     Component {
         id: mediaBlock
+        Loader {
+            sourceComponent: root.shape.cols === 1 ? mediaTile : mediaCard
+        }
+    }
+
+    Component {
+        id: mediaTile
+        MediaTile { onPanelRequested: panel => root.panelRequested(panel) }
+    }
+
+    Component {
+        id: mediaCard
         MediaCard { onPanelRequested: panel => root.panelRequested(panel) }
     }
 

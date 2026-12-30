@@ -98,11 +98,24 @@ def set_name(name):
     path = account_path(user)
     if path is None:
         return "AccountsService is not running"
-    done = subprocess.run(
-        ["busctl", "call", "org.freedesktop.Accounts", path,
-         "org.freedesktop.Accounts.User", "SetRealName", "s", "--", name.strip()],
-        capture_output=True, text=True, timeout=10)
+    try:
+        done = subprocess.run(
+            ["busctl", "call", "org.freedesktop.Accounts", path,
+             "org.freedesktop.Accounts.User", "SetRealName", "s", "--", name.strip()],
+            capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "not changed"
     return None if done.returncode == 0 else done.stderr.strip() or "not changed"
+
+
+def helper(verb, picture=None):
+    """Run the avatar helper as root. Returns the error, or None."""
+    try:
+        done = subprocess.run(["pkexec", HELPER, verb], input=picture,
+                              capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return "not changed"
+    return None if done.returncode == 0 else "not changed"
 
 
 def set_picture(path):
@@ -117,16 +130,13 @@ def set_picture(path):
         return f"could not read the picture: {error}"
     if square.returncode != 0 or not square.stdout:
         return "could not read the picture"
-    done = subprocess.run(["pkexec", HELPER, "set"], input=square.stdout,
-                          capture_output=True, timeout=60)
-    return None if done.returncode == 0 else "not changed"
+    return helper("set", square.stdout)
 
 
 def clear_picture():
     if not shared():
         return "the picture helper is not installed (./setup system)"
-    done = subprocess.run(["pkexec", HELPER, "clear"], capture_output=True, timeout=60)
-    return None if done.returncode == 0 else "not changed"
+    return helper("clear")
 
 
 def main():

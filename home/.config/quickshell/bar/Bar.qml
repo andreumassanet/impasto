@@ -16,8 +16,6 @@ import Quickshell.Wayland
 import "../theme"
 import "../services"
 import "./widgets"
-import "./modules"
-import "./island"
 import "./island/controls"
 import "../components"
 
@@ -147,9 +145,7 @@ PanelWindow {
         ? Math.max(ModuleService.restWidth, island.size.width)
         : ModuleService.restWidth
 
-    Behavior on restWidth {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on restWidth { Move {} }
 
     // The band at rest: the island's rest width plus a slot for each side.
     readonly property real bodyWidth: {
@@ -178,7 +174,7 @@ PanelWindow {
 
     Behavior on bandInto {
         enabled: island.animated
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
+        Move {}
     }
 
     // Interpolates from the rest width to the island's animated width as
@@ -208,15 +204,21 @@ PanelWindow {
 
     readonly property int collapsedHeight: Theme.barBand
 
-    // Grouped, the sides make room for a module detail but hide for a panel.
+    // Grouped, the island pushes the sides out as it grows; they hide only
+    // when the panel leaves them no room before the screen's edge.
+    readonly property bool squeezed: root.grouped && island.expanded
+        && island.panelWidth + 2 * (Math.max(leftZone.width, rightZone.width)
+            + Theme.capsuleSpacing + root.edgeMargin) > root.width
+
     // In one capsule they hide whenever the island takes the band, and spread
     // only for a panel too wide to fit between them.
-    readonly property bool sidesAway: root.edgeToEdge
+    // Away too while the control centre is arranged: its card hangs over them.
+    readonly property bool sidesAway: root.live && ControlsService.editing ? true
+        : root.edgeToEdge
         ? root.islandTaken && island.width / 2 > root.width / 2 - root.bodyX - root.hostedSlot
         : root.unified
         ? root.islandTaken
-        : root.crowded
-            || island.expanded && root.grouped && island.state.openPanel !== "module"
+        : root.crowded || root.squeezed
 
     anchors {
         top: true
@@ -475,16 +477,8 @@ PanelWindow {
         visible: root.painted || face.opacity > 0
         opacity: root.painted ? 1 : 0
 
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-        }
-
-        Behavior on y {
-            NumberAnimation {
-                duration: root.autohide ? Theme.durationFast : Theme.durationMedium
-                easing.type: Theme.easing
-            }
-        }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
+        Behavior on y { Move { duration: root.autohide ? Theme.durationFast : Theme.durationMedium } }
 
         // ── SHADOW ──────────────────────────────────────────────────────────────
         //
@@ -769,8 +763,8 @@ PanelWindow {
             // Edge to edge, the part of the island below the band, in the
             // band's ground, and the two fillets joining it to the band.
             // Starts under the band, not behind it, so a see-through ground is
-            // not laid twice. Its curves, and the fillets', never run deeper
-            // than the drop itself: a few pixels out of the band is a few
+            // not laid twice. Its curves, and the fillets', take at most half
+            // its depth each: a few pixels out of the band is a few
             // pixels of flat edge, not two bumps.
             Rectangle {
                 id: drop
@@ -782,7 +776,7 @@ PanelWindow {
                 y: band.y + band.height
                 width: island.width
                 height: drop.depth
-                radius: Math.min(island.radius, drop.depth)
+                radius: Math.min(island.radius, drop.depth / 2)
                 topLeftRadius: 0
                 topRightRadius: 0
                 color: band.color
@@ -794,7 +788,7 @@ PanelWindow {
                 NotchFillet {
                     required property bool modelData
 
-                    width: Math.min(Theme.radiusNotch * 2, drop.depth)
+                    width: Math.min(Theme.radiusNotch * 2, drop.depth / 2)
                     height: width
                     x: modelData ? drop.x - width : drop.x + drop.width
                     y: drop.y
@@ -810,21 +804,22 @@ PanelWindow {
             active: root.live
             hosted: root.unified
             roomForPanel: root.panelRoom
+            slim: root.unified && !root.edgeToEdge
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: root.islandTopMargin
             // Edge to edge, out of the band only as far as it drops.
-            bottomLeftRadius: root.edgeToEdge ? Math.max(0, Math.min(island.radius, drop.depth)) : island.radius
-            bottomRightRadius: root.edgeToEdge ? Math.max(0, Math.min(island.radius, drop.depth)) : island.radius
+            bottomLeftRadius: root.edgeToEdge ? Math.max(0, Math.min(island.radius, drop.depth / 2)) : island.radius
+            bottomRightRadius: root.edgeToEdge ? Math.max(0, Math.min(island.radius, drop.depth / 2)) : island.radius
 
             Behavior on anchors.topMargin {
                 enabled: island.animated
-                NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+                Move {}
             }
         }
 
-        // The island's hairline, drawn round the band once it takes the island's
-        // shape. Above both, since the opaque island covers the band's own edge.
+        // The glass's rim, drawn round the band once it takes the island's
+        // shape. Above both, since the island covers the band's own edge.
         // None at rest and none in paper mode.
         Rectangle {
             id: outline
@@ -836,7 +831,7 @@ PanelWindow {
             radius: band.radius
             topLeftRadius: band.topLeftRadius
             topRightRadius: band.topRightRadius
-            visible: root.unified && !island.paper && !SettingsService.notched
+            visible: !Theme.solid && root.unified && !island.paper && !SettingsService.notched
             color: "transparent"
             border.width: 1
             border.color: root.islandTaken ? Theme.islandRim : "transparent"
@@ -853,99 +848,40 @@ PanelWindow {
             anchors.fill: parent
             z: 3
 
-            // Beside the island when the screen has room on both sides for
-            // the card's widest block: two cards of one size on the left, the
-            // grid's size over the top row, and the card of blocks on the
-            // right, each side as tall as the island at its largest, whatever
-            // size it is now. Measured
-            // against the panel's declared size, not the island's, which is
-            // still opening. Otherwise the size and the blocks stack under it.
+            // Beside the island when the screen has room there for the card's
+            // widest block, as tall as the island at its largest whatever it
+            // is now; otherwise under it. Measured against the panel's
+            // declared size, not the island's, which is still opening, and
+            // left alone while the panel is being widened.
             readonly property real side: (overlay.width - ControlsService.panelWidth) / 2
                 - 2 * Theme.desktopGutter
-            readonly property bool aside: blocks.item !== null && overlay.side >= blocks.item.narrowest
-            readonly property real tall: ControlsService.tallestPanel
-            readonly property real cardWidth: blocks.item ? blocks.item.card.width : 0
-            // The cards' top: the island's, but never flush with the screen
-            // edge when the island is attached, which the card of blocks
-            // cannot be either.
+            readonly property bool fits: blocks.item !== null && overlay.side >= blocks.item.narrowest
+            property bool aside: true
+
+            Binding on aside {
+                when: !ControlsService.pulling
+                value: overlay.fits
+                restoreMode: Binding.RestoreNone
+            }
+
+            // The card's top: the island's, but never flush with the screen
+            // edge when the island is attached.
             readonly property real cardsTop: Math.max(root.islandTopMargin, Theme.desktopGutter)
-            // Half the island each, unless the top row's editor needs more.
-            readonly property real half: Math.max((overlay.tall - Theme.desktopGutter) / 2,
-                sideCards.item ? sideCards.item.need : 0)
-
-            // Under the island, when there is no room beside it.
-            Loader {
-                id: arranging
-
-                x: (parent.width - width) / 2
-                y: root.islandTopMargin + island.height + Theme.desktopGutter
-                active: root.live && ControlsService.editing && !overlay.aside
-                sourceComponent: GridSize {}
-            }
-
-            Loader {
-                id: sideCards
-
-                x: (overlay.width - ControlsService.panelWidth) / 2
-                    - Theme.desktopGutter - overlay.cardWidth
-                y: overlay.cardsTop
-                active: root.live && ControlsService.editing && overlay.aside
-                sourceComponent: Column {
-                    readonly property real need: topRow.implicitHeight + 2 * Theme.panelPadding
-
-                    spacing: Theme.desktopGutter
-
-                    // The figure over the miniature, filling the card.
-                    Rectangle {
-                        width: overlay.cardWidth
-                        height: overlay.half
-                        radius: Theme.radiusLarge
-                        color: Theme.island
-                        border.color: Theme.borderIn(QsWindow.window)
-                        border.width: 1
-
-                        GridSize {
-                            anchors.fill: parent
-                            anchors.margins: Theme.panelPadding
-                            bare: true
-                            filling: true
-                        }
-                    }
-
-                    // The top row's buttons, arranged as on the settings page.
-                    Rectangle {
-                        width: overlay.cardWidth
-                        height: overlay.half
-                        radius: Theme.radiusLarge
-                        color: Theme.island
-                        border.color: Theme.borderIn(QsWindow.window)
-                        border.width: 1
-
-                        TopRowEditor {
-                            id: topRow
-
-                            x: Theme.panelPadding
-                            y: Theme.panelPadding
-                            width: parent.width - 2 * Theme.panelPadding
-                            fillTo: parent.height - 2 * Theme.panelPadding
-                        }
-                    }
-                }
-            }
 
             Loader {
                 id: blocks
 
                 anchors.fill: parent
                 active: root.live && ControlsService.editing
+                asynchronous: true
                 sourceComponent: ControlsTray {
                     host: overlay
                     homeLeft: overlay.aside
                         ? (overlay.width + ControlsService.panelWidth) / 2 + Theme.desktopGutter : -1
                     room: overlay.side
-                    tall: 2 * overlay.half + Theme.desktopGutter
+                    tall: ControlsService.tallestPanel
                     homeTop: overlay.aside ? overlay.cardsTop
-                        : arranging.y + arranging.height + Theme.desktopGutter
+                        : root.islandTopMargin + island.height + Theme.desktopGutter
                 }
             }
         }
@@ -990,7 +926,7 @@ PanelWindow {
             height: notchEdge.shapeHeight
             // Edge to edge, the band is the bezel's own edge and the island
             // drops out of it with no outline to trace.
-            visible: SettingsService.notched && !island.paper && !root.edgeToEdge
+            visible: !Theme.solid && SettingsService.notched && !island.paper && !root.edgeToEdge
 
             Repeater {
                 model: Theme.glass ? [[1, 1], [2, 0.6], [3, 0.35], [4, 0.15]] : []
@@ -1007,7 +943,7 @@ PanelWindow {
                 }
             }
 
-            // Attached, the hairline runs down the fillets and round the shape,
+            // Attached, the rim runs down the fillets and round the shape,
             // and not along the screen edge. In one capsule only while the
             // island has the band, as `outline` above. Lit from one side, the
             // rim's light is drawn here so it fades with the edge.
@@ -1068,8 +1004,9 @@ PanelWindow {
         //
         // Grouped, the sides are anchored to the island's animated edges, so they
         // move aside on its clock with nothing else to animate. Spread, they stay
-        // in the corners. In one capsule they are the band's ends; while it morphs
-        // they are clipped by it and fade out faster than it closes.
+        // in the corners until it reaches them. In one capsule they are the band's
+        // ends; while it morphs they are clipped by it and fade out faster than
+        // it closes.
         Item {
             id: sides
 
@@ -1083,9 +1020,7 @@ PanelWindow {
             opacity: root.zen ? 0 : 1
             visible: opacity > 0
 
-            Behavior on opacity {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-            }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
 
             // On the wallpaper, the sides are cast twice: the shadow's own
             // shadow is what makes a thin dark edge dense enough to hold white
@@ -1104,17 +1039,14 @@ PanelWindow {
                 layer.enabled: root.bare
                 layer.effect: BareShadow {}
                 x: (root.unified ? root.bodyX + root.hostedInset
-                    : root.spread ? root.edgeMargin
+                    : root.spread ? Math.min(root.edgeMargin, root.islandLeft - Theme.capsuleSpacing - leftZone.width)
                     : root.islandLeft - Theme.capsuleSpacing - leftZone.width) - sides.x
                 y: root.laneY
                 opacity: root.sidesAway ? 0 : 1
                 visible: opacity > 0
 
                 Behavior on opacity {
-                    NumberAnimation {
-                        duration: root.unified && root.sidesAway ? Theme.durationFast : Theme.durationMedium
-                        easing.type: Theme.easing
-                    }
+                    Fade { duration: root.sidesAway ? Theme.durationFast : Theme.durationMedium }
                 }
             }
 
@@ -1128,17 +1060,15 @@ PanelWindow {
                 layer.enabled: root.bare
                 layer.effect: BareShadow {}
                 x: (root.unified ? root.bodyX + root.bodyWidth - root.hostedInset - rightZone.width
-                    : root.spread ? root.width - root.edgeMargin - rightZone.width
+                    : root.spread ? Math.max(root.width - root.edgeMargin - rightZone.width,
+                        root.islandRight + Theme.capsuleSpacing)
                     : root.islandRight + Theme.capsuleSpacing) - sides.x
                 y: root.laneY
                 opacity: root.sidesAway ? 0 : 1
                 visible: opacity > 0
 
                 Behavior on opacity {
-                    NumberAnimation {
-                        duration: root.unified && root.sidesAway ? Theme.durationFast : Theme.durationMedium
-                        easing.type: Theme.easing
-                    }
+                    Fade { duration: root.sidesAway ? Theme.durationFast : Theme.durationMedium }
                 }
             }
         }
@@ -1217,18 +1147,18 @@ PanelWindow {
         visible: peek.height > 0.5 && peek.opacity > 0.01
         clip: true
 
-        Behavior on height { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-        Behavior on opacity { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
+        Behavior on height { Move { duration: Theme.durationFast } }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
 
         Rectangle {
             width: parent.width
             height: peek.fullHeight
             color: peek.ground
-            topLeftRadius: peek.joined ? 0 : 12
-            topRightRadius: peek.joined ? 0 : 12
-            bottomLeftRadius: 12
-            bottomRightRadius: 12
-            border.width: peek.joined ? 0 : 1
+            topLeftRadius: peek.joined ? 0 : Theme.radiusSmall
+            topRightRadius: peek.joined ? 0 : Theme.radiusSmall
+            bottomLeftRadius: Theme.radiusSmall
+            bottomRightRadius: Theme.radiusSmall
+            border.width: Theme.solid || peek.joined ? 0 : 1
             border.color: Theme.islandRim
         }
 
@@ -1242,7 +1172,7 @@ PanelWindow {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.weight: Font.DemiBold
-            font.features: { "tnum": 1 }
+            font.features: ({ "tnum": 1 })
             color: Theme.text
         }
     }

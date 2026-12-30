@@ -13,9 +13,9 @@ import "../../theme"
 import "../../services"
 import "../../components"
 
-// The account's limits — the session, the week and a week per model — with
-// the session's tokens and messages from the local transcripts. The ring is
-// the fullest limit, or the time elapsed in the block when they are unknown.
+// The account's limits: the session, the week and a week per model. The rings
+// are the session and, inside it, the week. Without the limits, the tokens
+// counted from the local transcripts and the time elapsed in the block.
 Item {
     id: root
 
@@ -26,6 +26,11 @@ Item {
 
     Component.onCompleted: ClaudeService.subscribe()
     Component.onDestruction: ClaudeService.release()
+
+    // Coloured only past the thresholds.
+    function tintOf(used: real): color {
+        return used >= 0.85 ? Theme.indicatorBad : used >= 0.6 ? Theme.indicatorWarn : Theme.accentInk
+    }
 
     Loader {
         id: holder
@@ -39,8 +44,6 @@ Item {
 
         Item {
             RingIndicator {
-                id: mark
-
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.capsuleHeight
@@ -54,8 +57,8 @@ Item {
 
                 ClaudeMark {
                     anchors.centerIn: parent
-                    width: Math.round(Theme.capsuleHeight * 0.53)
-                    height: Math.round(Theme.capsuleHeight * 0.53)
+                    width: Math.round(Theme.capsuleHeight * 0.5)
+                    height: width
                     color: Theme.indicator
                 }
             }
@@ -66,74 +69,75 @@ Item {
         id: detail
 
         ModuleCard {
-            title: "Claude Code"
-            subtitle: !ClaudeService.available && !ClaudeService.limitsKnown
-                ? Tr.t("No sessions on disk")
-                : [ClaudeService.plan, Tr.t("session %1").arg(ClaudeService.resetsIn)]
-                    .filter(part => part !== "").join(" · ")
+            id: card
+
+            readonly property bool known: ClaudeService.limitsKnown
+
+            figure: known ? `${Math.round(ClaudeService.sessionFraction * 100)}%`
+                : ClaudeService.available ? ClaudeService.compact(ClaudeService.blockTokens) : "—"
+            title: known ? Tr.t("Of this session")
+                : ClaudeService.available ? Tr.t("Tokens this session") : Tr.t("No sessions on disk")
+            subtitle: [card.sentence(ClaudeService.resetsIn), ClaudeService.plan]
+                .filter(part => part !== "").join(" · ")
 
             mark: RingIndicator {
                 anchors.fill: parent
-                thickness: 3
-                progress: ClaudeService.gauge
-                trackColor: Theme.indicatorDim
-                fillColor: ClaudeService.tint
+                thickness: Theme.cardGaugeLine
+                progress: ClaudeService.limitsKnown ? ClaudeService.sessionFraction : ClaudeService.gauge
+                fillColor: ClaudeService.limitsKnown ? root.tintOf(ClaudeService.sessionFraction) : Theme.accentInk
 
-                Behavior on fillColor { ColorAnimation { duration: Theme.durationMedium } }
+                RingIndicator {
+                    readonly property color base: root.tintOf(ClaudeService.weeklyFraction)
+
+                    anchors.fill: parent
+                    anchors.margins: Theme.cardGaugeLine + 3
+                    visible: ClaudeService.limitsKnown
+                    thickness: Theme.cardGaugeLine
+                    progress: ClaudeService.weeklyFraction
+                    fillColor: Qt.alpha(base, 0.55)
+                }
 
                 ClaudeMark {
                     anchors.centerIn: parent
-                    width: 24
-                    height: 24
+                    width: Theme.iconHuge
+                    height: width
                     color: Theme.indicator
                 }
             }
 
-            CardLimit {
-                visible: ClaudeService.limitsKnown
-                name: Tr.t("Session")
-                fraction: ClaudeService.sessionFraction
-                resets: ClaudeService.sessionResets
-                tint: ClaudeService.sessionFraction >= 0.85 ? Theme.indicatorBad
-                    : ClaudeService.sessionFraction >= 0.6 ? Theme.indicatorWarn : Theme.indicator
-            }
-
-            CardLimit {
-                visible: ClaudeService.limitsKnown
-                name: Tr.t("Week")
-                fraction: ClaudeService.weeklyFraction
-                resets: ClaudeService.weekResets
-                tint: ClaudeService.weeklyFraction >= 0.85 ? Theme.indicatorBad
-                    : ClaudeService.weeklyFraction >= 0.6 ? Theme.indicatorWarn : Theme.indicator
-            }
-
-            // A week of its own for each model the plan limits apart.
-            Repeater {
-                model: ClaudeService.limitsKnown ? ClaudeService.models : []
-
+            CardRows {
                 CardLimit {
-                    required property var modelData
-
-                    name: Tr.t("%1 · week").arg(modelData.name)
-                    fraction: modelData.used
-                    resets: modelData.resets
-                    tint: modelData.used >= 0.85 ? Theme.indicatorBad
-                        : modelData.used >= 0.6 ? Theme.indicatorWarn : Theme.indicator
+                    visible: ClaudeService.limitsKnown
+                    glyph: "calendar"
+                    name: Tr.t("Week")
+                    fraction: ClaudeService.weeklyFraction
+                    resets: ClaudeService.weekResets
+                    tint: root.tintOf(ClaudeService.weeklyFraction)
                 }
-            }
 
-            CardFact {
-                name: Tr.t("This session")
-                value: Tr.t("%1 tokens · %2").arg(ClaudeService.compact(ClaudeService.blockTokens))
-                    .arg(ClaudeService.messages(ClaudeService.blockMessages))
-            }
+                // A week of its own for each model the plan limits apart.
+                Repeater {
+                    model: ClaudeService.limitsKnown ? ClaudeService.models : []
 
-            // Without the account's figures the week is counted too.
-            CardFact {
-                visible: !ClaudeService.limitsKnown
-                name: Tr.t("This week")
-                value: Tr.t("%1 tokens · %2").arg(ClaudeService.compact(ClaudeService.weekTokens))
-                    .arg(ClaudeService.messages(ClaudeService.weekMessages))
+                    CardLimit {
+                        required property var modelData
+
+                        glyph: "layers"
+                        name: Tr.t("%1 · week").arg(modelData.name)
+                        fraction: modelData.used
+                        resets: modelData.resets
+                        tint: root.tintOf(modelData.used)
+                    }
+                }
+
+                // Without the account's figures the week is counted too.
+                CardFact {
+                    visible: !ClaudeService.limitsKnown
+                    icon: "calendar"
+                    name: Tr.t("This week")
+                    value: Tr.t("%1 tokens · %2").arg(ClaudeService.compact(ClaudeService.weekTokens))
+                        .arg(ClaudeService.messages(ClaudeService.weekMessages))
+                }
             }
         }
     }

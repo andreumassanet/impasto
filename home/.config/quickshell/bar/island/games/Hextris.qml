@@ -27,7 +27,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -224,6 +224,9 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        // The panel's keys once the round is over.
+        if (root.over)
+            return
         switch (event.key) {
         case Qt.Key_Left:  case Qt.Key_A: root.rotate(-1); break
         case Qt.Key_Right: case Qt.Key_D: root.rotate(1);  break
@@ -243,8 +246,6 @@ FocusScope {
         height: root.size
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         // Pointer controls: outer thirds rotate, the middle drops.
         MouseArea {

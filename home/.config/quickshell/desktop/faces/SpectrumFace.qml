@@ -14,9 +14,8 @@ import "../../services"
 import ".."
 
 // The spectrum on a square: its bars and nothing else, as on an edge, rising
-// from the square's bottom in the look its row gives it. The same in both
-// themes. Without a row — the tray's card — it keeps a street from the card's
-// edges.
+// from the square's bottom in the look its row gives it. Without a row, on the
+// tray's card, it keeps a street from the card's edges.
 Item {
     id: root
 
@@ -43,6 +42,8 @@ Item {
         lowsAt: root.looks.lows
         peaks: root.looks.peaks
         opacity: root.looks.opacity / 100
+        // The tray's card shows it in silence too.
+        sample: root.row === null
         listening: !root.away
         visible: listening
     }

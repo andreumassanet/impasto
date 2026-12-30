@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
+import "../theme"
+
 // Workspace state for the bar.
 //
 // Quickshell 0.3.0 ships an object model for this, but against Hyprland 0.55
@@ -71,12 +73,10 @@ QtObject {
     // The workspaces the overview draws: every screen's ten, one screen after
     // another, so a screen's overview shows the whole desk and a window can be
     // dropped on a workspace of another screen. Shared, the one set.
-    readonly property bool manyScreens: root.perScreen && root.screenOrder.length > 1
-
-    // The overview's rows, each a ten: every screen's own, then a further ten
-    // for each other block of ten the screen holds a workspace in, occupied or
-    // active (a screen on 23, or with windows on 31). Shared, one block of
-    // everything.
+    //
+    // The rows, each a ten: every screen's own, then a further ten for each
+    // other block of ten the screen holds a workspace in, occupied or active
+    // (a screen on 23, or with windows on 31). Shared, one block of everything.
     //   { screen, base, label }
     readonly property var overviewBlocks: {
         if (!root.perScreen)
@@ -122,34 +122,110 @@ QtObject {
     }
 
     // A row to each block, ten wide, once there is more than one block: five
-    // wide and two tall for each would not fit a screen.
+    // wide and two tall for each would not fit a screen. Six and eight make
+    // two whole rows; anything else goes five wide.
     readonly property bool manyBlocks: root.perScreen && root.overviewBlocks.length > 1
-    readonly property int overviewColumns: root.manyBlocks ? 10 : Math.min(5, root.maximum)
+    readonly property int overviewColumns: root.manyBlocks ? 10
+        : root.maximum === 6 ? 3 : root.maximum === 8 ? 4 : Math.min(5, root.maximum)
     readonly property int overviewRows: Math.ceil(root.overviewIds.length / Math.max(1, root.overviewColumns))
-    readonly property int overviewRowHeight: root.manyBlocks ? 94 : 190
-    // Past this many rows the overview scrolls.
-    readonly property int overviewRowsShown: root.manyBlocks ? 5 : root.overviewRows
-    // The scratchpad tiles: those of Settings → Scratchpads, then any other
-    // special workspace that has a window in it.
-    // The built-in one on SUPER + Z (`keybinds.lua`) comes first, and is
-    // always there to drop a window on.
+    // Past five blocks the overview scrolls.
+    readonly property int overviewRowsShown: root.manyBlocks ? Math.min(5, root.overviewRows) : root.overviewRows
+
+    // The overview's sizes. The island is sized from the same sums the panel
+    // is laid out with, so the rows fill it whatever the screen's shape.
+    readonly property int overviewGap: 10
+    // Round the model in a cell, so a maximised window's outline is not cut
+    // by the cell's corner.
+    readonly property int overviewInset: 3
+    readonly property int overviewWidth: root.overviewColumns === 3 ? 1160 : 1560
+
+    // The area windows can occupy on a monitor: its own place in the layout
+    // plus its size, minus what the bar reserves, which hyprctl reports per
+    // monitor as [left, top, right, bottom]. Modelling the whole screen would
+    // draw the bar's strip as empty space above every window. hyprctl gives
+    // the size in pixels and everything else in the layout's units.
+    function areaOn(monitorName: string): rect {
+        const monitor = root.monitors.find(candidate => candidate.name === monitorName)
+            ?? root.monitors[0]
+        if (!monitor || !(monitor.width > 0))
+            return Qt.rect(0, 0, 1920, 1200)
+        const scale = monitor.scale > 0 ? monitor.scale : 1
+        const turned = (monitor.transform ?? 0) % 2 === 1
+        const reserved = monitor.reserved ?? [0, 0, 0, 0]
+        return Qt.rect(monitor.x + reserved[0], monitor.y + reserved[1],
+            (turned ? monitor.height : monitor.width) / scale - reserved[0] - reserved[2],
+            (turned ? monitor.width : monitor.height) / scale - reserved[1] - reserved[3])
+    }
+
+    // The room inside the island's padding, on a screen `width` wide.
+    function overviewRoom(width: int): int {
+        return Math.min(root.overviewWidth, width - 2 * SettingsService.barSideMargin)
+            - 2 * Theme.panelPadding
+    }
+
+    // One cell: the model of the screen and a margin of constant thickness.
+    function overviewCell(monitorName: string, width: int): size {
+        const area = root.areaOn(monitorName)
+        const across = Math.floor((root.overviewRoom(width)
+            - (root.overviewColumns - 1) * root.overviewGap) / root.overviewColumns)
+        const margin = 2 * root.overviewInset
+        return Qt.size(across, Math.round((across - margin) * area.height / area.width + margin))
+    }
+
+    function overviewHeight(monitorName: string, width: int): int {
+        const cell = root.overviewCell(monitorName, width)
+        return Theme.panelTop + root.overviewRowsShown * (cell.height + root.overviewGap) - root.overviewGap
+            + (root.overviewShelf ? root.overviewGap + root.overviewShelfHeight : 0)
+            + Theme.panelPadding
+    }
+
+    // The scratchpads: those of Settings → Scratchpads, then any other
+    // special workspace that has a window in it. The built-in one on
+    // SUPER + Z (`keybinds.lua`) comes first.
     readonly property var builtInPad: ({ name: "scratchpad", label: "Scratchpad", glyph: "",
                                          keys: "Super+Z", command: "" })
+    readonly property var configuredPads: Array.from(SettingsService.overviewScratchpads ?? [])
+        .filter(pad => pad.name !== root.builtInPad.name)
     readonly property var overviewPads: {
-        const configured = [root.builtInPad].concat(Array.from(SettingsService.overviewScratchpads ?? [])
-            .filter(pad => pad.name !== root.builtInPad.name))
-        const known = configured.map(pad => pad.name)
+        const listed = [root.builtInPad].concat(root.configuredPads)
+        const known = listed.map(pad => pad.name)
         const extra = []
         for (const client of root.specialClients) {
             const name = String(client.workspace?.name ?? "").replace(/^special:/, "")
             if (name !== "" && known.indexOf(name) < 0 && extra.indexOf(name) < 0)
                 extra.push(name)
         }
-        return configured.concat(extra.map(name => ({ name: name, label: name, glyph: "", keys: "", command: "" })))
+        return listed.concat(extra.map(name => ({ name: name, label: name, glyph: "", keys: "", command: "" })))
     }
-    // Scratchpad tiles to a row under the workspaces; more go on a new row.
-    readonly property int overviewPadsPerRow: 5
-    readonly property int overviewPadHeight: 84
+
+    // The shelf under the workspaces that holds them, at most six to a line
+    // and the lines even. It is there while a scratchpad is of any use: one is
+    // set up, holds a window or is open, or a window is in hand and needs
+    // somewhere to go.
+    readonly property int overviewShelfLines: Math.ceil(root.overviewPads.length / 6)
+    readonly property int overviewPadsAcross: Math.ceil(root.overviewPads.length / root.overviewShelfLines)
+    readonly property int overviewShelfHeight: root.overviewShelfLines
+        * (Theme.controlHeight + Theme.joinGap) - Theme.joinGap
+    readonly property bool overviewShelf: root.carrying || root.configuredPads.length > 0
+        || root.specialClients.length > 0
+        || root.monitors.some(monitor => root.specialOn(monitor.name) !== "")
+
+    // A window is being dragged in the overview. Let go a moment late, so the
+    // shelf does not close before the list says what landed on it.
+    property bool carrying: false
+
+    function carry(on: bool): void {
+        root.letGo.stop()
+        if (on)
+            root.carrying = true
+        else
+            root.letGo.start()
+    }
+
+    readonly property Timer letGo: Timer {
+        interval: 600
+        onTriggered: root.carrying = false
+    }
 
     // ── SUPER ───────────────────────────────────────────────────────────────
     //
@@ -250,12 +326,6 @@ QtObject {
     // The windows in a special workspace, by its name.
     function specialClientsOf(name: string): var {
         return root.specialClients.filter(client => client.workspace?.name === name)
-    }
-
-    // Whether the overview has anything to show for the special workspaces:
-    // one is open on this screen, or some window sits in one.
-    function specialShown(monitorName: string): bool {
-        return root.specialOn(monitorName) !== "" || root.specialClients.length > 0
     }
 
     // The screen a workspace is on, or "" for one nobody has made yet.
@@ -427,7 +497,7 @@ QtObject {
         interval: 30
         onTriggered: {
             root.refresh()
-            if (root.watchClients || root.clients.length > 0)
+            if (root.watchClients || root.clients.length > 0 || root.specialClients.length > 0)
                 root.loadClients()
         }
     }
@@ -573,6 +643,7 @@ QtObject {
         const number = parseInt(name, 10)
         return isNaN(number) ? 0 : number
     }
+
     function loadBinds(): void { root.bindsProcess.running = true }
 
     // One read at start, for the workspace every screen is showing. After it

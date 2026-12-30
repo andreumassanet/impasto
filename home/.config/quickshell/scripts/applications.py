@@ -30,6 +30,12 @@ APPLICATION_DIRS = [
 ]
 
 
+def is_true(section, key):
+    # Not getboolean, which raises on a value it does not know, and one bad
+    # file would empty the launcher.
+    return section.get(key, "").strip().lower() == "true"
+
+
 def read_entry(path):
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
@@ -40,9 +46,7 @@ def read_entry(path):
 
     if section.get("Type") != "Application":
         return None
-    if section.getboolean("NoDisplay", fallback=False):
-        return None
-    if section.getboolean("Hidden", fallback=False):
+    if is_true(section, "NoDisplay") or is_true(section, "Hidden"):
         return None
 
     name = section.get("Name", "").strip()
@@ -70,7 +74,10 @@ def read_entry(path):
 
 
 def list_applications():
-    applications = {}
+    applications = []
+    # Names, listed or not: a copy that only hides an application hides the
+    # one it shadows too.
+    seen = set()
     for directory in APPLICATION_DIRS:
         if not os.path.isdir(directory):
             continue
@@ -80,12 +87,13 @@ def list_applications():
             sys.stderr.write(f"Cannot read {directory}: {error}\n")
             continue
         for entry in entries:
-            if not entry.endswith(".desktop") or entry in applications:
+            if not entry.endswith(".desktop") or entry in seen:
                 continue
+            seen.add(entry)
             application = read_entry(os.path.join(directory, entry))
             if application:
-                applications[entry] = application
-    return sorted(applications.values(), key=lambda app: app["name"].lower())
+                applications.append(application)
+    return sorted(applications, key=lambda app: app["name"].lower())
 
 
 if __name__ == "__main__":

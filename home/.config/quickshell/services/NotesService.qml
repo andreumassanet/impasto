@@ -202,12 +202,22 @@ Singleton {
         return ""
     }
 
-    // Lines starting `[ ]` or `[x]` render as checkboxes. Display only; the
-    // stored text is unchanged.
-    function display(text: string): string {
-        return (text ?? "")
-            .replace(/^\[x\] ?/gim, "󰄲 ")
-            .replace(/^\[ \] ?/gm, "󰄱 ")
+    // The body in pieces, for drawing: a line starting `[ ]` or `[x]` is a
+    // piece with a `box`, the lines between two of them one piece without.
+    // Display only; the stored text is unchanged.
+    function pieces(text: string): var {
+        const out = []
+        for (const line of (text ?? "").split("\n")) {
+            const box = /^\[( |x)\] ?/i.exec(line)
+            const last = out[out.length - 1]
+            if (box)
+                out.push({ box: box[1] === " " ? "open" : "done", text: line.slice(box[0].length) })
+            else if (last && last.box === "")
+                last.text += "\n" + line
+            else
+                out.push({ box: "", text: line })
+        }
+        return out
     }
 
     function ageOf(when: real): string {
@@ -227,8 +237,23 @@ Singleton {
     //
     // Declared here so the island and the panel lay the deck out at its
     // final size from the first frame of the morph.
-    readonly property int panelWidth: 560
-    readonly property int panelHeight: 520
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelHeight: root.opened !== "" ? 460
+        : Theme.panelTop + root.deckHeight + Theme.panelPadding
+
+    // Three cards across, New first. Past three rows the fourth shows its
+    // top, so the deck reads as one that scrolls.
+    readonly property int cardsAcross: 3
+    readonly property int cardHeight: 120
+    readonly property int deckRows: Math.ceil(
+        (1 + root.count + (root.showingArchived ? root.archived.length : 0)) / root.cardsAcross)
+    readonly property int deckHeight: root.deckRows <= 3
+        ? root.deckRows * (root.cardHeight + Theme.panelGap) - Theme.panelGap
+        : 3 * (root.cardHeight + Theme.panelGap) + root.cardHeight / 2
+
+    // Whether the deck shows the archived notes too, dimmed. The panel clears
+    // it when it closes.
+    property bool showingArchived: false
 
     // The open note, or "" for the deck. Kept here because the panel is
     // destroyed on close, and widgets and edge decks open straight onto a

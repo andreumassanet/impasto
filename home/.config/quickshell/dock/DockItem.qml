@@ -12,6 +12,7 @@ import Quickshell
 
 import "../theme"
 import "../services"
+import "../components"
 
 // One application on the dock: the icon and a running dot. The position comes
 // from DockService, so the name label can use the same arithmetic.
@@ -75,12 +76,12 @@ Item {
     // drop changes nothing.
     Behavior on x {
         enabled: !drag.active && root.capsule.swell === 0
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     Behavior on y {
         enabled: !drag.active && root.capsule.swell === 0
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     // ── ICON ────────────────────────────────────────────────────────────────
@@ -98,7 +99,7 @@ Item {
 
         Behavior on scale {
             enabled: !SettingsService.dockMagnify
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+            Move { duration: Theme.durationMedium }
         }
 
         // Hover highlight, kept inside the gap between icons.
@@ -106,13 +107,11 @@ Item {
             anchors.fill: parent
             anchors.margins: -3
             radius: Theme.radiusMedium
-            color: Theme.veilHoverOf(Theme.dockStyle)
+            color: Theme.surfaceHoverIn(QsWindow.window)
             opacity: (root.hovered || root.held) && !SettingsService.dockMagnify ? 1 : 0
             visible: opacity > 0
 
-            Behavior on opacity {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-            }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
         }
 
         // The desktop entry's icon from the icon theme, falling back to the
@@ -131,23 +130,25 @@ Item {
             smooth: true
             asynchronous: true
             visible: slot.iconSource !== "" && status === Image.Ready
+            scale: tap.pressed ? Theme.pressed : 1
+
+            Behavior on scale { Move { duration: Theme.durationMedium } }
         }
 
-        Text {
+        Icon {
             anchors.centerIn: parent
             visible: !picture.visible
-            text: "󰀻"
-            font.family: Theme.fontMono
-            font.pixelSize: Math.round((Theme.dockIcon - 2 * Theme.dockInset) * 0.6)
+            name: "window"
+            size: Math.round((Theme.dockIcon - 2 * Theme.dockInset) * 0.6)
             color: Theme.textMuted
         }
     }
 
     // ── RUNNING INDICATOR ───────────────────────────────────────────────────
     //
-    // A dot per window, up to three, so the count reads at a glance. The
-    // accent for the focused application, muted when it is running but not
-    // focused.
+    // A dot per window, up to three, so the count reads at a glance: the
+    // accent for the focused application, whose window in front is drawn
+    // long; muted when it is only running, faint for a minimized window.
     Grid {
         id: dots
 
@@ -172,9 +173,7 @@ Item {
         opacity: root.running ? 1 : 0
         visible: opacity > 0
 
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Behavior on opacity { Fade {} }
 
         Repeater {
             model: dots.shown
@@ -182,15 +181,19 @@ Item {
             Rectangle {
                 required property int index
 
-                // Hollow for a minimized window.
-                readonly property bool away: root.modelData.windows[index]?.minimized ?? false
+                readonly property var client: root.modelData.windows[index] ?? null
+                readonly property bool away: client?.minimized ?? false
+                readonly property int length: root.active && client?.front
+                    ? 3 * Theme.dockDot : Theme.dockDot
 
-                width: Theme.dockDot
-                height: Theme.dockDot
+                width: root.vertical ? Theme.dockDot : length
+                height: root.vertical ? length : Theme.dockDot
                 radius: Theme.radiusPill
-                color: away ? "transparent" : root.active ? Theme.accent : Theme.textMuted
-                border.width: away ? 1 : 0
-                border.color: Theme.textMuted
+                color: away ? Qt.alpha(Theme.textMuted, Theme.disabled)
+                    : root.active ? Theme.accentInk : Theme.textMuted
+
+                Behavior on width { Move {} }
+                Behavior on height { Move {} }
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
             }
@@ -228,7 +231,20 @@ Item {
         }
     }
 
+    // Another application closing moves this one along the list, or takes it
+    // away, with the pointer still on it.
+    onIndexChanged: {
+        if (hover.hovered)
+            root.capsule.hoveredIndex = root.index
+    }
+    Component.onDestruction: {
+        if (hover.hovered && root.capsule && root.capsule.hoveredIndex === root.index)
+            root.capsule.hoveredIndex = -1
+    }
+
     TapHandler {
+        id: tap
+
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
 
         // A drag takes the grab, so a press that moved never arrives as a tap.

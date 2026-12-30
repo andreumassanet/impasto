@@ -22,7 +22,6 @@ Singleton {
 
     readonly property string script: Quickshell.shellPath("scripts/machine.py")
 
-    property bool ready: false
     property string os: ""
     property string kernel: ""
     property string host: ""
@@ -50,7 +49,6 @@ Singleton {
                     root.wm = report.wm ?? ""
                     root.shell = report.shell ?? ""
                     root.packages = typeof report.packages === "number" ? report.packages : null
-                    root.ready = true
                 } catch (error) {
                     console.warn("Cannot parse the machine report:", error)
                 }

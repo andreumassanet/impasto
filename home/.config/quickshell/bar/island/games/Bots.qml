@@ -29,7 +29,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -197,8 +197,6 @@ FocusScope {
         height: root.drop
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         Canvas {
             id: board
@@ -242,7 +240,7 @@ FocusScope {
                 ctx.fillRect(0, height - floor, width, Math.max(1, cell * 0.012))
 
                 ctx.fillStyle = paintOf(Theme.textMuted, 0.65)
-                ctx.font = Theme.fontSizeSmall + "px '" + Theme.fontMono + "'"
+                ctx.font = Theme.fontSizeSmall + "px '" + Theme.fontFamily + "'"
                 ctx.textAlign = "center"
                 ctx.textBaseline = "middle"
                 for (let lane = 0; lane < root.lanes; lane++)

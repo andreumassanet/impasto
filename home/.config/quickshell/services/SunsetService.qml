@@ -60,12 +60,6 @@ Singleton {
         SettingsService.set("nightTemperature", Math.round(kelvin / 100) * 100)
     }
 
-    // The night light's page, declared since the island takes its size
-    // before the panel exists: a heading, the warmth, and the presets.
-    readonly property int panelWidth: 440
-    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(1) + Theme.detailSection(root.presets.length)
-
     readonly property Process probe: Process {
         command: ["sh", "-c", "command -v hyprsunset"]
         running: true

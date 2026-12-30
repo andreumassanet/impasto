@@ -19,7 +19,7 @@ import "../../components"
 // between and within lanes, and New at the top of the first lane. Opening a
 // card fills the panel with the task: its line, notes, day and lane.
 //
-// Opens with the keyboard ring on New. A task closed without a line is
+// Opens with the keyboard on New. A task closed without a line is
 // discarded. Arrows move between cards, Enter opens one, Space moves it a lane
 // along; Escape goes from the task to the board, then closes.
 FocusScope {
@@ -30,7 +30,7 @@ FocusScope {
     readonly property string opened: TasksService.opened
     readonly property var task: TasksService.entry(root.opened)
 
-    readonly property int gap: 12
+    readonly property int gap: Theme.panelGap
 
     // Laid out at the declared size from the first frame, whatever size the
     // island is animating through.
@@ -73,8 +73,8 @@ FocusScope {
             width: root.roomWidth
             height: root.roomHeight
 
-            // Where the keyboard's ring is: a lane and a card in it. Index
-            // -1 in the first lane is New.
+            // Where the keyboard is: a lane and a card in it. Index -1 in the
+            // first lane is New.
             property int cursorLane: 0
             property int cursorIndex: -1
 
@@ -87,7 +87,7 @@ FocusScope {
             // drop can be placed in one.
             property var lists: ({})
 
-            spacing: 12
+            spacing: 0
 
             Component.onCompleted: lanes.forceActiveFocus()
 
@@ -109,12 +109,25 @@ FocusScope {
                 page.cursorLane = lane
                 page.cursorIndex = Math.max(page.lowest(lane),
                     Math.min(page.laneCards(lane).length - 1, page.cursorIndex))
+                page.reveal()
             }
 
             function walkCard(delta: int): void {
                 const count = page.laneCards(page.cursorLane).length
                 page.cursorIndex = Math.max(page.lowest(page.cursorLane),
                     Math.min(count - 1, page.cursorIndex + delta))
+                page.reveal()
+            }
+
+            // Scrolls the lane to the card under the cursor.
+            function reveal(): void {
+                const list = page.lists[page.cursorLane]
+                if (!list)
+                    return
+                if (page.cursorIndex < 0)
+                    list.positionViewAtBeginning()
+                else
+                    list.positionViewAtIndex(page.cursorIndex, ListView.Contain)
             }
 
             function openCurrent(): void {
@@ -167,6 +180,7 @@ FocusScope {
             Item {
                 id: lanes
 
+                Layout.topMargin: Theme.panelTop - Theme.panelPadding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
@@ -194,7 +208,7 @@ FocusScope {
                     Repeater {
                         model: TasksService.states
 
-                        Item {
+                        Rise {
                             id: lane
 
                             required property var modelData
@@ -206,6 +220,7 @@ FocusScope {
                                 page.dragging !== "" && page.dropLane === lane.index
                             readonly property bool first: lane.index === 0
 
+                            order: 1 + lane.index
                             width: lanes.laneWidth
                             height: lanes.height
 
@@ -218,11 +233,9 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: Theme.radiusMedium
-                                color: Theme.surfaceIn(QsWindow.window)
-                                border.color: lane.receiving ? Theme.accent : Theme.borderIn(QsWindow.window)
-                                border.width: 1
+                                color: lane.receiving ? Theme.accentTint : Theme.surfaceIn(QsWindow.window)
 
-                                Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                             }
 
                             RowLayout {
@@ -231,15 +244,14 @@ FocusScope {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                anchors.margins: 12
+                                anchors.margins: 14
                                 anchors.bottomMargin: 0
-                                spacing: 8
+                                spacing: 9
 
-                                Text {
-                                    text: lane.modelData.icon
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: 13
-                                    color: lane.stateId === "done" ? Theme.green : Theme.accent
+                                Icon {
+                                    name: lane.modelData.icon
+                                    size: Theme.iconBar
+                                    color: lane.receiving ? Theme.accentInk : Theme.textMuted
                                 }
 
                                 Text {
@@ -253,9 +265,10 @@ FocusScope {
 
                                 Text {
                                     text: `${lane.cards.length}`
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: Theme.fontSizeLabel
-                                    color: Theme.textMuted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.features: ({ "tnum": 1 })
+                                    color: Theme.textFaint
                                 }
                             }
 
@@ -267,7 +280,7 @@ FocusScope {
                                 anchors.top: head.bottom
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 8
-                                anchors.topMargin: 10
+                                anchors.topMargin: 12
                                 clip: true
                                 spacing: 6
                                 model: ScriptModel {
@@ -277,7 +290,7 @@ FocusScope {
                                 boundsBehavior: Flickable.StopAtBounds
 
                                 // New, at the top of the first lane: an empty
-                                // card, ringed when the keyboard is on it.
+                                // card, in the accent when the keyboard is on it.
                                 header: Item {
                                     width: list.width
                                     height: lane.first ? 46 : 0
@@ -290,9 +303,9 @@ FocusScope {
                                         anchors.fill: parent
                                         anchors.bottomMargin: 6
                                         radius: Theme.radiusSmall
-                                        color: freshMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.island
-                                        border.color: parent.current ? Theme.accent : Theme.hairline
-                                        border.width: 1
+                                        color: parent.current ? Theme.accentTintHigh
+                                            : freshMouse.containsMouse ? Theme.surfaceRaisedIn(QsWindow.window)
+                                            : Theme.surfaceHoverIn(QsWindow.window)
 
                                         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
@@ -300,12 +313,11 @@ FocusScope {
                                             anchors.centerIn: parent
                                             spacing: 8
 
-                                            Text {
+                                            Icon {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                text: "󰐕"
-                                                font.family: Theme.fontMono
-                                                font.pixelSize: 13
-                                                color: Theme.accent
+                                                name: "plus"
+                                                size: Theme.iconSmall
+                                                color: Theme.textMuted
                                             }
 
                                             Text {
@@ -341,7 +353,7 @@ FocusScope {
                                         height: 2
                                         radius: 1
                                         visible: lane.receiving && page.dropIndex >= lane.cards.length
-                                        color: Theme.accent
+                                        color: Theme.accentInk
                                     }
                                 }
 
@@ -363,7 +375,7 @@ FocusScope {
                                     readonly property string more: NotesService.firstLine(card.task.body)
 
                                     width: list.width
-                                    height: body.implicitHeight + 18
+                                    height: body.implicitHeight + 20
 
                                     Rectangle {
                                         anchors.left: parent.left
@@ -373,17 +385,16 @@ FocusScope {
                                         height: 2
                                         radius: 1
                                         visible: card.landing
-                                        color: Theme.accent
+                                        color: Theme.accentInk
                                     }
 
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: Theme.radiusSmall
-                                        color: cardHover.hovered && !card.held
-                                            ? Theme.surfaceHoverIn(QsWindow.window) : Theme.island
-                                        border.color: card.current ? Theme.accent : Theme.hairline
-                                        border.width: 1
-                                        opacity: card.held ? 0.35 : 1
+                                        color: card.current ? Theme.accentTintHigh
+                                            : cardHover.hovered && !card.held ? Theme.surfaceRaisedIn(QsWindow.window)
+                                            : Theme.surfaceHoverIn(QsWindow.window)
+                                        opacity: card.held ? Theme.disabled : 1
 
                                         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                                     }
@@ -394,51 +405,23 @@ FocusScope {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
-                                        anchors.leftMargin: 9
-                                        anchors.rightMargin: 9
-                                        spacing: 8
+                                        anchors.leftMargin: 11
+                                        anchors.rightMargin: 11
+                                        spacing: 10
 
                                         // The tick: done, or back to the first
                                         // lane. A child, so its tap wins over
                                         // the card's.
-                                        Item {
-                                            Layout.preferredWidth: 18
-                                            Layout.preferredHeight: 18
+                                        Tick {
                                             Layout.alignment: Qt.AlignTop
-                                            Layout.topMargin: 1
-
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: 15
-                                                height: 15
-                                                radius: 7.5
-                                                color: card.done ? Theme.green : "transparent"
-                                                border.color: card.done ? Theme.green : Theme.textMuted
-                                                border.width: 1.5
-
-                                                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    visible: card.done
-                                                    text: "󰄬"
-                                                    font.family: Theme.fontMono
-                                                    font.pixelSize: 9
-                                                    color: Theme.island
-                                                }
-                                            }
-
-                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                                            TapHandler {
-                                                gesturePolicy: TapHandler.ReleaseWithinBounds
-                                                onTapped: TasksService.toggle(card.task.key)
-                                            }
+                                            size: 18
+                                            checked: card.done
+                                            onToggled: TasksService.toggle(card.task.key)
                                         }
 
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 2
+                                            spacing: 3
 
                                             Text {
                                                 Layout.fillWidth: true
@@ -448,8 +431,9 @@ FocusScope {
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSizeSmall
+                                                font.weight: Font.Medium
                                                 font.strikeout: card.done
-                                                color: card.done ? Theme.textMuted : Theme.text
+                                                color: card.done ? Theme.textFaint : Theme.text
                                             }
 
                                             // The first line of the notes.
@@ -463,12 +447,27 @@ FocusScope {
                                                 color: Theme.textMuted
                                             }
 
-                                            Text {
+                                            Row {
                                                 visible: card.task.due !== ""
-                                                text: `󰃭 ${TasksService.dueLabel(card.task.due)}`
-                                                font.family: Theme.fontMono
-                                                font.pixelSize: Theme.fontSizeLabel
-                                                color: card.overdue ? Theme.red : Theme.textMuted
+                                                spacing: 5
+
+                                                Icon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    name: "calendar"
+                                                    size: 13
+                                                    color: card.overdue ? Theme.red : Theme.textMuted
+                                                }
+
+                                                Text {
+                                                    text: {
+                                                        const day = TasksService.dueLabel(card.task.due)
+                                                        return day.charAt(0).toUpperCase() + day.slice(1)
+                                                    }
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.fontSizeLabel
+                                                    font.features: ({ "tnum": 1 })
+                                                    color: card.overdue ? Theme.red : Theme.textMuted
+                                                }
                                             }
                                         }
                                     }
@@ -518,12 +517,14 @@ FocusScope {
                     z: 10
                     visible: page.dragging !== ""
                     width: lanes.laneWidth - 16
-                    height: ghostLine.implicitHeight + 18
+                    height: ghostLine.implicitHeight + 20
                     radius: Theme.radiusSmall
-                    color: Theme.island
-                    border.color: Theme.accent
-                    border.width: 1
-                    opacity: 0.92
+                    color: Theme.accentFill
+                    scale: ghost.visible ? 1.03 : 1
+                    rotation: ghost.visible ? 1.5 : 0
+
+                    Behavior on scale { Move { duration: Theme.durationMedium } }
+                    Behavior on rotation { Move { duration: Theme.durationMedium } }
 
                     Text {
                         id: ghostLine
@@ -531,39 +532,17 @@ FocusScope {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: 9
+                        anchors.margins: 12
                         text: ghost.task ? ghost.task.text : ""
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.text
+                        font.weight: Font.Medium
+                        color: Theme.accentOn
                     }
                 }
-            }
-
-            // ── FOOTER ──────────────────────────────────────────────────
-
-            Text {
-                Layout.fillWidth: true
-                text: {
-                    const pending = TasksService.pending
-                    const over = TasksService.overdue.length
-                    const today = TasksService.pendingOn(TasksService.todayKey)
-                    if (TasksService.count === 0)
-                        return Tr.t("Nothing on the board yet")
-                    const parts = [Tr.t(pending === 1 ? "%1 task open" : "%1 tasks open").arg(pending)]
-                    if (today > 0)
-                        parts.push(Tr.t("%1 due today").arg(today))
-                    if (over > 0)
-                        parts.push(Tr.t("%1 overdue").arg(over))
-                    return parts.join(" · ")
-                }
-                elide: Text.ElideRight
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeSmall
-                color: TasksService.overdue.length > 0 ? Theme.red : Theme.textMuted
             }
         }
     }
@@ -582,9 +561,6 @@ FocusScope {
             readonly property string key: root.opened
             readonly property string due: root.task ? root.task.due : ""
 
-            // Whether the month is open over the day's button.
-            property bool picking: false
-
             // Read from the service, not `root.task`: this runs inside the
             // change that built the sheet, before the binding re-evaluates.
             // A new task focuses its line.
@@ -598,37 +574,47 @@ FocusScope {
 
             function pick(day: string): void {
                 TasksService.setDue(sheet.key, day)
-                sheet.picking = false
                 line.forceActiveFocus()
             }
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 12
+            // ── HEADING ─────────────────────────────────────────────────
 
-                // The line, and when it was added beside it.
+            // The way back, the line, and what can be done with it. No Done
+            // button: the lane is the state.
+            Rise {
+                order: 0
+                y: Theme.panelTop - Theme.panelPadding
+                width: sheet.width
+                height: Theme.panelHeader
+
                 RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    spacing: 12
+                    anchors.fill: parent
+                    spacing: Theme.panelGap
+
+                    RoundButton {
+                        icon: "left"
+                        onClicked: root.back()
+                    }
 
                     TextInput {
                         id: line
 
                         Layout.fillWidth: true
+                        Layout.leftMargin: 4
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLarge
                         font.weight: Font.DemiBold
                         color: Theme.text
                         clip: true
                         selectByMouse: true
-                        selectionColor: Theme.accent
-                        selectedTextColor: Theme.accentText
+                        selectionColor: Theme.accentFill
+                        selectedTextColor: Theme.accentOn
 
                         onTextEdited: TasksService.update(sheet.key, { text: line.text.trim() })
                         // Enter moves on to the notes.
                         Keys.onReturnPressed: more.forceActiveFocus()
                         Keys.onEnterPressed: more.forceActiveFocus()
+                        Keys.onDownPressed: more.forceActiveFocus()
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -640,112 +626,16 @@ FocusScope {
                     }
 
                     Text {
-                        text: {
-                            if (!root.task)
-                                return ""
-                            const finished = root.task.state === "done" && root.task.finished > 0
-                            const age = NotesService.ageOf(finished ? root.task.finished : root.task.created)
-                            return `${finished ? "done" : "added"} ${age === "just now" ? age : age + " ago"}`
-                        }
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
+                        Layout.rightMargin: 4
+                        text: TasksService.ageLine(root.task)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.features: ({ "tnum": 1 })
                         color: Theme.textMuted
                     }
-                }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Theme.borderIn(QsWindow.window)
-                }
-
-                // The task's notes.
-                Flickable {
-                    id: scroller
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: more.contentHeight + 8
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    function follow(rectangle: rect): void {
-                        if (rectangle.y < scroller.contentY)
-                            scroller.contentY = rectangle.y
-                        else if (rectangle.y + rectangle.height > scroller.contentY + scroller.height)
-                            scroller.contentY = rectangle.y + rectangle.height - scroller.height
-                    }
-
-                    TextEdit {
-                        id: more
-
-                        width: scroller.width
-                        wrapMode: TextEdit.Wrap
-                        textFormat: TextEdit.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeRegular
-                        color: Theme.text
-                        selectByMouse: true
-                        selectionColor: Theme.accent
-                        selectedTextColor: Theme.accentText
-
-                        onTextChanged: {
-                            if (root.task && more.text !== (root.task.body ?? ""))
-                                TasksService.update(sheet.key, { body: more.text })
-                        }
-                        onCursorRectangleChanged: scroller.follow(more.cursorRectangle)
-
-                        Text {
-                            visible: more.text === ""
-                            text: Tr.t("Anything else about it")
-                            font: more.font
-                            color: Theme.textMuted
-                        }
-                    }
-                }
-
-                // ── ACTIONS ─────────────────────────────────────────────
-
-                // Back, the day as a button, the lane, and Delete. No Done
-                // button: the lane is the state. The month opens over the day
-                // button; click a day, scroll to page, Escape or click
-                // outside to cancel.
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    IconButton {
-                        icon: "󰁍"
-                        iconSize: 14
-                        onClicked: root.back()
-                    }
-
-                    PillButton {
-                        id: dayButton
-
-                        Layout.leftMargin: 6
-                        icon: "󰃭"
-                        text: sheet.due !== "" ? TasksService.dueLabel(sheet.due) : Tr.t("Pick a day")
-                        active: sheet.picking
-                        onClicked: {
-                            sheet.picking = !sheet.picking
-                            if (!sheet.picking)
-                                line.forceActiveFocus()
-                        }
-                    }
-
-                    SegmentedControl {
-                        options: TasksService.states.map(item => ({ id: item.id, label: item.label }))
-                        current: root.task ? root.task.state : "todo"
-                        onSelected: id => TasksService.setState(sheet.key, id)
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    PillButton {
-                        text: Tr.t("Delete")
-                        icon: "󰆴"
+                    RoundButton {
+                        icon: "trash"
                         onClicked: {
                             const direct = TasksService.direct
                             TasksService.remove(sheet.key)
@@ -756,61 +646,99 @@ FocusScope {
                 }
             }
 
-            // ── MONTH ───────────────────────────────────────────────────
+            Row {
+                y: Theme.panelTop - Theme.panelPadding + Theme.panelHeader + Theme.panelGap
+                spacing: Theme.panelGap
 
-            // Over the form while picking a day: a click outside the month
-            // closes it, and the month takes the keys so Escape closes it
-            // rather than the task.
-            MouseArea {
-                anchors.fill: parent
-                visible: sheet.picking
-                z: 5
-                onPressed: {
-                    sheet.picking = false
-                    line.forceActiveFocus()
-                }
-            }
+                // ── NOTES ───────────────────────────────────────────────
 
-            Loader {
-                id: month
+                Rise {
+                    order: 1
+                    width: sheet.width - side.width - Theme.panelGap
+                    height: side.height
 
-                z: 6
-                active: sheet.picking
-                sourceComponent: DayPicker {
-                    selected: sheet.due
-                    onPicked: day => sheet.pick(day)
-                    onDismissed: {
-                        sheet.picking = false
-                        line.forceActiveFocus()
+                    Card {
+                        anchors.fill: parent
+
+                        Flickable {
+                            id: scroller
+
+                            anchors.fill: parent
+                            clip: true
+                            contentWidth: width
+                            contentHeight: more.height
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            function follow(rectangle: rect): void {
+                                if (rectangle.y < scroller.contentY)
+                                    scroller.contentY = rectangle.y
+                                else if (rectangle.y + rectangle.height > scroller.contentY + scroller.height)
+                                    scroller.contentY = rectangle.y + rectangle.height - scroller.height
+                            }
+
+                            TextEdit {
+                                id: more
+
+                                width: scroller.width
+                                height: Math.max(more.contentHeight + 8, scroller.height)
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.PlainText
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeRegular
+                                color: Theme.text
+                                selectByMouse: true
+                                selectionColor: Theme.accentFill
+                                selectedTextColor: Theme.accentOn
+
+                                onTextChanged: {
+                                    if (root.task && more.text !== (root.task.body ?? ""))
+                                        TasksService.update(sheet.key, { body: more.text })
+                                }
+                                onCursorRectangleChanged: scroller.follow(more.cursorRectangle)
+
+                                Text {
+                                    visible: more.text === ""
+                                    text: Tr.t("Anything else about it")
+                                    font: more.font
+                                    color: Theme.textMuted
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Placed above the button, flush with its left edge, once the
-                // month has a size, and grown from there rather than faded in
-                // from its last position.
-                onLoaded: {
-                    const plate = month.item as Item
-                    const at = dayButton.mapToItem(sheet, 0, 0)
-                    month.x = at.x
-                    month.y = at.y - plate.height - 8
-                    plate.forceActiveFocus()
-                    arrive.restart()
-                }
+                // ── STATE AND DAY ───────────────────────────────────────
 
-                opacity: 0
-                transform: Scale {
-                    id: grow
-                    origin.x: 0
-                    origin.y: month.height
-                    xScale: 1
-                    yScale: 1
-                }
+                Rise {
+                    id: side
 
-                ParallelAnimation {
-                    id: arrive
-                    NumberAnimation { target: month; property: "opacity"; from: 0; to: 1; duration: Theme.durationFast; easing.type: Theme.easing }
-                    NumberAnimation { target: grow; property: "yScale"; from: 0.94; to: 1; duration: Theme.durationFast; easing.type: Theme.easing }
-                    NumberAnimation { target: grow; property: "xScale"; from: 0.98; to: 1; duration: Theme.durationFast; easing.type: Theme.easing }
+                    order: 2
+                    width: month.implicitWidth
+                    height: lanePick.height + Theme.panelGap + month.implicitHeight
+
+                    SegmentedControl {
+                        id: lanePick
+
+                        width: parent.width
+                        stretch: true
+                        onCard: false
+                        options: TasksService.states.map(item => ({ id: item.id, label: item.label }))
+                        current: root.task ? root.task.state : "todo"
+                        onSelected: id => TasksService.setState(sheet.key, id)
+                    }
+
+                    // The month beside the task. It takes the keys when pressed,
+                    // for the arrows, and Escape gives them back to the line.
+                    DayPicker {
+                        id: month
+
+                        y: lanePick.height + Theme.panelGap
+                        width: implicitWidth
+                        height: implicitHeight
+                        selected: sheet.due
+                        onPicked: day => sheet.pick(day)
+                        onDismissed: line.forceActiveFocus()
+                    }
                 }
             }
         }

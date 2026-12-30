@@ -41,16 +41,24 @@ Singleton {
         root.watchers = Math.max(0, root.watchers - 1)
     }
 
+    // Declared for the island, which is sized before the panel exists: the
+    // creature, its two buttons and the family.
+    readonly property int heroHeight: 144
+    readonly property int familyHeight: 122
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelHeight:
+        Theme.stackHeight([root.heroHeight, Theme.controlHeight, root.familyHeight])
+
     // ── SPECIES ─────────────────────────────────────────────────────────────
 
     // Each species has a fixed coat, `Theme.pet<Label>`. Labels are proper
     // names and are not translated.
     readonly property var species: [
-        { id: "dot",    label: "Dot",    ears: "round" },
-        { id: "sprout", label: "Sprout", ears: "leaf" },
-        { id: "ember",  label: "Ember",  ears: "tuft" },
-        { id: "sol",    label: "Sol",    ears: "none" },
-        { id: "drift",  label: "Drift",  ears: "droop" }
+        { id: "dot",    label: "Dot" },      // a cat
+        { id: "sprout", label: "Sprout" },   // a seedling
+        { id: "ember",  label: "Ember" },    // a flame
+        { id: "sol",    label: "Sol" },      // a sun
+        { id: "drift",  label: "Drift" }     // a woolly cloud
     ]
 
     function speciesOf(record: var): var {
@@ -62,11 +70,11 @@ Singleton {
 
     // How a creature is drawn, whichever species it is: one file per style in
     // `components/pets`, and `SettingsService.petStyle` holds the id. The
-    // species decide colour and silhouette, the style decides the finish.
+    // species decide colour and character, the style decides the finish.
     readonly property var styles: [
-        { id: "creature", label: "Creature", note: "A different animal for each species." },
-        { id: "plush",    label: "Plush",    note: "One round body, shaded." },
-        { id: "paper",    label: "Paper",    note: "Flat, cut from two tones." },
+        { id: "creature", label: "Creature", note: "The whole creature, on its own feet." },
+        { id: "plush",    label: "Plush",    note: "A soft toy, stuffed and stitched." },
+        { id: "paper",    label: "Paper",    note: "Only the face, cut flat." },
         { id: "pixel",    label: "Pixel",    note: "A sprite, sixteen cells across." }
     ]
 
@@ -112,15 +120,6 @@ Singleton {
 
     readonly property int levelsToNextEgg:
         root.complete ? 0 : Math.max(0, root.nextEggAt - root.totalLevel)
-
-    readonly property real eggProgress: {
-        if (root.complete)
-            return 1
-        const from = root.family.length < 2
-            ? 0 : root.milestones[root.family.length - 2]
-        const span = Math.max(1, root.nextEggAt - from)
-        return Math.max(0, Math.min(1, (root.totalLevel - from) / span))
-    }
 
     // ── WRITING ─────────────────────────────────────────────────────────────
 
@@ -177,6 +176,7 @@ Singleton {
         Math.max(0, Math.min(1, root.xp / root.threshold))
 
     signal celebrated(int level)
+    signal fed()
     signal played()
     signal laid()
 
@@ -204,7 +204,7 @@ Singleton {
             root.laid()
             // Eggs can arrive while nothing shows the pet, so announce them.
             if (SettingsService.onBar("pet"))
-                OsdService.requested("󰪯", Tr.t("A new egg on the shelf"), -1)
+                OsdService.requested("egg", Tr.t("A new egg on the shelf"), -1)
         }
     }
 
@@ -245,6 +245,7 @@ Singleton {
         if (!root.canFeed)
             return
         root.reward(25, { fedAt: Date.now(), fedRest: 0 })
+        root.fed()
     }
 
     // Time since the last game pays a capped bonus, so coming back later is
@@ -322,9 +323,13 @@ Singleton {
         return index === root.activeIndex ? root.mood : "asleep"
     }
 
+    // What it is and how it is, in a line: "Lv 14 · Beaming".
+    readonly property string statusLine: root.hatched
+        ? `${Tr.t("Lv %1").arg(root.level)} · ${root.moodLine}` : root.moodLine
+
     readonly property string moodLine: {
         if (!root.hatched)
-            return Tr.t("An egg — feed it and it will hatch")
+            return Tr.t("Feed it and it will hatch")
         switch (root.mood) {
         case "beaming": return Tr.t("Beaming")
         case "peckish": return Tr.t("Peckish — a snack is owed")

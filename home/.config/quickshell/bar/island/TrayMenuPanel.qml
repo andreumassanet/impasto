@@ -23,6 +23,8 @@ FocusScope {
 
     signal closed()
 
+    PointerGate { id: pointer }
+
     readonly property var item: TrayService.item
     readonly property var entries: TrayService.entries
     readonly property bool nested: TrayService.stack.length > 0
@@ -86,60 +88,48 @@ FocusScope {
         width: parent.width
         height: TrayService.headerHeight
 
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            x: 10
-            spacing: 10
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.nested
-                text: "󰅁"
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeRegular
-                color: back.containsMouse ? Theme.text : Theme.textMuted
-            }
-
-            TrayIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 18
-                height: 18
-                icon: root.item ? root.item.icon : ""
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: header.width - 80
-                elide: Text.ElideRight
-                text: root.nested
-                    ? TrayService.stack[TrayService.stack.length - 1]
-                    : (root.item ? (root.item.tooltipTitle || root.item.title || root.item.id) : "")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeRegular
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
-        }
-
+        // The whole heading goes back, not only its arrow.
         MouseArea {
-            id: back
-
             anchors.fill: parent
             enabled: root.nested
-            hoverEnabled: true
-            cursorShape: root.nested ? Qt.PointingHandCursor : Qt.ArrowCursor
+            cursorShape: Qt.PointingHandCursor
             onClicked: TrayService.back()
         }
-    }
 
-    Rectangle {
-        id: rule
+        IconButton {
+            id: back
 
-        anchors.top: header.bottom
-        anchors.topMargin: TrayService.rowSpacing
-        width: parent.width
-        height: 1
-        color: Theme.borderIn(QsWindow.window)
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.nested
+            icon: "left"
+            onClicked: TrayService.back()
+        }
+
+        TrayIcon {
+            id: mark
+
+            anchors.verticalCenter: parent.verticalCenter
+            x: root.nested ? back.width + 6 : 12
+            width: Theme.iconMedium
+            height: Theme.iconMedium
+            icon: root.item ? root.item.icon : ""
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: mark.right
+            anchors.leftMargin: 10
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            elide: Text.ElideRight
+            text: root.nested
+                ? TrayService.stack[TrayService.stack.length - 1]
+                : (root.item ? (root.item.tooltipTitle || root.item.title || root.item.id) : "")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeMedium
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
     }
 
     // ── ENTRIES ─────────────────────────────────────────────────────────────
@@ -147,8 +137,8 @@ FocusScope {
     ListView {
         id: list
 
-        anchors.top: rule.bottom
-        anchors.topMargin: TrayService.rowSpacing
+        anchors.top: header.bottom
+        anchors.topMargin: TrayService.headerGap
         anchors.bottom: parent.bottom
         width: parent.width
         clip: true
@@ -156,13 +146,29 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         model: root.entries
 
+        // The entry the pointer or the arrows are on.
+        Rectangle {
+            readonly property Item at: root.current >= 0 ? list.itemAtIndex(root.current) : null
+
+            parent: list.contentItem
+            z: -1
+            y: at ? at.y : 0
+            width: list.width
+            height: TrayService.rowHeight
+            radius: Theme.radiusSmall
+            color: Theme.surfaceHoverIn(QsWindow.window)
+            opacity: at ? 1 : 0
+
+            Behavior on y { Move { duration: Theme.durationFast } }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
+        }
+
         delegate: Item {
             id: row
 
             required property var modelData
             required property int index
 
-            readonly property bool lit: row.index === root.current
             readonly property bool checkable: row.modelData.buttonType !== QsMenuButtonType.None
             readonly property bool checked: row.modelData.checkState === Qt.Checked
 
@@ -172,25 +178,15 @@ FocusScope {
             Rectangle {
                 anchors.centerIn: parent
                 visible: row.modelData.isSeparator
-                width: parent.width
+                width: parent.width - 24
                 height: 1
-                color: Theme.borderIn(QsWindow.window)
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                visible: !row.modelData.isSeparator
-                radius: Theme.radiusSmall
                 color: Theme.surfaceHoverIn(QsWindow.window)
-                opacity: row.lit ? 1 : 0
-
-                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
             }
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                x: 10
-                width: parent.width - 44
+                x: 12
+                width: parent.width - 48
                 visible: !row.modelData.isSeparator
                 elide: Text.ElideRight
                 // As sent: a mnemonic underscore and one in a network's name
@@ -198,18 +194,18 @@ FocusScope {
                 text: row.modelData.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular
-                color: row.modelData.enabled ? Theme.text : Theme.textMuted
+                font.weight: Font.Medium
+                color: row.modelData.enabled ? Theme.text : Theme.textFaint
             }
 
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
-                anchors.rightMargin: 10
+                anchors.rightMargin: 12
                 visible: row.modelData.hasChildren || (row.checkable && row.checked)
-                text: row.modelData.hasChildren ? "󰅂" : "󰄬"
-                font.family: Theme.fontMono
-                font.pixelSize: 14
-                color: row.modelData.hasChildren ? Theme.textMuted : Theme.accent
+                name: row.modelData.hasChildren ? "right" : "check"
+                size: Theme.iconSmall
+                color: row.modelData.hasChildren ? Theme.textMuted : Theme.accentInk
             }
 
             MouseArea {
@@ -217,7 +213,10 @@ FocusScope {
                 enabled: root.usable(row.index)
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPositionChanged: root.current = row.index
+                onPositionChanged: event => {
+                    if (pointer.moved(row, event))
+                        root.current = row.index
+                }
                 onClicked: root.run(row.modelData)
             }
         }

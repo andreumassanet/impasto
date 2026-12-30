@@ -31,7 +31,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -306,7 +306,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (event.key !== Qt.Key_Space)
+        if (root.over || event.key !== Qt.Key_Space)
             return
         root.turnStock()
         event.accepted = true
@@ -322,8 +322,6 @@ FocusScope {
         height: root.height
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         Repeater {
             model: root.slots.length
@@ -339,9 +337,7 @@ FocusScope {
                 width: root.cardWidth
                 height: root.cardHeight
                 radius: Theme.radiusSmall
-                color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.04)
-                border.color: Theme.hairline
-                border.width: 1
+                color: Theme.surfaceHoverIn(QsWindow.window)
 
                 // A ring on the empty stock, where the waste turns over.
                 Rectangle {
@@ -411,8 +407,8 @@ FocusScope {
                     // fixed white, and a light palette's dark `text` would make
                     // dark cards.
                     color: card.face.faceUp ? Theme.scrimText : root.tint
-                    border.width: card.selected ? 2 : 1
-                    border.color: card.selected ? Theme.accent
+                    border.width: card.selected ? 3 : 1
+                    border.color: card.selected ? Theme.accentFill
                         : card.face.faceUp
                             ? Qt.rgba(Theme.island.r, Theme.island.g, Theme.island.b, 0.35)
                             : Theme.borderIn(QsWindow.window)

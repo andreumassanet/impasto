@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 
+
 def run(*command):
     """Run a command and return its stdout, or None if it is unavailable."""
     if not shutil.which(command[0]):

@@ -14,18 +14,18 @@ import QtQuick.Effects
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
-// Only the words, the same in every theme: the player is its own widget. In
-// every family the lines running past, with the sung one held in the middle
-// and the ones around it fading; the type follows the room. With no line to
-// show, the reason, where the lines would be.
+// Only the words: the player is its own widget. In every family the lines
+// running past, with the sung one held in the middle and the ones around it
+// fading; the type follows the room. With no line to show, the reason.
 Item {
     id: root
 
     property string family: "4x2"
     property var ink: DesktopService.inkFor(null)
 
-    readonly property int padding: root.width > 300 ? 22 : 18
+    readonly property int padding: Theme.widgetPadding + 4
     readonly property int size: root.family === "2x2" ? 16
         : root.family === "8x2" ? 22
         : root.family === "4x4" ? 21 : 19
@@ -35,19 +35,13 @@ Item {
 
     // ── THE LINES ───────────────────────────────────────────────────────────
 
-    Text {
-        anchors.centerIn: lines
-        width: lines.width
+    Empty {
         visible: !LyricsService.available || LyricsService.instrumental
-        // Silent with nothing playing, except while arranging, so it can be found.
-        text: LyricsService.status !== "" ? Tr.t(LyricsService.status)
-            : DesktopService.editing && !MediaService.available ? Tr.t("Nothing playing") : ""
-        wrapMode: Text.Wrap
-        horizontalAlignment: Text.AlignHCenter
-        font.family: Theme.fontFamily
-        font.pixelSize: root.size
-        font.weight: Font.Bold
-        color: root.ink.muted
+        ink: root.ink
+        icon: "music"
+        title: Tr.t("Lyrics")
+        note: LyricsService.status !== "" ? Tr.t(LyricsService.status)
+            : MediaService.available ? "" : Tr.t("Nothing playing")
     }
 
     ListView {
@@ -98,7 +92,7 @@ Item {
             opacity: verse.away === 0 ? 1 : Math.max(0.2, 0.45 - 0.1 * (verse.away - 1))
 
             Behavior on opacity {
-                NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
+                Fade { duration: Theme.durationMorph }
             }
         }
     }

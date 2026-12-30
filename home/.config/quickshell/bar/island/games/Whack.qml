@@ -28,7 +28,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -175,8 +175,6 @@ FocusScope {
         height: root.cell * root.rows
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         // Time left, draining from the right.
         Rectangle {
@@ -188,7 +186,7 @@ FocusScope {
             }
             height: Math.max(2, Math.round(root.cell * 0.03))
             radius: height / 2
-            color: Theme.borderIn(QsWindow.window)
+            color: Theme.surfaceRaisedIn(QsWindow.window)
 
             // Animated, so a miss's two seconds visibly drain rather than jump.
             Rectangle {
@@ -419,7 +417,7 @@ FocusScope {
                         height: parent.height * 0.3
                         radius: height / 2
                         opacity: 0.4
-                        color: Theme.borderIn(QsWindow.window)
+                        color: Theme.surfaceRaisedIn(QsWindow.window)
                     }
                 }
 

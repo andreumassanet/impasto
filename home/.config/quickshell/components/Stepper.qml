@@ -8,12 +8,12 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-
 import Quickshell
+
 import "../theme"
 
-// A value nudged with arrows, wrapping at both ends. Compact enough to fit
-// two across in the island.
+// A value nudged with arrows, or the wheel, wrapping at both ends. Compact
+// enough to fit two across in the island.
 Rectangle {
     id: root
 
@@ -23,50 +23,51 @@ Rectangle {
 
     signal changed(int value)
 
-    implicitWidth: 62
-    implicitHeight: 26
-    radius: Theme.radiusSmall
-    color: Theme.surfaceIn(QsWindow.window)
-    border.color: Theme.borderIn(QsWindow.window)
-    border.width: 1
+    implicitWidth: 72
+    implicitHeight: Theme.controlSmall
+    radius: height / 2
+    color: Theme.surfaceHoverIn(QsWindow.window)
 
     function step(delta: int): void {
         root.changed((root.value + delta + root.maximum + 1) % (root.maximum + 1))
     }
 
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse
+        onWheel: event => root.step(event.angleDelta.y > 0 ? 1 : -1)
+    }
+
     Text {
         anchors.left: parent.left
-        anchors.leftMargin: 9
+        anchors.leftMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         text: `${root.value < 10 ? "0" : ""}${root.value} ${root.unit}`
-        font.family: Theme.fontMono
+        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
+        font.weight: Font.DemiBold
+        font.features: ({ "tnum": 1 })
         color: Theme.text
     }
 
     Column {
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 0
 
         Repeater {
-            model: [{ glyph: "󰅃", delta: 1 }, { glyph: "󰅀", delta: -1 }]
+            model: [{ icon: "up", delta: 1 }, { icon: "down", delta: -1 }]
 
             Item {
                 required property var modelData
 
-                width: 14
-                height: 12
+                width: 16
+                height: Math.floor(root.height / 2)
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: parent.modelData.glyph
-                    font.family: Theme.fontMono
-                    font.pixelSize: 10
-                    color: arrow.containsMouse ? Theme.accent : Theme.textMuted
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    name: parent.modelData.icon
+                    size: 11
+                    color: arrow.containsMouse ? Theme.accentInk : Theme.textMuted
                 }
 
                 MouseArea {

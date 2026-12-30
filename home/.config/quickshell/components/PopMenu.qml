@@ -8,17 +8,15 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../theme"
 
-// A small context menu with the dock menu's look (plate, row height, fixed
-// width), so right-click menus on the wallpaper, widgets and dock match.
+// The one context menu: the wallpaper's, a widget's, a note's and a row's.
 //
 // Drawn inside the owning surface, not as a popup (see `DockMenu`). It never
 // takes the keyboard: it closes on a click outside, a right click, or a
-// choice.
+// choice. Its plate is solid whatever is under it, so it reads over anything.
 //
 //   rows   [{ id, label, icon, warn }] — `warn` reddens under the pointer,
 //          for destructive actions
@@ -33,21 +31,27 @@ Item {
     implicitHeight: column.implicitHeight + 2 * Theme.dockMenuPadding
     width: implicitWidth
     height: implicitHeight
+    opacity: 0
+    scale: 0.96
+    transformOrigin: Item.Top
+
+    Component.onCompleted: { root.opacity = 1; root.scale = 1 }
+
+    Behavior on opacity { Fade { duration: Theme.durationFast } }
+    Behavior on scale { Move { duration: Theme.durationMedium } }
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusMedium
-        color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
+        radius: Theme.radiusMedium + Theme.dockMenuPadding
+        color: Theme.islandSurfaceHover
     }
 
-    ColumnLayout {
+    Column {
         id: column
 
-        anchors.fill: parent
-        anchors.margins: Theme.dockMenuPadding
-        spacing: 0
+        x: Theme.dockMenuPadding
+        y: Theme.dockMenuPadding
+        width: root.width - 2 * Theme.dockMenuPadding
 
         Repeater {
             model: ScriptModel {
@@ -58,39 +62,34 @@ Item {
                 id: row
 
                 required property var modelData
+                readonly property color ink: row.modelData.warn && rowMouse.containsMouse
+                    ? Theme.red : Theme.text
 
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dockMenuRow
-                radius: Theme.radiusSmall
-                color: rowMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
+                width: column.width
+                height: Theme.controlHeight
+                radius: Theme.radiusMedium
+                color: rowMouse.containsMouse ? Theme.islandRaised : Qt.alpha(Theme.islandRaised, 0)
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: 10
+                Icon {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: row.modelData.icon ?? ""
+                    size: Theme.iconBar
+                    color: row.ink === Theme.text ? Theme.textMuted : row.ink
+                }
 
-                    Text {
-                        Layout.preferredWidth: 16
-                        horizontalAlignment: Text.AlignHCenter
-                        text: row.modelData.icon ?? ""
-                        font.family: Theme.fontMono
-                        font.pixelSize: 12
-                        color: row.modelData.warn && rowMouse.containsMouse
-                            ? Theme.red : Theme.textMuted
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: row.modelData.label
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: row.modelData.warn && rowMouse.containsMouse
-                            ? Theme.red : Theme.text
-                    }
+                Text {
+                    x: 40
+                    width: parent.width - x - 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.label
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    font.weight: Font.Medium
+                    color: row.ink
                 }
 
                 MouseArea {

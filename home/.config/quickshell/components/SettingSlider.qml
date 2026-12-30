@@ -22,11 +22,10 @@ import "../theme"
 // track only, so scrolling the page never changes a value.
 //
 // The track is drawn here; the Controls slider on top is invisible and only
-// supplies the drag behaviour.
-Item {
+// supplies the drag and the arrow keys.
+SettingRow {
     id: root
 
-    property string label: ""
     property real value: 0
     property real from: 0
     property real to: 100
@@ -34,85 +33,68 @@ Item {
     property int decimals: 0
     property string unit: ""
 
-    // Overridable, e.g. a blur of zero reads "Off".
-    property string reading:
-        `${root.value.toFixed(root.decimals)}${root.unit}`
-
-    // Same meaning as in `SettingRow`.
-    property bool locked: false
-    property string reason: ""
+    // What the figure says. Overridable, e.g. a blur of zero is "Off".
+    property string figure: `${root.value.toFixed(root.decimals)}${root.unit}`
 
     signal moved(real value)
 
-    Layout.fillWidth: true
-    implicitHeight: Math.max(48, body.implicitHeight + 16)
-    opacity: root.locked ? 0.55 : 1
+    function clamped(wanted: real): real {
+        return Math.min(root.to, Math.max(root.from, wanted))
+    }
 
-    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
-
-    SettingDivider {}
-
-    RowLayout {
-        id: body
-
-        anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+    Row {
         spacing: 12
 
-        SettingLabel {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            label: root.label
-            locked: root.locked
-            reason: root.reason
-        }
-
         Item {
-            Layout.preferredWidth: 240
-            Layout.preferredHeight: 16
-            Layout.alignment: Qt.AlignVCenter
-            enabled: !root.locked
+            id: track
+
+            readonly property real at: slider.visualPosition * track.width
+            readonly property int gap: 6
+            readonly property int thickness: 14
+
+            width: 262
+            height: Theme.controlSmall
 
             Rectangle {
-                id: track
-
-                anchors.left: parent.left
-                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                height: 4
-                radius: 2
-                color: Theme.surfaceHoverIn(QsWindow.window)
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: parent.width * slider.position
-                    radius: parent.radius
-                    color: Theme.accent
-                }
+                width: Math.max(0, track.at - track.gap)
+                height: track.thickness
+                radius: height / 2
+                topRightRadius: 3
+                bottomRightRadius: 3
+                color: Theme.accentFill
             }
 
             Rectangle {
-                x: track.width * slider.position - width / 2
+                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: slider.pressed || slider.hovered ? 16 : 13
-                height: width
-                radius: width / 2
-                color: Theme.accentText
-                border.color: Theme.accent
-                border.width: 3
+                width: Math.max(0, track.width - track.at - track.gap)
+                height: track.thickness
+                radius: height / 2
+                topLeftRadius: 3
+                bottomLeftRadius: 3
+                color: Theme.surfaceRaisedIn(QsWindow.window)
+            }
 
-                Behavior on width {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                }
+            Rectangle {
+                x: track.at - width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: slider.pressed ? 3 : 5
+                height: slider.pressed ? 32 : slider.hovered ? 28 : 26
+                radius: width / 2
+                color: Theme.text
+
+                Behavior on width { Fade { duration: Theme.durationFast } }
+                Behavior on height { Fade { duration: Theme.durationFast } }
             }
 
             Slider {
                 id: slider
 
                 anchors.fill: parent
+                padding: 0
+                handle: Item {}
+                background: Item {}
                 from: root.from
                 to: root.to
                 stepSize: root.stepSize
@@ -124,11 +106,8 @@ Item {
             // many steps.
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse
-                onWheel: event => {
-                    const direction = event.angleDelta.y > 0 ? 1 : -1
-                    root.moved(Math.min(root.to, Math.max(root.from,
-                        root.value + direction * root.stepSize)))
-                }
+                onWheel: event => root.moved(root.clamped(
+                    root.value + (event.angleDelta.y > 0 ? 1 : -1) * root.stepSize))
             }
 
             // Dragging breaks a plain binding on `slider.value`; this keeps
@@ -147,28 +126,23 @@ Item {
 
             property bool editing: false
 
-            Layout.preferredWidth: readingSlot.editing
-                ? 68 : Math.max(48, readout.implicitWidth)
-            Layout.preferredHeight: 22
-            Layout.alignment: Qt.AlignVCenter
-            enabled: !root.locked
+            width: Math.max(56, readout.implicitWidth)
+            height: Theme.controlSmall
 
             // Clamped and snapped to the slider's steps.
             function commit(entered: string): void {
                 const parsed = parseFloat(entered.replace(",", "."))
                 if (isNaN(parsed))
                     return
-                let wanted = Math.min(root.to, Math.max(root.from, parsed))
+                let wanted = root.clamped(parsed)
                 if (root.stepSize > 0)
                     wanted = root.from + Math.round(
                         (wanted - root.from) / root.stepSize) * root.stepSize
-                wanted = Math.min(root.to, Math.max(root.from, wanted))
-                root.moved(wanted)
+                root.moved(root.clamped(wanted))
             }
 
             function nudge(direction: int): void {
-                const wanted = Math.min(root.to, Math.max(root.from,
-                    root.value + direction * root.stepSize))
+                const wanted = root.clamped(root.value + direction * root.stepSize)
                 root.moved(wanted)
                 editor.text = wanted.toFixed(root.decimals)
             }
@@ -179,9 +153,11 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !readingSlot.editing
-                text: root.reading
-                font.family: Theme.fontMono
+                text: root.figure
+                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
+                font.weight: Font.DemiBold
+                font.features: ({ "tnum": 1 })
                 color: readingMouse.containsMouse ? Theme.text : Theme.textMuted
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -203,27 +179,31 @@ Item {
             }
 
             Rectangle {
-                anchors.fill: parent
+                anchors.right: parent.right
+                anchors.rightMargin: -6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 62
+                height: 28
                 visible: readingSlot.editing
-                radius: Theme.radiusSmall - 2
-                color: Theme.island
-                border.color: Theme.accent
-                border.width: 1
+                radius: height / 2
+                color: Theme.surfaceRaisedIn(QsWindow.window)
 
                 TextInput {
                     id: editor
 
                     anchors.fill: parent
-                    anchors.leftMargin: 6
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
                     horizontalAlignment: TextInput.AlignHCenter
                     verticalAlignment: TextInput.AlignVCenter
-                    font.family: Theme.fontMono
+                    font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
                     color: Theme.text
                     selectByMouse: true
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
+                    selectionColor: Theme.accentFill
+                    selectedTextColor: Theme.accentOn
                     clip: true
                     validator: RegularExpressionValidator {
                         regularExpression: /-?[0-9]*[.,]?[0-9]*/

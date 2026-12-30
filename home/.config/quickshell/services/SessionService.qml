@@ -16,7 +16,7 @@ import Quickshell.Hyprland
 
 // Session actions as data, rendered from one list. `destructive` marks the
 // ones that end the session; the session block (`ButtonsBlock`) and the top
-// row (`TopButtons`) ask for confirmation, not this service.
+// row (`TopRow`) ask for confirmation, not this service.
 Singleton {
     id: root
 

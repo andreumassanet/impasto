@@ -43,12 +43,6 @@ Singleton {
     // The pairs after the first, listed under its chart on the detail.
     readonly property var others: root.items.slice(1, 5)
 
-    // The detail's height: the heading, the chart, a row per other pair.
-    readonly property int chartHeight: 64
-    readonly property int cardHeight: root.others.length > 0
-        ? Theme.cardHeight(root.others.length, Theme.cardRowGap + root.chartHeight)
-        : Theme.cardHeight(0, root.chartHeight)
-
     // The pairs as the backend takes them: commas or spaces between.
     readonly property var pairs: SettingsService.markets.split(/[\s,]+/).filter(text => text !== "")
 
@@ -57,12 +51,13 @@ Singleton {
         enabled: root.watchers > 0
     }
 
+    // Said only once a poll has been missed.
     readonly property string age: {
         if (!root.available)
             return ""
         const minutes = Math.floor((root.clock.date.getTime() - root.readAt.getTime()) / 60000)
-        if (minutes < 2)
-            return Tr.t("just now")
+        if (minutes * 60000 < 2 * root.pollInterval)
+            return ""
         if (minutes < 60)
             return Tr.t("%1 min ago").arg(minutes)
         return Tr.t("%1 h ago").arg(Math.round(minutes / 60))
@@ -118,8 +113,8 @@ Singleton {
     function change(item: var): string {
         if (!item)
             return ""
-        const arrow = item.change >= 0 ? "▲" : "▼"
-        return `${arrow} ${Math.abs(item.change).toFixed(2)}%`
+        // A real minus, as wide as the plus it stands in for.
+        return `${item.change >= 0 ? "+" : "−"}${Math.abs(item.change).toFixed(2)}%`
     }
 
     function rising(item: var): bool {
@@ -173,7 +168,7 @@ Singleton {
     }
 
     // A refresh asked for while one runs goes again when it exits, with the
-    // list as it is then; a running Process ignores being started.
+    // list as it is then: `asked` has to name the one the answer is for.
     property bool again: false
     property var asked: []
 
@@ -198,6 +193,16 @@ Singleton {
     readonly property Timer settle: Timer {
         interval: 800
         onTriggered: root.refresh()
+    }
+
+    // A reading missed for want of a network is asked for once there is one.
+    Connections {
+        target: NetworkService
+
+        function onOnlineChanged(): void {
+            if (NetworkService.online && root.watchers > 0 && (!root.available || root.age !== ""))
+                root.refresh()
+        }
     }
 
     Connections {

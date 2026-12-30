@@ -99,7 +99,7 @@ Scope {
                 nightLight: SunsetService.on,
                 volume: AudioService.volume,
                 muted: AudioService.muted,
-                brightness: BrightnessService.percent
+                brightness: BrightnessService.slider
             })
         }
     }
@@ -152,9 +152,8 @@ Scope {
         function add(text: string, title: string, tint: string): string {
             if (!text && !title)
                 return root.fail("a note needs some text")
-            const tints = ["yellow", "pink", "blue", "green", "orange", "purple"]
-            const key = NotesService.add(title || "", text || "", tints.indexOf(tint) >= 0 ? tint : "yellow")
-            return root.ok({ key: key })
+            // A tint that is not one of `NotesService.tints` is yellow there.
+            return root.ok({ key: NotesService.add(title, text, tint) })
         }
 
         function list(): string {
@@ -478,18 +477,14 @@ Scope {
             const value = parseInt(percent)
             if (isNaN(value) || value < 0 || value > 100)
                 return root.fail("a brightness from 0 to 100")
-            // With the dim layer, the slider is what is set and read, so that
-            // the layer follows the number.
-            if (BrightnessService.belowFloor)
-                BrightnessService.setSlider(value)
-            else
-                BrightnessService.setPercent(value)
+            // The slider's scale, so that the dim layer follows the number;
+            // without the layer it is the percentage.
+            BrightnessService.setSlider(value)
             return root.ok({ brightness: value })
         }
 
         function get(): string {
-            return root.ok({ brightness: BrightnessService.belowFloor
-                ? BrightnessService.slider : BrightnessService.percent })
+            return root.ok({ brightness: BrightnessService.slider })
         }
     }
 
@@ -528,10 +523,10 @@ Scope {
         }
 
         function random(): string {
-            const all = WallpaperService.wallpapers.filter(path => path !== WallpaperService.chosen)
+            const all = WallpaperService.wallpapers.filter(entry => entry.path !== WallpaperService.chosen)
             if (all.length === 0)
                 return root.fail("no other wallpaper")
-            const path = all[Math.floor(Math.random() * all.length)]
+            const path = all[Math.floor(Math.random() * all.length)].path
             WallpaperService.apply(path)
             return root.ok({ wallpaper: path })
         }

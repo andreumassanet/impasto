@@ -9,9 +9,9 @@
 
 import QtQuick
 
-import Quickshell
 import "../../../theme"
 import "../../../services"
+import "../../../components"
 
 // Round buttons on the black, as many as the block's cells hold, centred in
 // them. `session` is `SessionService.actions`: one that ends the session arms
@@ -49,6 +49,25 @@ Item {
         onTriggered: root.armed = ""
     }
 
+    function press(entry: var): void {
+        if (root.kind !== "session") {
+            if (entry.panel === "")
+                root.settingsRequested()
+            else
+                root.panelRequested(entry.panel)
+            return
+        }
+        if (entry.destructive && root.armed !== entry.id) {
+            root.armed = entry.id
+            disarm.restart()
+            return
+        }
+        root.armed = ""
+        disarm.stop()
+        SessionService.run(entry.id)
+        root.ran()
+    }
+
     Grid {
         anchors.centerIn: parent
         columns: Math.min(root.across, root.shown.length)
@@ -57,76 +76,41 @@ Item {
         Repeater {
             model: root.shown
 
-            Rectangle {
+            RoundButton {
                 id: round
 
                 required property var modelData
 
                 readonly property bool isArmed: root.armed !== "" && root.armed === round.modelData.id
 
-                width: root.button
-                height: root.button
-                radius: width / 2
-                color: round.isArmed ? Theme.red
-                    : mouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: round.modelData.icon
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLarge
-                    color: round.isArmed ? Theme.accentText : Theme.text
-                }
-
-                MouseArea {
-                    id: mouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        const entry = round.modelData
-                        if (root.kind !== "session") {
-                            if (entry.panel === "")
-                                root.settingsRequested()
-                            else
-                                root.panelRequested(entry.panel)
-                            return
-                        }
-                        if (entry.destructive && !round.isArmed) {
-                            root.armed = entry.id
-                            disarm.restart()
-                            return
-                        }
-                        root.armed = ""
-                        disarm.stop()
-                        SessionService.run(entry.id)
-                        root.ran()
-                    }
-                }
+                size: root.button
+                icon: round.modelData.icon
+                active: round.isArmed
+                fill: Theme.redFill
+                // Its label is drawn over the ones after it.
+                z: round.hovered || round.isArmed ? 1 : 0
+                onClicked: root.press(round.modelData)
 
                 // The label, over the button while pointed at or armed.
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.top
                     anchors.bottomMargin: 6
-                    visible: mouse.containsMouse || round.isArmed
-                    width: tip.implicitWidth + 16
-                    height: tip.implicitHeight + 8
+                    visible: round.hovered || round.isArmed
+                    width: tip.implicitWidth + 20
+                    height: tip.implicitHeight + 10
                     radius: height / 2
-                    color: round.isArmed ? Theme.red : Theme.surfaceHoverIn(QsWindow.window)
-                    z: 3
+                    color: round.isArmed ? Theme.redFill : Theme.islandRaised
 
                     Text {
                         id: tip
+
                         anchors.centerIn: parent
                         text: round.isArmed ? Tr.t("%1?").arg(Tr.t(round.modelData.label)) : Tr.t(round.modelData.label)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.DemiBold
-                        color: round.isArmed ? Theme.accentText : Theme.text
+                        color: round.isArmed ? Theme.accentOn : Theme.text
                     }
                 }
             }

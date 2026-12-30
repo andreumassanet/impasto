@@ -12,16 +12,50 @@ import QtQuick.Layouts
 
 import "../theme"
 
-// Small capitals over a group of rows, sat on the row's baseline so the gap
-// above it reads as the break between groups.
+// Over a group of rows. `note` is a reading at its far end, `action` a word
+// to press there.
 Text {
+    id: root
+
+    property string note: ""
+    property string action: ""
+
+    signal acted()
+
     Layout.fillWidth: true
-    Layout.preferredHeight: Theme.cardRow
-    verticalAlignment: Text.AlignBottom
+    Layout.preferredHeight: Theme.cardHeading
+    width: parent ? parent.width : implicitWidth
+    height: Theme.cardHeading
+    leftPadding: 6
+    verticalAlignment: Text.AlignVCenter
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontSizeLabel
+    font.pixelSize: Theme.fontSizeSmall
     font.weight: Font.DemiBold
-    font.letterSpacing: 0.8
-    font.capitalization: Font.AllUppercase
     color: Theme.textMuted
+
+    Text {
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        height: root.height
+        verticalAlignment: Text.AlignVCenter
+        text: root.action !== "" ? root.action : root.note
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+        font.weight: root.action !== "" ? Font.DemiBold : Font.Medium
+        font.features: ({ "tnum": 1 })
+        color: root.action === "" ? Theme.textMuted : press.containsMouse ? Theme.text : Theme.accentInk
+
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+        MouseArea {
+            id: press
+
+            anchors.fill: parent
+            anchors.margins: -6
+            enabled: root.action !== ""
+            hoverEnabled: true
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.acted()
+        }
+    }
 }

@@ -45,13 +45,13 @@ Card {
         anchors.fill: parent
         visible: root.square
 
-        Text {
+        Icon {
             anchors.left: parent.left
             anchors.top: parent.top
-            text: "󰄲"
-            font.family: Theme.fontMono
-            font.pixelSize: 20
-            color: root.late > 0 ? Theme.red : Theme.accent
+            name: "tasks"
+            size: Theme.iconLarge
+            active: true
+            color: root.late > 0 ? Theme.red : Theme.accentInk
         }
 
         Text {
@@ -73,7 +73,7 @@ Card {
 
             Text {
                 text: `${root.pending}`
-                font.family: Theme.fontFamily
+                font.family: Theme.fontDisplay
                 font.pixelSize: Theme.fontSizeWidget
                 font.weight: Font.DemiBold
                 color: Theme.text
@@ -110,21 +110,12 @@ Card {
             Layout.fillWidth: true
             spacing: 12
 
-            Rectangle {
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: 34
-                radius: 10
-                color: root.late > 0
-                    ? Qt.rgba(Theme.red.r, Theme.red.g, Theme.red.b, 0.2)
-                    : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2)
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰄲"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 17
-                    color: root.late > 0 ? Theme.red : Theme.accent
-                }
+            Icon {
+                Layout.leftMargin: 2
+                name: "tasks"
+                size: Theme.iconLarge
+                active: true
+                color: root.late > 0 ? Theme.red : Theme.accentInk
             }
 
             ColumnLayout {
@@ -153,7 +144,6 @@ Card {
 
             PillButton {
                 text: Tr.t("Open")
-                implicitHeight: 26
                 onClicked: root.openOn("")
             }
         }

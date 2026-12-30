@@ -34,8 +34,8 @@ Shape {
     readonly property real dl: root.dropped ? root.dropLeft : root.width / 2
     readonly property real dr: root.dropped ? root.dropRight : root.width / 2
     readonly property real depth: Math.max(0, root.dropDepth)
-    readonly property real f: Math.min(Theme.radiusNotch * 2, root.depth)
-    readonly property real r: Math.max(0, Math.min(root.dropRadius, root.depth,
+    readonly property real f: Math.min(Theme.radiusNotch * 2, root.depth / 2)
+    readonly property real r: Math.max(0, Math.min(root.dropRadius, root.depth / 2,
         (root.dr - root.dl) / 2))
 
     preferredRendererType: Shape.CurveRenderer

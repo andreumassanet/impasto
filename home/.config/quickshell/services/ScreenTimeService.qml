@@ -85,6 +85,13 @@ Singleton {
 
     // ── THE REPORT ──────────────────────────────────────────────────────────
 
+    // The panel's list, and the height that list gives it: the island is sized
+    // before the panel is built.
+    readonly property int listed: 6
+    readonly property int panelHeight: Theme.panelTop + Theme.panelHeader + Theme.panelGap
+        + Theme.segmentHeight + Theme.panelGap + Theme.listHeight(root.listed, Theme.rowHeight)
+        + Theme.panelPadding
+
     // "day", "week" or "month", around `date` (YYYY-MM-DD).
     property string view: "day"
     property string date: root.today()
@@ -288,9 +295,8 @@ Singleton {
         }
 
         return {
-            lookup: lookup, apps: apps, categories: categories, ranked: ranked,
+            apps: apps, categories: categories, ranked: ranked,
             stacks: report ? report.chart.map(stack) : [],
-            recent: report && report.recent ? report.recent.map(day => stack(day.classes)) : [],
             sessions: report && report.sessions
                 ? report.sessions.map(session => session.concat([rankOf(session[2])])) : []
         }
@@ -298,16 +304,10 @@ Singleton {
 
     readonly property var shown: root.digest(root.report)
 
-    readonly property var lookup: root.shown.lookup
     readonly property var apps: root.shown.apps
     readonly property var categories: root.shown.categories
     readonly property var ranked: root.shown.ranked
     readonly property var stacks: root.shown.stacks
-
-    function rankOf(windowClass: string): int {
-        const app = root.lookup[windowClass]
-        return app ? root.ranked.indexOf(app.category) : -1
-    }
 
     // ── TODAY ───────────────────────────────────────────────────────────────
     //
@@ -338,17 +338,7 @@ Singleton {
         : root.todayLead ? `${root.todayLead.name} · ${root.duration(root.todayLead.seconds)}`
         : Tr.t("Nothing yet today")
 
-    // Against the week before, as a short phrase: "+44 min", "−12 min".
-    readonly property string todayCompared: {
-        if (root.todayBaseline <= 0)
-            return ""
-        const gap = root.todayTotal - root.todayBaseline
-        return `${gap >= 0 ? "+" : "−"}${root.duration(Math.abs(gap))}`
-    }
-
-    // Today against the week's average day, for a ring that fills.
-    readonly property real todayFraction: root.todayBaseline > 0
-        ? Math.min(1, root.todayTotal / root.todayBaseline) : 0
+    readonly property string todayAgainst: root.against(root.todayTotal, root.todayBaseline)
 
     property int followers: 0
 
@@ -393,6 +383,17 @@ Singleton {
     }
 
     // ── WORDS ───────────────────────────────────────────────────────────────
+
+    // A day's total against the average of the week before it.
+    function against(total: real, average: real): string {
+        if (average <= 0)
+            return ""
+        const gap = total - average
+        if (Math.abs(gap) < 60)
+            return Tr.t("About your daily average")
+        return `${root.duration(Math.abs(gap))} `
+            + Tr.t(gap > 0 ? "more than your daily average" : "less than your daily average")
+    }
 
     function duration(seconds: real): string {
         const minutes = Math.round(seconds / 60)

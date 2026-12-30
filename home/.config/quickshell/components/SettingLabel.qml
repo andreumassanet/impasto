@@ -23,14 +23,14 @@ ColumnLayout {
     property bool locked: false
     property string reason: ""
 
-    spacing: 1
+    spacing: 2
 
     Text {
         Layout.fillWidth: true
         text: root.label
         elide: Text.ElideRight
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
+        font.pixelSize: Theme.fontSizeRegular
         font.weight: Font.Medium
         color: Theme.text
     }
@@ -40,11 +40,10 @@ ColumnLayout {
         visible: root.locked ? root.reason !== "" : root.reading !== ""
         spacing: 5
 
-        Text {
+        Icon {
             visible: root.locked
-            text: "󰌾"
-            font.family: Theme.fontMono
-            font.pixelSize: 9
+            name: "lock"
+            size: 13
             color: Theme.textMuted
         }
 
@@ -53,7 +52,8 @@ ColumnLayout {
             text: root.locked ? root.reason : root.reading
             elide: Text.ElideRight
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeLabel
+            font.pixelSize: Theme.fontSizeSmall
+            font.features: ({ "tnum": 1 })
             color: root.alarm && !root.locked ? Theme.red : Theme.textMuted
         }
     }

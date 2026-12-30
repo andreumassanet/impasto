@@ -1,355 +1,108 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   P E T   P A P E R                                                      │
-// │   the pet cut flat · two tones, a hard edge between them                 │
+// │   a pet's head, cut flat · one sheet over another                        │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Shapes
 
 import "../../theme"
 
-// The creature as cut paper: no gradient, one hard diagonal between the lit
-// half and the shaded one, geometric crowns and white eyes. The flattest of
-// the styles, and the one that reads smallest.
+// The head and nothing else, in flat sheets: no gradient anywhere, and the
+// shade is one more sheet, curved along the foot. The boldest of the styles,
+// and the one that reads smallest.
 Item {
     id: root
 
-    property var kind: ({ id: "dot", ears: "round" })
+    property var kind: ({ id: "dot" })
     property color coat: Theme.petDot
     property real size: 40
     property string mood: "content"
     property bool egg: false
     property real blink: 1
+    property real chew: 0
+    property bool starred: false
 
-    readonly property real s: root.size
-    readonly property color mid: Qt.darker(root.coat, 1.45)
-    readonly property color ink: Theme.island
-    readonly property string ears: root.kind.ears ?? "round"
-    readonly property bool asleep: root.mood === "asleep"
-
-    // ── THE EGG ─────────────────────────────────────────────────────────────
-
-    Item {
-        anchors.fill: parent
+    PetEgg {
         visible: root.egg
-
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                strokeWidth: 0
-                fillGradient: LinearGradient {
-                    x1: root.s * 0.10; y1: root.s * 0.10
-                    x2: root.s * 0.90; y2: root.s * 0.96
-
-                    GradientStop { position: 0.0;   color: Theme.indicator }
-                    GradientStop { position: 0.62;  color: Theme.indicator }
-                    GradientStop { position: 0.621; color: Qt.darker(Theme.indicator, 1.3) }
-                    GradientStop { position: 1.0;   color: Qt.darker(Theme.indicator, 1.3) }
-                }
-
-                startX: root.s * 0.5
-                startY: root.s * 0.06
-
-                PathCubic {
-                    control1X: root.s * 0.74; control1Y: root.s * 0.20
-                    control2X: root.s * 0.84; control2Y: root.s * 0.50
-                    x: root.s * 0.84;         y: root.s * 0.66
-                }
-                PathCubic {
-                    control1X: root.s * 0.84; control1Y: root.s * 0.86
-                    control2X: root.s * 0.70; control2Y: root.s * 0.97
-                    x: root.s * 0.5;          y: root.s * 0.97
-                }
-                PathCubic {
-                    control1X: root.s * 0.30; control1Y: root.s * 0.97
-                    control2X: root.s * 0.16; control2Y: root.s * 0.86
-                    x: root.s * 0.16;         y: root.s * 0.66
-                }
-                PathCubic {
-                    control1X: root.s * 0.16; control1Y: root.s * 0.50
-                    control2X: root.s * 0.26; control2Y: root.s * 0.20
-                    x: root.s * 0.5;          y: root.s * 0.06
-                }
-            }
-        }
-
-        Repeater {
-            model: [
-                { x: 0.30, y: 0.34, r: 0.10 },
-                { x: 0.58, y: 0.26, r: 0.07 },
-                { x: 0.60, y: 0.54, r: 0.11 },
-                { x: 0.34, y: 0.68, r: 0.08 }
-            ]
-
-            Rectangle {
-                required property var modelData
-
-                x: root.s * modelData.x
-                y: root.s * modelData.y
-                width: root.s * modelData.r
-                height: width
-                radius: width / 2
-                color: root.coat
-            }
-        }
-    }
-
-    // ── THE CREATURE ────────────────────────────────────────────────────────
-
-    Item {
         anchors.fill: parent
-        visible: !root.egg
-
-        Repeater {
-            model: root.ears === "round" ? [-1, 1] : []
-
-            Shape {
-                required property int modelData
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: root.mid
-                    strokeWidth: 0
-                    startX: root.s * (0.5 + modelData * 0.30)
-                    startY: 0
-
-                    PathLine { x: root.s * (0.5 + modelData * 0.46); y: root.s * 0.42 }
-                    PathLine { x: root.s * (0.5 + modelData * 0.12); y: root.s * 0.32 }
-                    PathLine { x: root.s * (0.5 + modelData * 0.30); y: 0 }
-                }
-            }
-        }
-
-        Repeater {
-            model: root.ears === "droop" ? [-1, 1] : []
-
-            Rectangle {
-                required property int modelData
-
-                x: root.s * 0.5 + modelData * root.s * 0.38 - width / 2
-                y: root.s * 0.06
-                width: root.s * 0.18
-                height: root.s * 0.54
-                radius: width / 2
-                rotation: modelData * 12
-                color: root.mid
-            }
-        }
-
-        Repeater {
-            model: root.ears === "leaf" ? [-1, 1] : []
-
-            Rectangle {
-                required property int modelData
-
-                x: root.s * 0.5 + modelData * root.s * 0.16 - width / 2
-                y: -root.s * 0.02
-                width: root.s * 0.32
-                height: root.s * 0.18
-                topLeftRadius: modelData < 0 ? height : 0
-                bottomRightRadius: modelData < 0 ? height : 0
-                topRightRadius: modelData < 0 ? 0 : height
-                bottomLeftRadius: modelData < 0 ? 0 : height
-                rotation: modelData * 20
-                color: root.mid
-            }
-        }
-
-        Shape {
-            visible: root.ears === "tuft"
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                fillColor: root.mid
-                strokeWidth: 0
-                startX: root.s * 0.5
-                startY: -root.s * 0.02
-
-                PathLine { x: root.s * 0.76; y: root.s * 0.34 }
-                PathLine { x: root.s * 0.24; y: root.s * 0.34 }
-                PathLine { x: root.s * 0.5;  y: -root.s * 0.02 }
-            }
-        }
-
-        Repeater {
-            model: root.ears === "none" ? 8 : 0
-
-            Shape {
-                required property int index
-
-                readonly property real angle: index * (Math.PI * 2 / 8) - Math.PI / 2
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: root.mid
-                    strokeWidth: 0
-                    startX: root.s * 0.5 + Math.cos(angle) * root.s * 0.50
-                    startY: root.s * 0.55 + Math.sin(angle) * root.s * 0.50
-
-                    PathLine {
-                        x: root.s * 0.5 + Math.cos(angle + 0.26) * root.s * 0.34
-                        y: root.s * 0.55 + Math.sin(angle + 0.26) * root.s * 0.34
-                    }
-                    PathLine {
-                        x: root.s * 0.5 + Math.cos(angle - 0.26) * root.s * 0.34
-                        y: root.s * 0.55 + Math.sin(angle - 0.26) * root.s * 0.34
-                    }
-                }
-            }
-        }
-
-        // One silhouette, cut in two along a hard edge.
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                strokeWidth: 0
-                fillGradient: LinearGradient {
-                    x1: root.s * 0.06; y1: root.s * 0.10
-                    x2: root.s * 0.94; y2: root.s * 0.98
-
-                    GradientStop { position: 0.0;   color: root.coat }
-                    GradientStop { position: 0.60;  color: root.coat }
-                    GradientStop { position: 0.601; color: root.mid }
-                    GradientStop { position: 1.0;   color: root.mid }
-                }
-
-                startX: root.s * 0.5
-                startY: root.s * 0.16
-
-                PathCubic {
-                    control1X: root.s * 0.88; control1Y: root.s * 0.16
-                    control2X: root.s * 0.94; control2Y: root.s * 0.46
-                    x: root.s * 0.94;         y: root.s * 0.66
-                }
-                PathCubic {
-                    control1X: root.s * 0.94; control1Y: root.s * 0.88
-                    control2X: root.s * 0.75; control2Y: root.s * 0.97
-                    x: root.s * 0.5;          y: root.s * 0.97
-                }
-                PathCubic {
-                    control1X: root.s * 0.25; control1Y: root.s * 0.97
-                    control2X: root.s * 0.06; control2Y: root.s * 0.88
-                    x: root.s * 0.06;         y: root.s * 0.66
-                }
-                PathCubic {
-                    control1X: root.s * 0.06; control1Y: root.s * 0.46
-                    control2X: root.s * 0.12; control2Y: root.s * 0.16
-                    x: root.s * 0.5;          y: root.s * 0.16
-                }
-            }
-        }
-
-        // ── FACE ────────────────────────────────────────────────────────────
-
-        Repeater {
-            model: root.asleep ? [] : [-1, 1]
-
-            Item {
-                id: eye
-
-                required property int modelData
-
-                x: root.s * 0.5 + eye.modelData * root.s * 0.19 - width / 2
-                y: root.s * 0.40
-                width: root.s * 0.24
-                height: root.s * 0.30
-
-                transform: Scale {
-                    origin.y: eye.height / 2
-                    yScale: root.blink
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: Theme.indicator
-                }
-
-                // The pupil looks out, away from the other eye.
-                Rectangle {
-                    x: parent.width * (eye.modelData < 0 ? 0.14 : 0.40)
-                    y: parent.height * (root.mood === "lonely" ? 0.44 : 0.32)
-                    width: parent.width * 0.46
-                    height: width
-                    radius: width / 2
-                    color: root.ink
-                }
-            }
-        }
-
-        Repeater {
-            model: root.asleep ? [-1, 1] : []
-
-            Shape {
-                required property int modelData
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    strokeColor: root.ink
-                    strokeWidth: root.s * 0.05
-                    capStyle: ShapePath.RoundCap
-                    fillColor: "transparent"
-                    startX: root.s * (0.5 + modelData * 0.19) - root.s * 0.09
-                    startY: root.s * 0.54
-
-                    PathQuad {
-                        controlX: root.s * (0.5 + modelData * 0.19)
-                        controlY: root.s * 0.46
-                        x: root.s * (0.5 + modelData * 0.19) + root.s * 0.09
-                        y: root.s * 0.54
-                    }
-                }
-            }
-        }
-
-        // The mouth: one flat block, shaped by mood.
-        Rectangle {
-            x: root.s * 0.5 - width / 2
-            y: root.s * 0.76
-            width: {
-                switch (root.mood) {
-                case "beaming": return root.s * 0.22
-                case "peckish": return root.s * 0.16
-                case "lonely":  return root.s * 0.18
-                case "asleep":  return root.s * 0.12
-                }
-                return root.s * 0.18
-            }
-            height: {
-                switch (root.mood) {
-                case "beaming": return root.s * 0.11
-                case "peckish": return root.s * 0.045
-                case "asleep":  return root.s * 0.045
-                }
-                return root.s * 0.085
-            }
-            topLeftRadius: root.mood === "lonely" ? height : 0
-            topRightRadius: root.mood === "lonely" ? height : 0
-            bottomLeftRadius: root.mood === "lonely" ? 0 : height
-            bottomRightRadius: root.mood === "lonely" ? 0 : height
-            color: root.ink
-
-            Behavior on width {
-                NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-            }
-            Behavior on height {
-                NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-            }
-        }
+        size: root.size
+        coat: root.coat
+        flat: true
     }
+
+    PetDrawing {
+        visible: !root.egg
+        anchors.fill: parent
+        size: root.size
+        coat: root.coat
+        mood: root.mood
+        blink: root.blink
+        chew: root.chew
+        starred: root.starred
+        parts: root.cuts[root.kind.id] ?? root.cuts.dot
+        face: root.faces[root.kind.id] ?? root.faces.dot
+    }
+
+    readonly property var faces: ({
+        dot:    { eyes: 57, gap: 19, eye: 12, mouth: 70, cheeks: 69, wide: 30, nose: true, star: [73, 27] },
+        sprout: { eyes: 60, gap: 17, eye: 12, mouth: 71, cheeks: 70, wide: 28, star: [50, 27] },
+        ember:  { eyes: 61, gap: 14.5, eye: 11.5, mouth: 72, cheeks: 71, wide: 24, star: [74, 42] },
+        sol:    { eyes: 48, gap: 14.5, eye: 11.5, mouth: 59, cheeks: 58, wide: 24, star: [74, 24] },
+        drift:  { eyes: 59, gap: 13.5, eye: 11, mouth: 70, cheeks: 69, wide: 22, star: [70, 32] }
+    })
+
+    // Twelve rays with rounded points, every other one short.
+    function rays(x: real, y: real, inner: real, far: real, near: real): string {
+        let path = ""
+        for (let index = 0; index < 12; index++) {
+            const at = (index * 30 - 90) * Math.PI / 180
+            const reach = index % 2 === 0 ? far : near
+            const point = (angle, r) => `${(x + Math.cos(angle) * r).toFixed(1)} ${(y + Math.sin(angle) * r).toFixed(1)}`
+            path += `M${point(at - 0.29, inner)}L${point(at - 0.1, reach - 3)}`
+                + `Q${point(at, reach + 2)} ${point(at + 0.1, reach - 3)}L${point(at + 0.29, inner)}z`
+        }
+        return path
+    }
+
+    readonly property var cuts: ({
+        dot: [
+            { c: "coat", d: "M9 63C9 46 14 30 18 15C19.5 9 25.5 8 29 12L40 24C46 22.6 54 22.6 60 24L71 12C74.5 8 80.5 9 82 15C86 30 91 46 91 63C91 81 75 92 50 92C25 92 9 81 9 63z" },
+            { c: "shade", d: "M9 63C9 81 25 92 50 92C75 92 91 81 91 63C88 77 72 84 50 84C28 84 12 77 9 63z" },
+            { c: "blush", both: true, o: 0.75, from: 1, d: "M22.4 21C23.2 17.7 25.3 17.3 27.4 19.4L34.2 27C28 30 23.5 34.5 19 40.5C19 34 20.8 27 22.4 21z" },
+            { c: "mid", from: 1, d: "M47.6 25.5a2.4 2.4 0 0 1 4.8 0v9a2.4 2.4 0 0 1 -4.8 0z" },
+            { c: "mid", both: true, from: 1, d: "M38.6 27.5a2.2 2.2 0 0 1 4.4 0v5a2.2 2.2 0 0 1 -4.4 0z" },
+            { c: "mid", both: true, from: 2, d: "M2.5 63L13.5 65.2a1.1 1.1 0 0 1 -0.4 2.2L2.2 65a1 1 0 0 1 0.3 -2zM4 75.5L14.5 72a1.1 1.1 0 0 1 0.7 2.1L4.6 77.6a1.05 1.05 0 0 1 -0.6 -2.1z" }
+        ],
+        sprout: [
+            { c: "mid", d: "M47.5 38C47.5 32 47.3 28 46 24.5L52 22.5C53 27 52.8 32 52.5 38z" },
+            { c: "mid", d: "M50 27C49 12 64 2 90 5C89 24 70 36 50 27z" },
+            { c: "shade", d: "M50 27C50 15 36 8 13 12C15 27 33 35 50 27z" },
+            { c: "coat", from: 1, d: "M52 26C60 20 69 15 80 11.5C71 17.5 62 22.5 53 27.5z" },
+            { c: "mid", from: 1, d: "M49 26.5C41 21.5 33 18 23 16C31 20.5 39 24 47.5 28z" },
+            { c: "coat", d: "M50 31C73 31 89 46 89 64C89 82 73 93 50 93C27 93 11 82 11 64C11 46 27 31 50 31z" },
+            { c: "shade", d: "M11 64C11 82 27 93 50 93C73 93 89 82 89 64C86 78 71 85 50 85C29 85 14 78 11 64z" },
+            { c: "shade", from: 1, d: "M47 40a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0zM39.5 44a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0zM56 44.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z" }
+        ],
+        ember: [
+            { c: "coat", d: "M50 94C26 94 11 80 11 61C11 49 17 41 21 31C22 28 25.5 28 26.5 31C27.5 35 29.5 38 33 40C32 25 40 11 54 4.5C57 3 59.5 5 59 8C57.5 18 64 25 73 34C82 43 89 50 89 62C89 81 74 94 50 94z" },
+            { c: "pale", o: 0.62, d: "M50 94C32 94 21 83 21 68C21 56 30 51 36 45C42 39.5 45 34 47 27C52 33 54 38 60 44C67 51 79 56 79 68C79 83 68 94 50 94z" },
+            { c: "shade", d: "M11 61C11 80 26 94 50 94C74 94 89 81 89 62C86 78 71 86 50 86C29 86 14 78 11 61z" }
+        ],
+        sol: [
+            { c: "mid", d: root.rays(50, 50, 34, 48, 44) },
+            { c: "coat", d: "M14 50a36 36 0 1 0 72 0a36 36 0 1 0 -72 0z" },
+            { c: "shade", d: "M14 50a36 36 0 0 0 72 0C82 68 68 78 50 78C32 78 18 68 14 50z" }
+        ],
+        drift: [
+            { c: "coat", d: "M24 91C10 91 3 80 7 69C1 58 8 46 19 45C19 29 34 19 47 25C56 14 74 18 78 32C91 33 98 46 93 57C99 69 92 91 76 91z" },
+            { c: "shade", d: "M7 69C3 80 10 91 24 91H76C89 91 96 77 94.5 65C91 77 82 83 72 83H28C16 83 9 77 7 69z" },
+            { c: "pale", d: "M50 37C65 37 75 47 75 61C75 76 65 85 50 85C35 85 25 76 25 61C25 47 35 37 50 37z" },
+            { c: "coat", d: "M27 48C28 36 40 31 48 36C56 29 72 34 73 48C67 52 61 50 58 46C53 51 45 51 41 46C38 51 32 52 27 48z" },
+            { c: "mid", both: true, d: "M27 47C17 43 5 50 3 62C2 69 7 73 13 70C21 66 27 58 29 51C29.5 49 28.5 47.6 27 47z" }
+        ]
+    })
 }

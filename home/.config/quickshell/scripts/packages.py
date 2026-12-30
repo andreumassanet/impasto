@@ -17,8 +17,8 @@
 
 Read-only: installing and upgrading run in a terminal, where pacman can ask
 for a password and confirmation. The AUR is searched over its RPC; a term the
-RPC rejects as too broad is retried as a prefix through `suggest`. Offline,
-the AUR part is null and the repositories still answer.
+RPC rejects as too broad is retried as a prefix through `suggest`. With the
+AUR out of reach the repositories still answer, marked `offline`.
 """
 
 import json
@@ -152,15 +152,12 @@ def aur(term, into):
     quoted = urllib.parse.quote(term, safe="")
     try:
         answer = fetch(f"{AUR_RPC}/search/{quoted}?by=name")
-        prefix = False
         if answer.get("type") == "error":
             # Too many results: ask for the names that START with it, which
             # the RPC answers in order, and then for their details.
             names = fetch(f"{AUR_RPC}/suggest/{quoted}")
-            prefix = True
             if not names:
                 into["aur"] = []
-                into["aurNote"] = "prefix"
                 return
             query = urllib.parse.urlencode([("arg[]", name) for name in names])
             answer = fetch(f"{AUR_RPC}/info?{query}")
@@ -180,14 +177,13 @@ def aur(term, into):
         "popularity": row.get("Popularity", 0),
         "outOfDate": row.get("OutOfDate") is not None,
     } for row in answer.get("results", [])]
-    into["aurNote"] = "prefix" if prefix else ""
 
 
 def search(term):
     term = term.strip().lower()
     if len(term) < 2:
         # The RPC rejects single-character terms.
-        print(json.dumps({"term": term, "results": [], "aur": "short"}))
+        print(json.dumps({"term": term, "results": [], "offline": False}))
         return
 
     found = {}
@@ -217,10 +213,7 @@ def search(term):
     print(json.dumps({
         "term": term,
         "results": rows[:LISTED],
-        "total": len(rows),
-        "repos": len(repos),
-        "aurCount": len(remote_rows),
-        "aur": "offline" if remote is None else (found.get("aurNote") or "ok"),
+        "offline": remote is None,
     }))
 
 

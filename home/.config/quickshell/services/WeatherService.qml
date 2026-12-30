@@ -45,9 +45,6 @@ Singleton {
     property string glyph: ""
     // The Breeze icon name (`WeatherArt`), "" when the script gave none.
     property string icon: ""
-    // Where Breeze keeps its full-colour weather icons; the colour icons are
-    // offered only while they are there.
-    readonly property string breezeIcons: "/usr/share/icons/breeze/applets/48"
     property int humidity: 0
     property int wind: 0
     property int low: 0
@@ -68,12 +65,13 @@ Singleton {
         enabled: root.watchers > 0
     }
 
+    // Said only once a poll has been missed.
     readonly property string age: {
         if (!root.available)
             return ""
         const minutes = Math.floor((root.clock.date.getTime() - root.readAt.getTime()) / 60000)
-        if (minutes < 2)
-            return Tr.t("just now")
+        if (minutes * 60000 < 2 * root.pollInterval)
+            return ""
         if (minutes < 60)
             return Tr.t("%1 min ago").arg(minutes)
         const hours = Math.round(minutes / 60)
@@ -130,6 +128,16 @@ Singleton {
         onTriggered: root.refresh()
     }
 
+    // A reading missed for want of a network is asked for once there is one.
+    Connections {
+        target: NetworkService
+
+        function onOnlineChanged(): void {
+            if (NetworkService.online && root.watchers > 0 && (!root.available || root.stale || root.age !== ""))
+                root.refresh()
+        }
+    }
+
     // A new place is a different reading; fetch it now.
     Connections {
         target: SettingsService
@@ -141,19 +149,14 @@ Singleton {
         function onArrivedChanged(): void {
             root.refresh()
         }
+
+        // The figures come in the unit asked for.
+        function onWeatherUnitsChanged(): void {
+            root.refresh()
+        }
     }
 
     property bool placeUnknown: false
-
-    // A new unit is read at once, not at the next period.
-    readonly property Connections unitsChanged: Connections {
-        target: SettingsService
-
-        function onWeatherUnitsChanged(): void {
-            if (root.watchers > 0)
-                root.refresh()
-        }
-    }
 
     readonly property Process query: Process {
         // Read by the script: "m" for °C and km/h, "u" for °F and mph.
@@ -195,12 +198,9 @@ Singleton {
         // Flagged separately: the last good reading stays on the card,
         // so otherwise an unknown place would look like no change.
         root.placeUnknown = report.reason === "place"
-        if (report.available !== true) {
-            // Keep the last good reading.
-            if (!root.available)
-                root.available = false
+        // The last good reading is kept.
+        if (report.available !== true)
             return
-        }
         root.place = report.place
         root.region = report.region
         root.temperature = report.temperature

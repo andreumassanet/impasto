@@ -8,9 +8,7 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import Quickshell
 import QtQuick.Layouts
-import Quickshell.Widgets
 
 import "../../../theme"
 import "../../../services"
@@ -19,11 +17,10 @@ import "../../../components"
 Card {
     id: root
 
-    // The cover opens the media card; the buttons stay the player's.
+    // The cover opens the player's panel; the buttons stay the player's.
     signal panelRequested(string panel)
 
-    Component.onCompleted: MediaService.subscribe()
-    Component.onDestruction: MediaService.release()
+    Presence { service: MediaService }
 
     Text {
         anchors.centerIn: parent
@@ -34,119 +31,103 @@ Card {
         color: Theme.textMuted
     }
 
-    ColumnLayout {
-        anchors.fill: parent
+    // The cover takes the card's height, up to a square that leaves the words
+    // and the transport their room.
+    CoverArt {
+        id: cover
+
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(parent.height, parent.width * 0.4)
+        height: width
         visible: MediaService.available
-        spacing: 11
 
-        RowLayout {
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: root.panelRequested("media")
+        }
+    }
+
+    ColumnLayout {
+        anchors.left: cover.right
+        anchors.leftMargin: 14
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: cover.height
+        visible: MediaService.available
+        spacing: 2
+
+        Text {
             Layout.fillWidth: true
-            spacing: 12
+            text: MediaService.title
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeRegular
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
 
-            CoverArt {
-                Layout.preferredWidth: 58
-                Layout.preferredHeight: 58
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: root.panelRequested("media")
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 2
-
-                Text {
-                    Layout.fillWidth: true
-                    text: MediaService.title
-                    elide: Text.ElideRight
-                    maximumLineCount: 2
-                    wrapMode: Text.Wrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeRegular
-                    font.weight: Font.DemiBold
-                    color: Theme.text
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: MediaService.artist
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-            }
+        Text {
+            Layout.fillWidth: true
+            text: MediaService.artist
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.textMuted
         }
 
         Item { Layout.fillHeight: true }
 
-        // Progress, only when the track has a length.
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 3
-            visible: MediaService.seekable
-            radius: 1.5
-            color: Theme.surfaceHoverIn(QsWindow.window)
-
-            Rectangle {
-                width: parent.width * MediaService.progress
-                height: parent.height
-                radius: parent.radius
-                color: Theme.accent
-
-                Behavior on width {
-                    NumberAnimation { duration: 900; easing.type: Easing.Linear }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            Text {
-                text: root.clock(MediaService.position)
-                visible: MediaService.seekable
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeLabel
-                color: Theme.textMuted
-            }
-
-            Item { Layout.fillWidth: true }
+        Row {
+            // The icon, not its hover ground, lines up with the words.
+            Layout.leftMargin: -(Theme.controlSmall - Theme.iconSmall) / 2
+            spacing: 4
 
             IconButton {
-                icon: "󰒮"
-                iconSize: 15
-                enabled: MediaService.canPrevious
-                opacity: MediaService.canPrevious ? 1 : 0.35
+                icon: "prev"
+                available: MediaService.canPrevious
                 onClicked: MediaService.previous()
             }
 
             IconButton {
-                icon: MediaService.playing ? "󰏤" : "󰐊"
-                iconSize: 18
+                icon: MediaService.playing ? "pause" : "play"
+                iconSize: Theme.iconMedium
                 onClicked: MediaService.toggle()
             }
 
             IconButton {
-                icon: "󰒭"
-                iconSize: 15
-                enabled: MediaService.canNext
-                opacity: MediaService.canNext ? 1 : 0.35
+                icon: "next"
+                available: MediaService.canNext
                 onClicked: MediaService.next()
             }
+        }
 
-            Item { Layout.fillWidth: true }
+        // Only when the track has a length.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: MediaService.seekable
+            spacing: 8
+
+            Text {
+                text: root.clock(MediaService.position)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeLabel
+                font.features: ({ "tnum": 1 })
+                color: Theme.textMuted
+            }
+
+            UsageBar {
+                Layout.fillWidth: true
+                progress: MediaService.progress
+                fillColor: Theme.indicator
+            }
 
             Text {
                 text: root.clock(MediaService.length)
-                visible: MediaService.seekable
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel
+                font.features: ({ "tnum": 1 })
                 color: Theme.textMuted
             }
         }

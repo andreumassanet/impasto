@@ -8,16 +8,15 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
 import "../../components"
 import "../widgets"
 
-// The ring shows the charge; the detail adds what UPower reports beyond it:
-// time remaining, charge direction, power draw and cell health, and the power
-// profile of power-profiles-daemon, which the card can change.
+// The ring shows the charge; the detail adds what UPower knows beyond it, in
+// one line, and the power profile of power-profiles-daemon, which the card can
+// change.
 Item {
     id: root
 
@@ -38,7 +37,6 @@ Item {
 
         Item {
             BatteryWidget {
-                id: mark
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 size: Theme.capsuleHeight
@@ -50,51 +48,51 @@ Item {
         id: detail
 
         ModuleCard {
-            title: Tr.t("Battery")
-            // The estimate is blank for a minute or two after the cable
-            // changes, so the state stands on its own until it arrives.
-            subtitle: BatteryService.estimate !== ""
-                ? `${BatteryService.stateWord} · ${BatteryService.estimate}`
-                : BatteryService.stateWord
+            title: BatteryService.stateWord
+            // The time left, blank for a minute or two after the cable
+            // changes; the draw; the health, where the cell reports it.
+            subtitle: [
+                BatteryService.span,
+                BatteryService.watts > 0 ? `${BatteryService.watts.toFixed(1)} W` : "",
+                BatteryService.healthKnown ? Tr.t("%1% health").arg(BatteryService.health) : ""
+            ].filter(part => part !== "").join(" · ")
             figure: `${BatteryService.percent}%`
             figureColor: ModuleService.tintOf("battery")
 
-            mark: BatteryWidget {
+            mark: RingIndicator {
                 anchors.fill: parent
-                size: Theme.cardMark
-            }
+                thickness: Theme.cardGaugeLine
+                progress: BatteryService.percent / 100
+                fillColor: BatteryService.tint
 
-            CardFact {
-                name: BatteryService.charging ? Tr.t("Going in") : Tr.t("Coming out")
-                value: BatteryService.watts > 0 ? `${BatteryService.watts.toFixed(1)} W` : "—"
-            }
+                Behavior on fillColor { ColorAnimation { duration: Theme.durationMedium } }
 
-            CardFact {
-                name: Tr.t("Energy")
-                value: BatteryService.energyCapacity > 0
-                    ? Tr.t("%1 of %2 Wh").arg(BatteryService.energy.toFixed(1)).arg(BatteryService.energyCapacity.toFixed(1))
-                    : `${BatteryService.energy.toFixed(1)} Wh`
-            }
-
-            // Cells that don't report health get nothing here, not a guess.
-            CardLimit {
-                visible: BatteryService.healthKnown
-                name: Tr.t("Health")
-                fraction: BatteryService.health / 100
-                tint: BatteryService.health < 60 ? Theme.indicatorWarn : Theme.indicatorGood
-                note: Tr.t("of new")
+                Icon {
+                    anchors.centerIn: parent
+                    name: BatteryService.charging ? "bolt" : BatteryService.icon
+                    size: 40
+                    active: true
+                    color: BatteryService.tint
+                }
             }
 
             // Only where power-profiles-daemon answers.
-            SegmentedControl {
+            Rise {
+                order: 1
                 visible: SystemService.powerAvailable
-                Layout.fillWidth: true
-                stretch: true
-                labelled: true
-                options: SystemService.powerProfiles.map(profile =>
-                    ({ id: profile.id, label: Tr.t(profile.label), icon: profile.icon }))
-                current: SystemService.powerProfile
-                onSelected: id => SystemService.setPowerProfile(id)
+                width: parent.width
+                height: Theme.segmentHeight
+
+                SegmentedControl {
+                    width: parent.width
+                    stretch: true
+                    labelled: true
+                    onCard: false
+                    options: SystemService.powerProfiles.map(profile =>
+                        ({ id: profile.id, label: Tr.t(profile.label), icon: profile.icon }))
+                    current: SystemService.powerProfile
+                    onSelected: id => SystemService.setPowerProfile(id)
+                }
             }
         }
     }

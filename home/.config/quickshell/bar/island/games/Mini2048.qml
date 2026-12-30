@@ -27,7 +27,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -167,7 +167,7 @@ FocusScope {
         case 8:    return Qt.rgba(t.r, t.g, t.b, 0.6)
         case 16:   return Qt.rgba(t.r, t.g, t.b, 0.8)
         case 32:   return t
-        case 64:   return Theme.accent
+        case 64:   return Theme.accentFill
         case 128:  return Qt.rgba(y.r, y.g, y.b, 0.7)
         case 256:  return Qt.rgba(y.r, y.g, y.b, 0.85)
         case 512:  return y
@@ -192,8 +192,6 @@ FocusScope {
         height: width
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         Repeater {
             model: root.side * root.side
@@ -257,7 +255,7 @@ FocusScope {
                     visible: tile.value !== 0
                     text: String(tile.value)
                     color: root.ink(tile.value)
-                    font.family: Theme.fontMono
+                    font.family: Theme.fontDisplay
                     font.weight: Font.DemiBold
                     // Three digits fit at full size; four shrink.
                     font.pixelSize: Math.round(root.cell

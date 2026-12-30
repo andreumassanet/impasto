@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 HOME = Path(os.path.expanduser("~"))
-SESSIONS = Path(os.environ.get("CODEX_HOME") or (HOME / ".codex")) / "sessions"
+SESSIONS = Path(os.environ.get("CODEX_HOME") or (HOME / ".codex")).expanduser() / "sessions"
 
 # The newest logs searched, and how much of the end of each is read.
 NEWEST = 8

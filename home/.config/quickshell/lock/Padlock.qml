@@ -11,58 +11,73 @@ import QtQuick
 import QtQuick.Shapes
 
 import "../theme"
+import "../components"
 
-// Drawn rather than a glyph so the shackle can open: it lifts and swings out
-// on its left leg, with a little overshoot.
+// The `lock` icon in two parts, so the shackle can open: it lifts and swings
+// out on its left leg.
 Item {
     id: root
 
     property bool opened: false
     property color tint: Theme.text
+    property real size: Theme.iconBar
 
     property real lift: root.opened ? 1 : 0
 
-    Behavior on lift {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Easing.OutBack }
-    }
+    // `Icon`'s own widths, on the same 24 grid.
+    readonly property real stroke: root.size < 34 ? 2.1 : 1.7
+
+    Behavior on lift { Move {} }
     Behavior on tint { ColorAnimation { duration: Theme.durationFast } }
 
-    implicitWidth: 20
-    implicitHeight: 24
+    implicitWidth: root.size
+    implicitHeight: root.size
 
-    // Drawn a pixel high: the shackle's arc is lighter than the body, so the
-    // glyph centred by its box reads low.
-    Shape {
-        y: -1
-        width: 20
+    component Part: Shape {
+        width: 24
         height: 24
         preferredRendererType: Shape.CurveRenderer
-
-        transform: [
-            Translate { y: -4 * root.lift },
-            Rotation { origin.x: 5.2; origin.y: 12; angle: -14 * root.lift }
-        ]
-
-        ShapePath {
-            strokeWidth: 2.6
-            strokeColor: root.tint
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-
-            startX: 5.2
-            startY: 12
-            PathLine { x: 5.2; y: 8 }
-            PathArc { x: 14.8; y: 8; radiusX: 4.8; radiusY: 4.8 }
-            PathLine { x: 14.8; y: 12 }
-        }
     }
 
-    Rectangle {
-        x: 1
-        y: 10
-        width: 18
-        height: 13
-        radius: 4
-        color: root.tint
+    Item {
+        width: 24
+        height: 24
+        scale: root.size / 24
+        transformOrigin: Item.TopLeft
+
+        Part {
+            transform: [
+                Translate { y: -2.4 * root.lift },
+                Rotation { origin.x: 8; origin.y: 10.4; angle: -16 * root.lift }
+            ]
+
+            ShapePath {
+                strokeWidth: root.stroke
+                strokeColor: root.tint
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+
+                PathSvg { path: "M8 10.4V7.6a4 4 0 0 1 8 0v2.8" }
+            }
+        }
+
+        Part {
+            ShapePath {
+                strokeWidth: root.stroke
+                strokeColor: root.tint
+                fillColor: "transparent"
+                joinStyle: ShapePath.RoundJoin
+
+                PathSvg { path: Icons.drawings.lock.b }
+            }
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: root.tint
+
+                PathSvg { path: Icons.drawings.lock.d }
+            }
+        }
     }
 }

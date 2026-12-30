@@ -26,7 +26,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -49,8 +49,8 @@ FocusScope {
     // in three of them), so the six colours are picked from a longer token
     // list, skipping any too close to one already taken.
     readonly property var candidates: [
-        Theme.accent, Theme.green, Theme.red, Theme.yellow, Theme.blue,
-        Theme.textMuted, Theme.accentHover, Theme.indicatorTimer,
+        Theme.accentFill, Theme.green, Theme.red, Theme.yellow, Theme.blue,
+        Theme.textMuted, Theme.accentInk, Theme.indicatorTimer,
         Theme.indicatorWarn, Theme.text
     ]
 
@@ -140,8 +140,6 @@ FocusScope {
         height: root.cell * (root.rows + 1) + 3 * root.pad
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         Item {
             id: board

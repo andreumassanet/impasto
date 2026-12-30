@@ -15,16 +15,11 @@ import "../services"
 
 // A task outside the board (module detail, control centre, calendar day).
 // The tick toggles done / back to the first lane and takes the press; the
-// rest of the row emits `opened`. Colours come in as an ink so desktop faces
-// can pass their own.
+// rest of the row emits `opened`.
 Item {
     id: root
 
     property var task: null
-    property var ink: ({
-        text: Theme.text, muted: Theme.textMuted, accent: Theme.accent,
-        accentText: Theme.accentText, raised: Theme.surfaceHoverIn(QsWindow.window), red: Theme.red
-    })
 
     // Whether the day is written at the end of the line.
     property bool dated: true
@@ -39,7 +34,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radiusSmall
-        color: rowHover.hovered ? root.ink.raised : Qt.alpha(root.ink.raised, 0)
+        color: rowHover.hovered ? Theme.surfaceHoverIn(QsWindow.window)
+            : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
 
         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
     }
@@ -52,44 +48,18 @@ Item {
         anchors.rightMargin: 6
         spacing: 8
 
-        Item {
+        Tick {
             id: tick
 
             anchors.verticalCenter: parent.verticalCenter
-            width: 18
-            height: 18
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 14
-                height: 14
-                radius: 7
-                color: root.done ? root.ink.accent : "transparent"
-                border.color: root.done ? root.ink.accent : root.ink.muted
-                border.width: 1.5
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: root.done
-                    text: "󰄬"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 8
-                    color: root.ink.accentText
-                }
-            }
-
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-            // Exclusive grab on press, so the row's own handler underneath
-            // does not fire as well.
-            TapHandler {
-                gesturePolicy: TapHandler.ReleaseWithinBounds
-                onTapped: {
-                    if (root.task)
-                        TasksService.toggle(root.task.key)
-                }
+            size: 16
+            checked: root.done
+            line: Theme.textMuted
+            fill: Theme.accentFill
+            mark: Theme.accentOn
+            onToggled: {
+                if (root.task)
+                    TasksService.toggle(root.task.key)
             }
         }
 
@@ -101,7 +71,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.strikeout: root.done
-            color: root.done ? root.ink.muted : root.ink.text
+            color: root.done ? Theme.textMuted : Theme.text
         }
 
         Text {
@@ -110,9 +80,10 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.dated && root.task && root.task.due !== ""
             text: root.task ? TasksService.dueLabel(root.task.due) : ""
-            font.family: Theme.fontMono
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
-            color: root.late ? root.ink.red : root.ink.muted
+            font.features: ({ "tnum": 1 })
+            color: root.late ? Theme.red : Theme.textMuted
         }
     }
 

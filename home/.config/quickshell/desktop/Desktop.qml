@@ -24,11 +24,12 @@ import "../components"
 //
 // Arranging raises the surface to the top layer and takes the whole screen for
 // input, so widgets can be moved even with windows open. A card holds every
-// module; drag a widget to move it, pull its corner to resize it, click it
-// for its inspector.
+// module and the button that ends it; drag a widget to move it, pull its
+// corner to resize it, click its badge to take it off, click it and it grows
+// into its own editor (`Editor.qml`).
 //
 // Arranging holds the keyboard, on demand and under a focus grab as the bar
-// holds it, and ends with Escape, a right-click or a click on any other
+// holds it, and ends with Done, Escape, a right-click or a click on any other
 // surface. The right-click menu is a surface of its own, so opening it never
 // raises the widgets.
 PanelWindow {
@@ -40,8 +41,7 @@ PanelWindow {
     // Every board is one screen's, and nothing on it ever leaves: widgets,
     // decks and the grid are this screen's alone. The mode is held by the
     // screen it was entered from, the card is on the screen the pointer is
-    // on, and the inspector and the picker are beside the widget they are
-    // about, whichever screen that is on.
+    // on, and an editor is on its widget's, whichever screen that is.
     readonly property string screenName: root.screen?.name ?? ""
     readonly property bool hosting: DesktopService.editingScreen === root.screenName
 
@@ -65,7 +65,6 @@ PanelWindow {
         return key !== ""
             && DesktopService.nameOf(DesktopService.entryOf(key)) === root.screenName
     }
-
 
     anchors {
         top: true
@@ -158,7 +157,15 @@ PanelWindow {
         anchors.fill: parent
         focus: true
 
-        Keys.onEscapePressed: DesktopService.edit(false)
+        // Out of the picker, then the editor, then the mode.
+        Keys.onEscapePressed: {
+            if (DesktopService.picking !== "")
+                DesktopService.picking = ""
+            else if (DesktopService.selected !== "")
+                DesktopService.selected = ""
+            else
+                DesktopService.edit(false)
+        }
         anchors.topMargin: DesktopService.insets.top
         anchors.leftMargin: DesktopService.insets.left
         anchors.rightMargin: DesktopService.insets.right
@@ -172,7 +179,7 @@ PanelWindow {
         Component.onCompleted: DesktopService.setBoard(root.screenName, surface.width, surface.height)
 
         // Anywhere on the background: leaves arranging, and a left click
-        // dismisses the inspector. Declared first, so widget handlers take
+        // closes a widget's editor. Declared first, so widget handlers take
         // presses before these. At rest, the right button opens the desktop
         // menu.
         TapHandler {
@@ -216,10 +223,8 @@ PanelWindow {
             property bool showing: false
 
             visible: root.editing && landing.showing
-            radius: Theme.desktopRadius
-            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
-            border.color: Theme.accent
-            border.width: 2
+            radius: Theme.widgetRadius
+            color: Qt.alpha(Theme.accentInk, 0.34)
 
             onSpotChanged: {
                 if (!landing.spot) {
@@ -239,10 +244,10 @@ PanelWindow {
                 landing.showing = true
             }
 
-            Behavior on x { id: slide; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on y { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on width { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
-            Behavior on height { enabled: slide.enabled; NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
+            Behavior on x { id: slide; Move { duration: Theme.durationMedium } }
+            Behavior on y { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
+            Behavior on width { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
+            Behavior on height { enabled: slide.enabled; Move { duration: Theme.durationMedium } }
         }
 
         // The spectra, under the widgets. Each runs past the board to the
@@ -259,13 +264,9 @@ PanelWindow {
             }
         }
 
-        // One widget per key: a Repeater given a new array rebuilds every
-        // delegate. The rows change on every drop; the keys only on add and
-        // remove.
-        // The board with the dock's band given back, which is what the grid
-        // is laid out over. The widgets sit in it, so
-        // the board moving with the dock moves them not at all instead of
-        // sliding them back into place.
+        // The board with the dock's band given back, which is what the grid is
+        // laid out over. The widgets sit in it, so the dock coming and going
+        // moves the board and never them.
         Item {
             id: field
 
@@ -275,6 +276,9 @@ PanelWindow {
             height: surface.height + DesktopService.insets.bottom + DesktopService.zenBand
             visible: !DesktopService.hidden
 
+            // One widget per key: a Repeater given a new array rebuilds every
+            // delegate. The rows change on every drop; the keys only on add
+            // and remove.
             Repeater {
                 model: ScriptModel {
                     values: DesktopService.keysOn(root.screenName)
@@ -294,27 +298,41 @@ PanelWindow {
             anchors.fill: parent
             z: 1
             active: root.editing && DesktopService.galleryScreen === root.screenName
+            asynchronous: true
+            // Out of the way of a widget being edited.
+            opacity: DesktopService.selected === "" ? 1 : 0
+            visible: opacity > 0
+            enabled: DesktopService.selected === ""
+
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
+
             sourceComponent: Tray { board: surface; screenName: root.screenName }
         }
 
-        // The inspector, beside the selected widget and above everything. It
-        // closes when a drag starts.
-        Loader {
-            anchors.fill: parent
-            z: 5
-            active: root.editing && DesktopService.picking === ""
-                && root.about(DesktopService.selected)
-            sourceComponent: Inspector { board: surface }
-        }
+        // The widget being edited, grown into its editor, over everything. One
+        // that is closing stays until it is back on its squares, while the next
+        // one opens.
+        Repeater {
+            model: ScriptModel {
+                values: root.editors
+            }
 
-        // A photo's picker, in the inspector's place while it is open.
-        Loader {
-            anchors.fill: parent
-            z: 5
-            active: root.editing && root.about(DesktopService.picking)
-            sourceComponent: Picker { board: surface }
+            Editor {
+                board: surface
+                z: 5
+                onGone: key => root.editors = root.editors.filter(other => other !== key)
+            }
         }
+    }
 
+    property list<string> editors: []
+
+    readonly property string edited: root.editing && root.about(DesktopService.selected)
+        ? DesktopService.selected : ""
+
+    onEditedChanged: {
+        if (root.edited !== "" && root.editors.indexOf(root.edited) < 0)
+            root.editors = root.editors.concat([root.edited])
     }
 
     // ── BACKDROP ────────────────────────────────────────────────────────────
@@ -393,7 +411,7 @@ PanelWindow {
     // ── MENU ────────────────────────────────────────────────────────────────
     //
     // Right-click menu. On the background: arrange, new note, wallpaper,
-    // palette, settings. On a widget: Edit (opens its inspector), Remove, and
+    // palette, settings. On a widget: Edit (opens its editor), Remove, and
     // Open for a note.
     //
     // A surface of its own on the top layer, so the desk stays under the
@@ -453,18 +471,18 @@ PanelWindow {
                         return []
                     if (menuWindow.menu.key === "") {
                         return [
-                            { id: "arrange", label: Tr.t("Arrange widgets"), icon: "󰆾", warn: false },
-                            { id: "note", label: Tr.t("New note"), icon: "󰎞", warn: false },
-                            { id: "wallpaper", label: Tr.t("Wallpaper"), icon: "󰸉", warn: false },
-                            { id: "palette", label: Tr.t("Palette"), icon: "󰏘", warn: false },
-                            { id: "settings", label: Tr.t("Settings"), icon: "󰒓", warn: false }
+                            { id: "arrange", label: Tr.t("Arrange widgets"), icon: "widgets", warn: false },
+                            { id: "note", label: Tr.t("New note"), icon: "note", warn: false },
+                            { id: "wallpaper", label: Tr.t("Wallpaper"), icon: "image", warn: false },
+                            { id: "palette", label: Tr.t("Palette"), icon: "palette", warn: false },
+                            { id: "settings", label: Tr.t("Settings"), icon: "settings", warn: false }
                         ]
                     }
                     const rows = []
                     if (menuWindow.onNote)
-                        rows.push({ id: "open", label: Tr.t("Open"), icon: "󰏫", warn: false })
-                    rows.push({ id: "edit", label: Tr.t("Edit"), icon: "󰆾", warn: false })
-                    rows.push({ id: "remove", label: Tr.t("Remove"), icon: "󰆴", warn: true })
+                        rows.push({ id: "open", label: Tr.t("Open"), icon: "pencil", warn: false })
+                    rows.push({ id: "edit", label: Tr.t("Edit"), icon: "sliders", warn: false })
+                    rows.push({ id: "remove", label: Tr.t("Remove"), icon: "trash", warn: true })
                     return rows
                 }
                 onChosen: id => {
@@ -526,10 +544,9 @@ PanelWindow {
                     y: DesktopService.offsetY(root.screenName, square.row)
                     width: DesktopService.offsetX(root.screenName, square.col + 1) - Theme.desktopGutter - square.x
                     height: DesktopService.offsetY(root.screenName, square.row + 1) - Theme.desktopGutter - square.y
-                    radius: Theme.radiusSmall
-                    color: "transparent"
-                    border.color: Theme.hairline
-                    border.width: 1
+                    radius: Theme.radiusMedium
+                    color: Theme.hairline
+                    opacity: 0.85
                 }
             }
         }

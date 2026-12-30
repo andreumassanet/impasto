@@ -55,8 +55,8 @@ QtObject {
 
     // The liquid ground: a light, cool frost rather than the accent's tint,
     // so the blurred wallpaper reads through it in its own colours.
-    // Dense enough that muted text holds over a light wallpaper: at half
-    // alpha the island over a pale one measured mid grey.
+    // Dense enough that muted text holds over a pale wallpaper, where half
+    // the alpha leaves the island mid grey.
     readonly property color liquidGround: Qt.rgba(0.06, 0.07, 0.09, 0.66)
 
     // Any style's ground and rim, for a picture of one that is not chosen.
@@ -78,9 +78,12 @@ QtObject {
         return style === "liquid" ? Qt.rgba(1, 1, 1, 0.08)
             : style === "glass" ? Qt.rgba(1, 1, 1, 0.20) : "#262626"
     }
-    readonly property color islandSurface: "#141414"
-    readonly property color islandSurfaceHover: "#1f1f1f"
-    readonly property color islandBorder: "#262626"
+    // Depth is three fills, each a step up: a card, a control on it, and what is
+    // chosen inside that control. Nothing is outlined.
+    readonly property color islandSurface: "#1a1a1d"
+    readonly property color islandSurfaceHover: "#29292d"
+    readonly property color islandRaised: "#3a3a40"
+    readonly property color islandBorder: "#29292d"
 
     // The desk's widgets have a ground of their own
     // (`SettingsService.desktopGround`; empty, from an old file, follows).
@@ -114,6 +117,10 @@ QtObject {
             : style === "glass" ? Qt.rgba(1, 1, 1, 0.12) : root.islandBorder
     }
 
+    function veilRaisedOf(style: string): color {
+        return style === "classic" ? root.islandRaised : Qt.rgba(1, 1, 1, 0.24)
+    }
+
     function styleIn(window: var): string {
         return !!window && window.glassy === true && !SettingsService.gameMode
             ? (window.groundStyle ?? root.surfaceStyle) : "classic"
@@ -125,6 +132,10 @@ QtObject {
 
     function surfaceHoverIn(window: var): color {
         return root.veilHoverOf(root.styleIn(window))
+    }
+
+    function surfaceRaisedIn(window: var): color {
+        return root.veilRaisedOf(root.styleIn(window))
     }
 
     function borderIn(window: var): color {
@@ -165,10 +176,10 @@ QtObject {
         return style === "liquid" ? Qt.rgba(1, 1, 1, 0.20) : root.glassSheen
     }
 
-    // An application's icon, from the set `shell.qml` names. Some apps are
-    // drawn there under another name, and every file manager as somebody
-    // else's, so those ask for the picture meant for them.
-    readonly property var appIconAliases: ({
+    // An application's icon, from the theme chosen in Settings, or else from
+    // the one `shell.qml` names and from the application's own. WhiteSur draws
+    // some under another name, and every file manager as the Finder.
+    readonly property var whiteSurAliases: ({
         "vesktop": "Vesktop",
         "org.gnome.Nautilus": "impasto-files",
         "thunar": "impasto-files",
@@ -176,7 +187,8 @@ QtObject {
     })
 
     function appIcon(name: string): string {
-        return Quickshell.iconPath(root.appIconAliases[name] ?? name, true)
+        const wanted = IconService.theme.startsWith("WhiteSur") ? root.whiteSurAliases[name] ?? name : name
+        return IconService.find(wanted) || Quickshell.iconPath(wanted, true)
     }
 
     // How far down a shape that light reaches, in pixels, so a short pane and
@@ -198,13 +210,56 @@ QtObject {
     readonly property color textMuted: root.litOf(root.surfaceStyle)
             || root.litOf(root.dockStyle) || root.litOf(root.deskStyle)
         ? Qt.tint(root.paletteMuted, Qt.alpha(root.text, root.mutedLift))
-        : root.paletteMuted
+        : root.inkAt(root.paletteMuted, 7.6)
+    // A step below, for what is only there to be found: units, times, counts.
+    readonly property color textFaint: root.contrasting(root.paletteMuted, 4.6)
     readonly property real mutedLift: 0.45
     property color accent: "#0a84ff"
     property color accentHover: "#409cff"
     property color accentText: "#ffffff"
 
+    // ── ACCENT JOBS ─────────────────────────────────────────────────────────
+    //
+    // The accent as each job needs it, by contrast on the island's black, so a
+    // wallpaper's near-black accent still reads: `accentFill` under what is on
+    // or filled (with `accentOn` over it), `accentTint` for the ground of what
+    // is chosen, `accentTintHigh` a control on that ground, `accentInk` for
+    // text, icons and lines. `accent` itself is only for showing the palette.
+    readonly property color accentFill: root.contrasting(root.accent, 4.2)
+    readonly property color accentTint: root.contrasting(root.accent, 1.5)
+    readonly property color accentTintHigh: root.contrasting(root.accent, 1.8)
+    readonly property color accentInk: root.contrasting(root.accent, 11.5)
+    readonly property color accentOn: "#ffffff"
+
+    function luminance(colour: color): real {
+        const channel = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        return 0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
+    }
+
+    // The same hue at the lightness that stands `ratio` to 1 on black.
+    function contrasting(colour: color, ratio: real): color {
+        const hue = Math.max(0, colour.hslHue)
+        const saturation = colour.hslHue < 0 ? 0 : colour.hslSaturation
+        let low = 0
+        let high = 1
+        for (let i = 0; i < 12; i++) {
+            const middle = (low + high) / 2
+            if ((root.luminance(Qt.hsla(hue, saturation, middle, 1)) + 0.05) / 0.05 < ratio)
+                low = middle
+            else
+                high = middle
+        }
+        return Qt.hsla(hue, saturation, high, 1)
+    }
+
+    // A colour as it is where it already reads, lifted where it does not.
+    function inkAt(colour: color, ratio: real): color {
+        return (root.luminance(colour) + 0.05) / 0.05 >= ratio ? colour : root.contrasting(colour, ratio)
+    }
+
     property color red: "#ff453a"
+    // Red under `accentOn`, for what is asked twice or thrown away.
+    readonly property color redFill: root.contrasting(root.red, 4.2)
     property color green: "#32d74b"
     property color yellow: "#ffd60a"
     property color blue: "#0a84ff"
@@ -245,17 +300,6 @@ QtObject {
     readonly property color paperInk: "#1c1c1e"
     readonly property color paperInkMuted: "#8a1c1c1e"
     readonly property color paperLine: "#261c1c1e"
-    readonly property int paperRadius: 10
-
-    // Sticker widgets: a die-cut edge of vinyl white, fixed like the island's
-    // black, around a palette hue washed towards it; what is printed on one
-    // is the same hue darkened. The edge is a share of the sticker's short
-    // side, the lean a sticker's largest tilt in degrees.
-    readonly property color stickerPaper: "#fbf7ee"
-    readonly property real stickerWash: 0.45
-    readonly property real stickerDeep: 0.62
-    readonly property real stickerEdge: 0.028
-    readonly property real stickerLean: 5
 
     // Contribution graph, empty to busiest. GitHub's dark ramp, fixed across
     // palettes; the empty step is lifted off black so it reads as a cell.
@@ -269,11 +313,6 @@ QtObject {
     readonly property var rankShades: [1, 0.62, 0.4, 0.24]
     readonly property real rankRest: 0.14
 
-    function rankColor(rank: int): color {
-        return root.rankColorIn(rank, root.accent, root.text)
-    }
-
-    // The same steps off another accent and text, a widget's `ink`.
     function rankColorIn(rank: int, accent: color, text: color): color {
         return rank >= 0 && rank < root.rankShades.length
             ? Qt.rgba(accent.r, accent.g, accent.b, root.rankShades[rank])
@@ -328,34 +367,85 @@ QtObject {
     // and shortcut blocks, and the gap between two: six across two cells.
     readonly property int centreColumns: 6
     readonly property int centreRows: 8
-    readonly property int centreButton: 42
+    // Three columns of cells are `panelWidth` across with its padding.
+    readonly property int centreButton: 44
     readonly property int centreButtonGap: 8
-    readonly property int centreCellWidth: 140
+    readonly property int centreCellWidth: 152
     readonly property int centreCellHeight: 64
-    readonly property int centreGutter: 12
+    readonly property int centreGutter: 8
     readonly property int centreStrideX: root.centreCellWidth + root.centreGutter
     readonly property int centreStrideY: root.centreCellHeight + root.centreGutter
 
     // The pager strip (dots and chevrons) along the bottom of a paged block.
-    readonly property int centrePagerLane: 18
+    readonly property int centrePagerLane: 14
+    // What a row is given instead of a cell's height, while the grid is not
+    // being arranged, when what stands on it asks for it
+    // (`ControlsService.wants`): a level is slimmer, pills carry a label.
+    readonly property int centreLevel: 48
+    readonly property int centrePills: 76
+    readonly property int centreNet: 70
 
-    readonly property int panelPadding: 20
+    readonly property int panelPadding: 14
 
-    // A page the control centre opens into (sound): its heading, a
-    // section's title, a row (a level or a choice), the gap between rows and
-    // between sections, and the column every row's name takes, so every bar
-    // on a page starts at the same place.
-    readonly property int detailHeader: 38
-    readonly property int detailTitle: 24
-    readonly property int detailRow: 36
-    readonly property int detailRowGap: 4
-    readonly property int detailGap: 14
-    readonly property int detailLabel: 128
+    // ── PIECES ──────────────────────────────────────────────────────────────
+    //
+    // Every surface is made of the same few: a round button, a switcher, a
+    // joined list, a level, a card. Island panels are `panelWidth` across, or
+    // `panelWide` when they hold two columns.
+    readonly property int panelWidth: 500
+    readonly property int panelWide: 780
+    readonly property int panelTop: 18
+    readonly property int panelHeader: 44
+    readonly property int panelGap: 8
 
-    // The height of a titled section of `rows` rows, with its gap above.
-    function detailSection(rows: int): int {
-        return root.detailGap + root.detailTitle
-            + rows * root.detailRow + Math.max(0, rows - 1) * root.detailRowGap
+    readonly property int controlHeight: 40
+    readonly property int controlSmall: 32
+    readonly property int joinGap: 2
+    readonly property int rowHeight: 50
+    readonly property int rowTall: 58
+    readonly property int rowPadding: 16
+    readonly property int rowGap: 14
+    // The field a panel is searched from, and the ranked rows under it.
+    readonly property int searchHeight: 54
+    readonly property int resultHeight: 56
+
+    // Icons, by where they sit: in a line of text, on a control, on a row,
+    // and the mark of a page.
+    readonly property int iconSmall: 16
+    readonly property int iconBar: 18
+    // On the bar, where line icons sit beside logos and the pet: an icon
+    // carries a margin inside its box and a logo fills its own, so each gets
+    // the box that leaves both as large to the eye.
+    readonly property int barMark: Math.min(20, root.capsuleHeight - 8)
+    readonly property int barLogo: Math.round(root.barMark * 0.8)
+    readonly property int iconMedium: 20
+    readonly property int iconLarge: 22
+    readonly property int iconHuge: 28
+    // How solid the coat behind a painted-in icon is.
+    readonly property real iconCoat: 0.34
+
+    readonly property real disabled: 0.42
+    readonly property real pressed: 0.92
+
+    // A page the control centre opens into (`DetailPage`): its header, then
+    // sections, each a heading over levels or joined rows.
+    readonly property int detailHeader: root.panelHeader
+    readonly property int detailGap: 12
+    readonly property int detailTitle: 38
+    readonly property int detailHero: 76
+
+    // The height of a page's header and its margins, and of a section under
+    // it: joined rows `rowTall` or `rowHeight` tall, or levels.
+    readonly property int detailBase: 2 * root.panelPadding + root.detailHeader
+    // The header with the gap under it, which a page opened from the bar has not.
+    readonly property int detailLead: root.detailHeader + root.detailGap
+
+    function detailRows(rows: int, height: int): int {
+        return root.detailTitle + rows * height + Math.max(0, rows - 1) * root.joinGap
+    }
+
+    function detailLevels(rows: int): int {
+        return root.detailTitle + rows * root.centreLevel + Math.max(0, rows - 1) * root.panelGap
     }
 
     // ── MODULE CARDS ────────────────────────────────────────────────────────
@@ -364,26 +454,52 @@ QtObject {
     // padding, a heading on a mark, then rows of one height — a limit, a fact,
     // a level or a choice — so every card has the same margins and one card
     // can be sized from its count of rows before it is built.
-    readonly property int cardInset: 4
-    readonly property int cardPadding: 16
-    readonly property int cardMark: 44
-    readonly property int cardGap: 14
-    readonly property int cardRow: 22
     readonly property int cardRowGap: 8
     // A segmented control's height, wherever it sits.
-    readonly property int segmentHeight: 28
-    readonly property int cardLabel: 84
-    readonly property int cardWidth: 380
-    // The one figure a heading may carry on its right.
-    readonly property int cardFigure: 24
+    readonly property int segmentHeight: 36
 
-    // The height of a card with `rows` rows under its heading, and `extra`
-    // pixels of anything taller than a row.
-    function cardHeight(rows: int, extra: int): int {
-        const body = rows * root.cardRow + Math.max(0, rows - 1) * root.cardRowGap + (extra ?? 0)
-        return 2 * (root.cardInset + root.cardPadding) + root.cardMark
-            + (body > 0 ? root.cardGap + body : 0)
+    // The card a detail opens on: a gauge at its left and the reading beside
+    // it. Under it, headings (`CardHeading`) and joined rows.
+    readonly property int cardReading: 148
+    readonly property int cardGauge: 112
+    readonly property int cardGaugeLine: 10
+    readonly property int cardHeading: 20
+    readonly property int cardTitled: root.cardHeading + root.panelGap
+    // A card of hours, or of bars, under it.
+    readonly property int cardStrip: 104
+    // The month: its header, the weekdays, six weeks, and the picked day
+    // with as many rows as it has.
+    readonly property int calendarWeek: 46
+    function calendarHeight(rows: int): int {
+        return root.panelHeader + 28 + 6 * root.calendarWeek
+            + root.panelGap + root.cardTitled + root.listHeight(rows, root.rowHeight)
     }
+
+    // A joined list of `count` rows, and a panel of blocks a gap apart with its
+    // padding: a block of 0 is not there.
+    function listHeight(count: int, row: int): int {
+        return count > 0 ? count * row + (count - 1) * root.joinGap : 0
+    }
+
+    function stackHeight(blocks: var): int {
+        const shown = blocks.filter(block => block > 0)
+        return 2 * root.panelPadding + shown.reduce((sum, block) => sum + block, 0)
+            + Math.max(0, shown.length - 1) * root.panelGap
+    }
+
+    // A readout over the bar: the volume, the brightness, an event.
+    readonly property int osdWidth: 340
+    readonly property int osdHeight: 60
+    readonly property int osdSlim: 300
+    // The same upright, on the side of the screen.
+    readonly property int edgeLevelWidth: 48
+    readonly property int edgeLevelHeight: 220
+    readonly property int edgeNoticeWidth: 112
+
+    // The sky's own colours, wherever the weather is drawn.
+    readonly property color skySun: "#ffc27a"
+    readonly property color skyMoon: root.accentInk
+    readonly property color skyRain: "#8fc7ff"
 
     // ── DOCK ────────────────────────────────────────────────────────────────
     //
@@ -410,7 +526,6 @@ QtObject {
 
     // Fixed width so a long window title does not stretch the menu.
     readonly property int dockMenuWidth: 250
-    readonly property int dockMenuRow: 30
     readonly property int dockMenuPadding: 6
 
     readonly property int dockRadius: root.desktopRadius
@@ -436,12 +551,26 @@ QtObject {
 
     // Matches Hyprland's `rounding`: widgets sit among windows.
     readonly property int desktopRadius: 22
+    // A widget on the desk: a card on the wallpaper, rounder than a window.
+    readonly property int widgetRadius: 30
+    readonly property int widgetPadding: 18
+    // A widget open as its own editor, and with a photo's picker in it.
+    readonly property int editorWidth: 476
+    readonly property int pickerWidth: 700
+    // The border of a photo's print, and a record's grooves.
+    readonly property color photoPaper: "#f4f1ea"
+    readonly property color vinylGroove: "#12ffffff"
     // The screen's own corners, when they are rounded: the same curve.
     readonly property int screenRadius: root.desktopRadius
 
-    readonly property int radiusSmall: 8
-    readonly property int radiusMedium: 12
-    readonly property int radiusLarge: 18
+    // Outer less padding is inner: the island's corner, a card's, a control's,
+    // and the corner two joined rows share.
+    readonly property int radiusSmall: 12
+    readonly property int radiusMedium: 20
+    readonly property int radiusLarge: 34
+    readonly property int radiusJoin: 6
+    // A key cap, and the smallest pieces inside a control.
+    readonly property int radiusCap: 8
     readonly property int radiusPill: 999
 
     // Corner radius for pictures, as a fraction of the box. They range from
@@ -488,16 +617,16 @@ QtObject {
     // ── SHADOW ──────────────────────────────────────────────────────────────
     //
     // Shared by Hyprland's `decoration:shadow` (CompositorService) and the
-    // bar's own capsule shadow, so both sit at the same height. Only drawn
-    // when the setting is on.
+    // shell's own, so both sit at the same height. Each is drawn only while
+    // its setting is on.
     readonly property int shadowRange: 14
     readonly property real shadowOpacity: 0.5
     readonly property color shadowColor: "#000000"
 
-    // Bar only. A Gaussian is at half strength on the edge of its source
-    // shape, while Hyprland's shadow is at full strength against the window;
-    // blurring a slightly grown copy moves the half-way point outside the
-    // capsule.
+    // For the shell's own shadows. A Gaussian is at half strength on the edge
+    // of its source shape, while Hyprland's shadow is at full strength against
+    // the window; blurring a slightly grown copy moves the half-way point
+    // outside the shape.
     readonly property int shadowSpread: 4
 
     // The bar's capsules are small and have open wallpaper on every side, so
@@ -540,11 +669,14 @@ QtObject {
     readonly property string fontHand: SettingsService.notesHandwriting
         ? root.fontSignature : root.fontFamily
 
-    readonly property int fontSizeLabel: 10
-    readonly property int fontSizeSmall: 11
-    readonly property int fontSizeRegular: 13
-    readonly property int fontSizeMedium: 14
-    readonly property int fontSizeLarge: 16
+    readonly property int fontSizeLabel: 12
+    readonly property int fontSizeSmall: 13
+    readonly property int fontSizeRegular: 14
+    readonly property int fontSizeMedium: 15
+    readonly property int fontSizeLarge: 17
+    // A panel's own heading, and the figure a card is about.
+    readonly property int fontSizeTitle: 24
+    readonly property int fontSizeFigure: 34
 
     // Desktop widgets are read from further away. `fontSizeDisplay` is for
     // faces that are a single number (the large clocks).
@@ -592,6 +724,23 @@ QtObject {
     readonly property int durationFast: Math.round(140 * root.motion)
     readonly property int durationMedium: Math.round(200 * root.motion)
     readonly property int durationMorph: Math.round(380 * root.motion)
+
+    // The curve of everything that changes place, size or shape (`Move`), for
+    // each of the settings' own. Only Springy passes its mark.
+    readonly property var moveCurves: ({
+        "OutCubic": [0.22, 1, 0.36, 1, 1, 1],
+        "OutQuint": [0.22, 1, 0.36, 1, 1, 1],
+        "OutBack": [0.42, 1.67, 0.21, 0.9, 1, 1],
+        "Linear": [0, 0, 1, 1, 1, 1]
+    })
+    readonly property var moveCurve: root.moveCurves[SettingsService.motionCurve] ?? root.moveCurves.OutCubic
+
+    // How long a text caret stays lit, and dark.
+    readonly property int caretBlink: 530
+
+    // A panel's rows arriving (`Rise`): how far, and how long after the last.
+    readonly property int riseBy: 18
+    readonly property int riseBeat: Math.round(26 * root.motion)
 
     // How long anything that screenshots the screen (lock, picker, capture)
     // waits after closing the island: the morph plus a couple of frames.

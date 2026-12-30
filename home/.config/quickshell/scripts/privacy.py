@@ -18,9 +18,10 @@ the device is watched with inotify and the processes holding it are found in
 /proc when that changes; nothing is polled. Programs that probe every camera
 (Discord does, every three seconds) open and close each one in a burst, so a
 burst is waited out, and /proc is read only when the opens and closes in it
-did not cancel. Only this user's processes can be read, which leaves out the face unlock, run as root at the
-lock screen. PipeWire and WirePlumber are reported as `pipewire`: the program
-behind them is a PipeWire stream, which the shell reads itself.
+did not cancel. Only this user's processes can be read, which leaves out the
+face unlock, run as root at the lock screen. PipeWire and WirePlumber are
+reported as `pipewire`: the program behind them is a PipeWire stream, which
+the shell reads itself.
 """
 
 import ctypes
@@ -70,7 +71,7 @@ def report(devices, last):
 
 
 def die_with_parent():
-    """Take inotifywait down with this script when the shell stops it."""
+    """End this process with whoever started it."""
     libc = ctypes.CDLL(None, use_errno=True)
     libc.prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
 
@@ -89,6 +90,7 @@ def read_burst(stream):
 
 
 def main():
+    die_with_parent()
     devices = set(glob.glob(DEVICES))
     last = report(devices, None)
     if not devices:

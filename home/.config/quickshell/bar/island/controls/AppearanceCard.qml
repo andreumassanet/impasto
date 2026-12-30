@@ -18,19 +18,14 @@ import "../../../components"
 
 // Shows the current wallpaper and opens the appearance panel.
 // ClippingRectangle rather than `clip`, which is rectangular and would square
-// the corners; `contentUnderBorder` keeps the outline over the picture.
+// the corners.
 ClippingRectangle {
     id: root
 
     signal requested()
 
-    contentUnderBorder: true
     radius: Theme.radiusMedium
     color: Theme.surfaceIn(QsWindow.window)
-    border.color: mouse.containsMouse ? Theme.accent : Theme.borderIn(QsWindow.window)
-    border.width: 1
-
-    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
     Image {
         id: wallpaper
@@ -44,9 +39,7 @@ ClippingRectangle {
         sourceSize.height: 320
         scale: mouse.containsMouse ? 1.04 : 1
 
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-        }
+        Behavior on scale { Move {} }
     }
 
     // The label gets its own background, since it sits on a photograph.
@@ -54,11 +47,11 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 52
+        height: 84
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.45; color: Theme.scrim }
-            GradientStop { position: 1.0; color: Theme.island }
+            GradientStop { position: 0.65; color: Theme.scrim }
+            GradientStop { position: 1.0; color: Theme.scrim }
         }
     }
 
@@ -66,7 +59,7 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 12
+        anchors.margins: 14
         spacing: 10
 
         ColorSwatch {
@@ -103,15 +96,14 @@ ClippingRectangle {
             }
         }
 
-        Text {
+        Icon {
             Layout.alignment: Qt.AlignVCenter
-            text: "󰅂"
-            font.family: Theme.fontMono
-            font.pixelSize: 14
-            color: mouse.containsMouse ? Theme.accent : Theme.scrimText
+            name: "right"
+            size: Theme.iconSmall
+            color: Theme.scrimText
             opacity: mouse.containsMouse ? 1 : 0.7
 
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
         }
     }
 

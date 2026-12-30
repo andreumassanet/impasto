@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 from urllib.parse import quote
 
 # Sibling module with the greeting's pixel-art scenes.
@@ -410,6 +411,12 @@ CAVA_GRADIENT_DIM = 0.60
 # wants it (hyprlock run by hand, for example).
 CURRENT_WALLPAPER_LINK = os.path.join(STATE_DIR, "current-wallpaper")
 
+# Where `./setup sync` keeps what was in the way of a file of its own.
+BACKUPS_DIR = os.path.join(XDG_STATE_HOME, "impasto", "backups")
+
+# What a file the push owns whole says of itself in its first lines.
+OWN_MARKS = ("theme_manager.py", "Written by impasto")
+
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 MOTION_EXTENSIONS = (".mp4", ".webm", ".mkv", ".mov", ".gif")
 
@@ -437,9 +444,12 @@ def load_state():
 
 def save_state(state):
     ensure_state_dir()
+    # Renamed into place: a file cut short reads as no wallpaper at all.
+    staging = f"{STATE_FILE}.{os.getpid()}.part"
     try:
-        with open(STATE_FILE, "w", encoding="utf-8") as handle:
+        with open(staging, "w", encoding="utf-8") as handle:
             json.dump(state, handle, indent=2)
+        os.replace(staging, STATE_FILE)
     except OSError as error:
         sys.stderr.write(f"Cannot save state: {error}\n")
 
@@ -466,7 +476,7 @@ def get_current_wallpaper():
     if shutil.which("awww"):
         try:
             result = subprocess.run(["awww", "query"], capture_output=True, text=True, timeout=5)
-            match = re.search(r"image:\s*(/[^\s\n]+)", result.stdout)
+            match = re.search(r"image:\s*(/.+)", result.stdout)
             if match and os.path.isfile(match.group(1)):
                 return match.group(1)
         except (OSError, subprocess.SubprocessError):
@@ -937,6 +947,28 @@ def build_btop_theme(colors):
         for key, value in entries:
             lines.append(f'theme[{key}]="{value}"')
     return "\n".join(lines) + "\n"
+
+
+def keep_aside(path):
+    """Move a file the push did not write into setup's backups.
+
+    For the files the push owns whole, under names somebody may already have
+    written themselves. A link is moved as it is, and its target left alone.
+    """
+    if not os.path.lexists(path):
+        return
+    if not os.path.islink(path):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            head = handle.read(400)
+        if not head.strip() or any(mark in head for mark in OWN_MARKS):
+            return
+    inside = os.path.join("home", os.path.relpath(path, os.path.expanduser("~")))
+    if inside.startswith(os.path.join("home", "..")):
+        inside = os.path.join("other", path.lstrip(os.sep))
+    kept = os.path.join(BACKUPS_DIR, time.strftime("%Y%m%d-%H%M%S"), inside)
+    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    shutil.move(path, kept)
+    sys.stderr.write(f"{path} was not written here; it is kept in {kept}\n")
 
 
 def write_program_theme(program, root, path, build, colors):
@@ -1542,6 +1574,7 @@ def write_gtk_theme(colors):
             continue
         try:
             os.makedirs(root, exist_ok=True)
+            keep_aside(path)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(build(colors))
         except OSError as error:
@@ -1985,6 +2018,7 @@ def write_qt6ct_theme(colors):
                            (QT6CT_CONFIG_FILE, build_qt6ct_config())):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
+            keep_aside(path)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(contents)
         except OSError as error:
@@ -2441,6 +2475,7 @@ def write_imv_config(colors):
         return
     try:
         os.makedirs(os.path.dirname(IMV_CONFIG_FILE), exist_ok=True)
+        keep_aside(IMV_CONFIG_FILE)
         with open(IMV_CONFIG_FILE, "w", encoding="utf-8") as handle:
             handle.write(build_imv_config(colors))
     except OSError as error:
@@ -2779,10 +2814,15 @@ def push_nvim_colorscheme(colors):
         return
 
     for socket_path in sorted(glob.glob(NVIM_SOCKETS)):
-        result = subprocess.run(
-            [nvim, "--server", socket_path, "--remote-expr",
-             'luaeval("tostring(pcall(vim.cmd.colorscheme, \'impasto\'))")'],
-            capture_output=True, text=True, timeout=5)
+        try:
+            result = subprocess.run(
+                [nvim, "--server", socket_path, "--remote-expr",
+                 'luaeval("tostring(pcall(vim.cmd.colorscheme, \'impasto\'))")'],
+                capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError) as error:
+            # One waiting at a prompt answers nobody until it is dismissed.
+            sys.stderr.write(f"{os.path.basename(socket_path)}: {error}\n")
+            continue
         if result.returncode != 0:
             # A stale socket from a closed neovim; keep going.
             sys.stderr.write(f"{os.path.basename(socket_path)}: "
@@ -3705,6 +3745,9 @@ ZEN_CHROME_FILE = "userChrome.css"
 ZEN_PREFS_FILE = "user.js"
 ZEN_PREFS = (
     ("toolkit.legacyUserProfileCustomizations.stylesheets", "true"),
+    # Zen ships 200, which doubles vertical scrolling against every other
+    # window; Firefox's own default is 100.
+    ("mousewheel.default.delta_multiplier_y", "100"),
 )
 
 
@@ -3836,14 +3879,14 @@ def write_zen_css(colors):
     if not profile:
         return
     try:
-        chrome = os.path.join(profile, ZEN_CHROME_DIR)
-        os.makedirs(chrome, exist_ok=True)
-        with open(os.path.join(chrome, ZEN_CHROME_FILE), "w",
-                  encoding="utf-8") as handle:
-            handle.write(build_zen_css(colors))
-        with open(os.path.join(profile, ZEN_PREFS_FILE), "w",
-                  encoding="utf-8") as handle:
-            handle.write(build_zen_prefs())
+        chrome = os.path.join(profile, ZEN_CHROME_DIR, ZEN_CHROME_FILE)
+        prefs = os.path.join(profile, ZEN_PREFS_FILE)
+        os.makedirs(os.path.dirname(chrome), exist_ok=True)
+        for path, contents in ((chrome, build_zen_css(colors)),
+                               (prefs, build_zen_prefs())):
+            keep_aside(path)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(contents)
     except OSError as error:
         sys.stderr.write(f"Cannot write Zen's chrome: {error}\n")
 
@@ -3893,7 +3936,10 @@ def sample_colors(image_path):
     magick = shutil.which("magick") or shutil.which("convert")
     if not magick:
         return []
-    command = [magick, image_path, "-resize", "120x120", "-colors", "24", "-unique-colors", "txt:-"]
+    # Eight bits a channel, or a deeper picture's colours print twice as long
+    # and are cut in half below.
+    command = [magick, image_path, "-resize", "120x120", "-colors", "24", "-unique-colors",
+               "-depth", "8", "txt:-"]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError) as error:

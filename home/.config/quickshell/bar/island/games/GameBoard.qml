@@ -24,10 +24,13 @@ import "../../../services"
 //   property color tint        colour passed in from here
 //   signal finished(int score) once, when the round ends
 //   function restart()         new round, resets `over`
+//   property bool lost         only for a puzzle that can be lost: it ended
+//                              unsolved, with no `finished`
 //
 // A game draws only its board, in `Theme` tokens. The frame draws the score
 // strip, the best, the game-over overlay and the restart button. Escape is
-// handled by the panel, not the game.
+// handled by the panel, not the game, and once `over` so are Enter and Space,
+// which start again.
 //
 // A new game needs a file here, a row in `GamesService.catalogue`, and a row
 // below.
@@ -35,7 +38,7 @@ Item {
     id: root
 
     property string gameId: ""
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     readonly property var game: holder.item
 
@@ -58,7 +61,8 @@ Item {
         target: targetGame,
         space: spaceGame,
         tetris: tetrisGame,
-        solitaire: solitaireGame
+        solitaire: solitaireGame,
+        mines: minesGame
     })
 
     Loader {
@@ -86,4 +90,5 @@ Item {
     Component { id: spaceGame; Space { tint: root.tint } }
     Component { id: tetrisGame; Tetris { tint: root.tint } }
     Component { id: solitaireGame; Solitaire { tint: root.tint } }
+    Component { id: minesGame; Mines { tint: root.tint } }
 }

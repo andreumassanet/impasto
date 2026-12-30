@@ -9,13 +9,12 @@
 
 import QtQuick
 import Quickshell
-import QtQuick.Layouts
-import QtQuick.Controls
 
 import "../theme"
 
-// The track is the control: it is dragged directly, and the icon sitting
-// inside it is the target for muting rather than a separate button.
+// The whole tile is the track. The icon and the figure sit at its head, over
+// the fill, so nothing is covered at any level; the icon mutes, and shows the
+// level itself. What it opens is a tile joined to its end.
 Item {
     id: root
 
@@ -24,110 +23,185 @@ Item {
     property int from: 0
     property int to: 100
 
+    // Whose level it is, before the figure, and a picture in the icon's place.
+    property string label: ""
+    property string picture: ""
+
     // What the reading is counted in.
     property string unit: "%"
     property bool available: true
     property bool dimmed: false
-
-    // A chevron at the end that opens more, as Wi-Fi's tile does. The drag
-    // stops short of it.
     property bool expandable: false
+    // The mark is a button, `iconClicked`; otherwise it is part of the track.
+    property bool iconActs: false
+    // Read in place of the figure while dimmed: "Muted".
+    property string dimmedText: ""
+
+    readonly property real position: (Math.max(root.from, Math.min(root.to, root.value)) - root.from)
+        / Math.max(1, root.to - root.from)
+    readonly property color ink: root.dimmed ? Theme.textMuted : Theme.accentOn
 
     signal moved(int value)
     signal iconClicked()
     signal expandClicked()
 
-    implicitHeight: 40
+    implicitHeight: 48
+    opacity: root.available ? 1 : Theme.disabled
 
     Rectangle {
-        anchors.fill: parent
-        radius: height / 2
+        id: track
+
+        width: root.width - (root.expandable ? more.width + Theme.joinGap : 0)
+        height: parent.height
+        radius: Theme.radiusMedium
+        topRightRadius: root.expandable ? Theme.radiusJoin : radius
+        bottomRightRadius: topRightRadius
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: slider.hovered ? Theme.borderIn(QsWindow.window) : Qt.alpha(Theme.borderIn(QsWindow.window), 0)
-        border.width: 1
-        opacity: root.available ? 1 : 0.45
 
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-
-        // Fill behind everything: the whole row is the track.
         Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: Math.max(parent.height, parent.width * slider.position)
-            radius: parent.radius
-            color: root.dimmed ? Theme.surfaceHoverIn(QsWindow.window) : Theme.accent
-            opacity: root.dimmed ? 1 : 0.9
+            id: fill
 
-            Behavior on width {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-            }
+            // Square-ended while short of the end, the tile's own corner at it.
+            readonly property real tip: Math.max(8, track.topRightRadius - (track.width - width))
+            // The share moves and not the width, which grows with the panel.
+            property real share: root.position
+
+            width: Math.max(42, track.width * share)
+            height: parent.height
+            radius: track.radius
+            topRightRadius: tip
+            bottomRightRadius: tip
+            color: root.dimmed ? Theme.surfaceHoverIn(QsWindow.window) : Theme.accentFill
+
+            Behavior on share { enabled: !drag.pressed; Fade {} }
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: drag.pressed ? 26 : 18
+                radius: width / 2
+                color: Theme.accentOn
+                opacity: root.dimmed || fill.width < reading.x + reading.width + 22 ? 0 : 0.9
+
+                Behavior on height { Fade { duration: Theme.durationFast } }
+                Behavior on opacity { Fade { duration: Theme.durationFast } }
+            }
         }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 13
-            anchors.rightMargin: 14
+        Icon {
+            id: mark
+
+            anchors.verticalCenter: parent.verticalCenter
+            x: 14
+            visible: !face.visible
+            name: root.icon
+            size: Theme.iconMedium
+            active: !root.dimmed
+            color: root.ink
+
+            Binding on level { when: mark.live; value: root.position }
+        }
+
+        Image {
+            id: face
+
+            anchors.verticalCenter: parent.verticalCenter
+            x: 12
+            width: 24
+            height: 24
+            visible: root.picture !== "" && status === Image.Ready
+            source: root.picture
+            sourceSize: Qt.size(48, 48)
+            asynchronous: true
+            opacity: root.dimmed ? Theme.disabled : 1
+        }
+
+        Row {
+            id: reading
+
+            x: 46
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 10
 
             Text {
-                text: root.icon
-                font.family: Theme.fontMono
-                font.pixelSize: 15
-                color: root.dimmed ? Theme.textMuted : Theme.accentText
-
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.iconClicked()
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            // Theme.text rather than accentText: the fill only reaches the
-            // reading at 100%.
-            Text {
-                text: `${root.value}${root.unit}`
+                visible: text !== ""
+                width: Math.min(implicitWidth, track.width - 130)
+                text: root.label
+                elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.DemiBold
-                color: root.dimmed ? Theme.textMuted : Theme.text
+                color: root.ink
             }
 
             Text {
-                visible: root.expandable
-                text: "󰅂"
-                font.family: Theme.fontMono
-                font.pixelSize: 13
-                color: more.containsMouse ? Theme.text : Theme.textMuted
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                text: root.dimmed && root.dimmedText !== "" ? root.dimmedText : `${root.value}${root.unit}`
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: root.label === "" ? Font.DemiBold : Font.Medium
+                font.features: ({ "tnum": 1 })
+                color: root.ink
+                opacity: root.label === "" ? 1 : 0.8
             }
         }
 
-        // Invisible; supplies only the drag behaviour.
-        Slider {
-            id: slider
+        MouseArea {
+            id: drag
+
+            function reach(x: real): void {
+                const at = Math.max(0, Math.min(1, x / track.width))
+                root.moved(Math.round(root.from + at * (root.to - root.from)))
+            }
+
             anchors.fill: parent
-            anchors.rightMargin: root.expandable ? 32 : 0
-            from: root.from
-            to: root.to
-            value: root.value
             enabled: root.available
-            opacity: 0
-            onMoved: root.moved(Math.round(slider.value))
+            preventStealing: true
+            cursorShape: Qt.PointingHandCursor
+            property bool onIcon: false
+
+            onPressed: event => {
+                onIcon = root.iconActs && event.x < 42
+                if (!onIcon)
+                    reach(event.x)
+            }
+            onPositionChanged: event => {
+                if (Math.abs(event.x - 21) > 24)
+                    onIcon = false
+                if (!onIcon)
+                    reach(event.x)
+            }
+            onReleased: if (onIcon) root.iconClicked()
+        }
+    }
+
+    Rectangle {
+        id: more
+
+        visible: root.expandable
+        anchors.right: parent.right
+        width: root.height
+        height: root.height
+        radius: Theme.radiusMedium
+        topLeftRadius: Theme.radiusJoin
+        bottomLeftRadius: Theme.radiusJoin
+        color: opener.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
+
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+        Icon {
+            anchors.centerIn: parent
+            name: "right"
+            size: Theme.iconSmall
+            color: Theme.textMuted
         }
 
         MouseArea {
-            id: more
+            id: opener
 
-            anchors.right: parent.right
-            width: 32
-            height: parent.height
-            visible: root.expandable
+            anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.expandClicked()

@@ -35,6 +35,23 @@ Singleton {
     // offered only once `available` is true.
     Component.onCompleted: root.refresh()
 
+    // ── FOLDER ──────────────────────────────────────────────────────────────
+    //
+    // The one named in Settings, or the program's own when that is empty.
+    readonly property string folder: SettingsService.codexFolder.trim()
+    readonly property var folderEnvironment: root.folder === "" ? ({}) : ({ CODEX_HOME: root.folder })
+
+    // The folder holds nothing to read. False until the first answer.
+    property bool missing: false
+
+    onFolderChanged: root.settle.restart()
+
+    // The field writes on every letter.
+    readonly property Timer settle: Timer {
+        interval: 700
+        onTriggered: root.refresh()
+    }
+
     readonly property SystemClock clock: SystemClock {
         precision: SystemClock.Minutes
         enabled: root.watchers > 0
@@ -54,8 +71,6 @@ Singleton {
     // The fullest window still running, which the faces lead with.
     readonly property var fullest: root.live.reduce(
         (worst, limit) => worst === null || limit.used > worst.used ? limit : worst, null)
-
-    readonly property string fullestName: root.fullest ? root.fullest.name.toLowerCase() : ""
 
     // "80%", or a dash with nothing running to read.
     readonly property string figure: root.measured ? `${Math.round(root.gauge * 100)}%` : "—"
@@ -119,6 +134,7 @@ Singleton {
 
     readonly property Process query: Process {
         command: [Quickshell.shellPath("scripts/codex_usage.py")]
+        environment: root.folderEnvironment
         stdout: StdioCollector {
             onStreamFinished: {
                 let report = null
@@ -129,6 +145,7 @@ Singleton {
                     return
                 }
                 root.available = report.available === true
+                root.missing = !root.available
                 if (!root.available)
                     return
                 root.plan = report.plan ?? ""

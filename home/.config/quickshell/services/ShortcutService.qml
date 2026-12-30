@@ -73,7 +73,7 @@ Singleton {
         { name: "captureText",    label: "Read a region",        description: "Shell · Read a region as text" },
         { name: "widgetsEdit", label: "Arrange the widgets", description: "Shell · Arrange the desktop widgets" },
         { name: "media", label: "Media panel", description: "Shell · Open the media panel" },
-        { name: "connectivity", label: "Wi-Fi, Bluetooth and Sound", description: "Shell · Open Wi-Fi, Bluetooth and Sound" },
+        { name: "connectivity", label: "Wi-Fi and Bluetooth", description: "Shell · Open Wi-Fi, Bluetooth and Sound" },
         { name: "dismissNotification", label: "Dismiss a notification", description: "Shell · Dismiss the notification" },
         { name: "osk",            label: "On-screen keyboard",   description: "Shell · Show or hide the on-screen keyboard" },
         { name: "record",         label: "Record the screen",    description: "Shell · Start or stop recording the screen" }
@@ -257,7 +257,7 @@ Singleton {
             const name = root.flat(pad.name ?? "").replace(/[^A-Za-z0-9_-]/g, "")
             if (name === "")
                 continue
-            lines.push([name, root.spell(pad.keys), root.flat(pad.label ?? ""),
+            lines.push([name, root.spell(pad.keys ?? ""), root.flat(pad.label ?? ""),
                         root.flat(pad.command ?? "")].join("\t"))
         }
         return lines.length === 0 ? "" : root.scratchpadsHeader + lines.join("\n") + "\n"
@@ -352,7 +352,9 @@ Singleton {
     //
     // The keys panel: everything bound right now, from `hyprctl binds`.
     // Binds sharing a category, modifiers and description up to a trailing
-    // number or direction are folded into one row. Switches are left out.
+    // number or direction are folded into one row, and a second key for an
+    // action (`…, from the power button`) goes on the action's own row.
+    // Switches are left out, and so is Caps Lock, which is only listened to.
 
     // Unlisted categories follow, in config order.
     readonly property var sheetOrder: ["Shell", "Applications", "Windows", "Workspaces",
@@ -369,6 +371,7 @@ Singleton {
     // font: the interface font lacks them and falls back to colour emoji.
     readonly property var keyCaps: ({
         left: "󰁍", right: "󰁔", up: "󰁝", down: "󰁅",
+        SUPER_L: "Super", SUPER_R: "Super", Caps_Lock: "Caps Lock",
         TAB: "Tab", Return: "Enter", space: "Space", Escape: "Esc",
         comma: ",", period: ".", slash: "/", minus: "-", equal: "=",
         "mouse:272": "Left button", "mouse:273": "Right button",
@@ -376,7 +379,8 @@ Singleton {
         XF86AudioRaiseVolume: "Vol +", XF86AudioLowerVolume: "Vol −",
         XF86AudioMute: "Mute", XF86AudioMicMute: "Mic mute",
         XF86MonBrightnessUp: "Bright +", XF86MonBrightnessDown: "Bright −",
-        XF86AudioPlay: "Play", XF86AudioNext: "Next", XF86AudioPrev: "Previous"
+        XF86AudioPlay: "Play", XF86AudioNext: "Next", XF86AudioPrev: "Previous",
+        XF86PowerOff: "Power button"
     })
 
     function capOf(key: string): string {
@@ -409,6 +413,8 @@ Singleton {
             if (key === "" || key.startsWith("switch:"))
                 continue
             const parts = root.sheetParts(bind.description ?? "")
+            if (key === "Caps_Lock" && parts.origin === "core")
+                continue
             const category = parts.category
             const action = parts.action !== "" ? parts.action : key
             const slot = `${parts.origin}|${category}`
@@ -429,8 +435,14 @@ Singleton {
                 same.keys.push(key)
                 continue
             }
+            const other = action.match(/^(.*?)(?:, from .+| \(.+\)| when Super is tapped)$/)
+            const first = other ? rows.find(row => row.action === other[1]) : null
+            if (first) {
+                first.others.push({ modmask: bind.modmask, keys: [key], kind: "" })
+                continue
+            }
             rows.push({ base: base, action: action, kind: kind,
-                        modmask: bind.modmask, keys: [key] })
+                        modmask: bind.modmask, keys: [key], others: [] })
         }
 
         const ranked = order.slice().sort((a, b) => {
@@ -442,19 +454,28 @@ Singleton {
         return ranked.map(slot => ({
             name: groups[slot].name,
             origin: groups[slot].origin,
-            rows: groups[slot].rows.map(row => {
-                const caps = root.modifierCaps
-                    .filter(modifier => row.modmask & modifier.bit)
-                    .map(modifier => modifier.cap)
-                const many = row.keys.length > 1
-                if (many && row.kind === "digits")
-                    caps.push(`${row.keys[0]}…${row.keys[row.keys.length - 1]}`)
-                else
-                    for (const key of row.keys)
-                        caps.push(root.capOf(key))
-                return { action: many ? row.base : row.action, caps: caps, keys: row.keys }
-            })
+            rows: groups[slot].rows.map(row => ({
+                action: row.keys.length > 1 ? row.base : row.action,
+                chords: [row].concat(row.others).map(root.chordOf),
+                keys: row.others.reduce((keys, other) => keys.concat(other.keys), row.keys)
+            }))
         }))
+    }
+
+    // One way to press a row, as caps. Super on its own is one cap, though
+    // Hyprland gives it as the modifier and the key.
+    function chordOf(press: var): var {
+        const caps = root.modifierCaps
+            .filter(modifier => press.modmask & modifier.bit)
+            .map(modifier => modifier.cap)
+        if (press.kind === "digits" && press.keys.length > 1)
+            return caps.concat([`${press.keys[0]}…${press.keys[press.keys.length - 1]}`])
+        for (const key of press.keys) {
+            const cap = root.capOf(key)
+            if (caps.indexOf(cap) < 0)
+                caps.push(cap)
+        }
+        return caps
     }
 
     // With keys of the user's own, the sheet is on two tabs, impasto's and
@@ -464,25 +485,16 @@ Singleton {
     readonly property var sheet: root.sheetTabbed
         ? root.sheetAll.filter(group => group.origin === root.sheetTab) : root.sheetAll
 
-    // Keys on each tab, for the tab labels.
-    function tabCount(origin: string): int {
-        return root.sheetAll.filter(group => group.origin === origin)
-            .reduce((sum, group) => sum + group.rows.length, 0)
-    }
-
-    // The tabs, labelled with their counts.
     readonly property var sheetTabs: [
-        { id: "core", label: `impasto · ${root.tabCount("core")}` },
-        { id: "custom", label: `${Tr.t("Yours")} · ${root.tabCount("custom")}` }
+        { id: "core", label: "impasto" },
+        { id: "custom", label: Tr.t("Yours") }
     ]
-
-    readonly property int sheetCount: root.sheet.reduce((sum, group) => sum + group.rows.length, 0)
 
     // What a search term can start with: the words of the action and its
     // group, the caps, and the xkb names behind them (Return for Enter, each
     // digit of a folded run).
     function sheetWords(group: var, row: var): var {
-        const words = `${group.name} ${row.action} ${row.caps.join(" ")} ${row.keys.join(" ")}`
+        const words = `${group.name} ${row.action} ${[].concat(...row.chords).join(" ")} ${row.keys.join(" ")}`
             .toLowerCase().split(/[^a-z0-9]+/)
         for (const key of row.keys)
             words.push(key.toLowerCase())
@@ -509,18 +521,20 @@ Singleton {
         const out = []
         for (const group of root.sheetGroups(query)) {
             out.push({ heading: true, name: group.name })
-            for (const row of group.rows)
-                out.push({ heading: false, action: row.action, caps: row.caps })
+            group.rows.forEach((row, at) => out.push({
+                heading: false, action: row.action, chords: row.chords,
+                first: at === 0, last: at === group.rows.length - 1
+            }))
         }
         return out
     }
 
     // Declared for the island: a field over a list that scrolls.
     readonly property int sheetWidth: 620
-    readonly property int sheetHeight: 600
-    readonly property int sheetFieldHeight: 36
-    readonly property int sheetRowHeight: 36
-    readonly property int sheetHeadingHeight: 32
+    readonly property int sheetHeight: 640
+    readonly property int sheetFieldHeight: Theme.searchHeight
+    readonly property int sheetRowHeight: 42
+    readonly property int sheetHeadingHeight: 36
 
     // ── RELOAD ──────────────────────────────────────────────────────────────
 

@@ -8,14 +8,13 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../../theme"
 import "../../../services"
 import "../../../components"
 
-// The pet's face, mood and the feed and play buttons; three rows tall adds the
-// shelf. The face opens the pet panel.
+// The pet, how it is, and feeding and playing; three rows tall adds the
+// family. The pet opens its panel.
 Card {
     id: root
 
@@ -23,134 +22,90 @@ Card {
 
     signal panelRequested(string panel)
 
-    Component.onCompleted: PetService.subscribe()
-    Component.onDestruction: PetService.release()
+    Presence { service: PetService }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 10
+    Item {
+        id: top
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
+        width: parent.width
+        height: 52
+
+        PetFace {
+            id: face
+
+            anchors.verticalCenter: parent.verticalCenter
+            size: 56
+            lively: true
+            scale: door.containsMouse ? 1.08 : 1
+
+            Behavior on scale { Move { duration: Theme.durationMedium } }
+        }
+
+        Column {
+            anchors.left: face.right
+            anchors.leftMargin: 14
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Text {
+                width: parent.width
+                text: PetService.titleOf(PetService.pet)
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeRegular
+                font.weight: Font.DemiBold
+                color: Theme.text
+            }
+
+            Text {
+                width: parent.width
+                text: PetService.statusLine
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeLabel
+                font.features: ({ "tnum": 1 })
+                color: Theme.textMuted
+            }
 
             Item {
-                Layout.preferredWidth: 52
-                Layout.preferredHeight: 52
-                Layout.alignment: Qt.AlignVCenter
-
-                PetFace {
-                    id: face
-
-                    anchors.centerIn: parent
-                    size: 46
-                    lively: true
-                    scale: faceMouse.containsMouse ? 1.08 : 1
-
-                    Behavior on scale {
-                        NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                    }
-                }
-
-                MouseArea {
-                    id: faceMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.panelRequested("pet")
-                }
+                visible: PetService.hatched
+                width: 1
+                height: 5
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 3
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: PetService.titleOf(PetService.pet)
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.DemiBold
-                        color: Theme.text
-                    }
-
-                    Text {
-                        visible: PetService.hatched
-                        text: Tr.t("Lv %1").arg(PetService.level)
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: Theme.textMuted
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: PetService.moodLine
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    UsageBar {
-                        Layout.fillWidth: true
-                        progress: PetService.progress
-                        fillColor: face.coat
-                    }
-
-                    Text {
-                        text: `${PetService.xp}/${PetService.threshold}`
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: Theme.textMuted
-                    }
-                }
-            }
-
-            ColumnLayout {
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 6
-
-                PillButton {
-                    Layout.fillWidth: true
-                    implicitWidth: 64
-                    implicitHeight: 24
-                    text: PetService.canFeed ? Tr.t("Feed") : Tr.t("Fed")
-                    enabled: PetService.canFeed
-                    onClicked: PetService.feed()
-                }
-
-                PillButton {
-                    Layout.fillWidth: true
-                    implicitWidth: 64
-                    implicitHeight: 24
-                    text: PetService.canPlay ? Tr.t("Play") : Tr.t("Played")
-                    enabled: PetService.canPlay
-                    onClicked: PetService.play()
-                }
+            UsageBar {
+                visible: PetService.hatched
+                width: parent.width
+                progress: PetService.progress
+                fillColor: face.coat
             }
         }
 
-        Item {
-            Layout.fillHeight: true
-            visible: root.rows >= 3
-        }
+        MouseArea {
+            id: door
 
-        PetShelf {
-            Layout.fillWidth: true
-            visible: root.rows >= 3
-            slot: 28
-            brief: true
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.panelRequested("pet")
         }
+    }
+
+    PetCare {
+        id: care
+
+        onCard: true
+        anchors.bottom: root.rows >= 3 ? shelf.top : parent.bottom
+        anchors.bottomMargin: root.rows >= 3 ? 14 : 0
+        width: parent.width
+    }
+
+    PetShelf {
+        id: shelf
+
+        anchors.bottom: parent.bottom
+        width: parent.width
+        visible: root.rows >= 3
     }
 }

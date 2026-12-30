@@ -15,7 +15,7 @@ import Quickshell.Io
 
 // Every user preference. Defaults are the initialisers in `Store`; changes go
 // to $XDG_STATE_HOME/quickshell/settings.json, outside the files `./setup`
-// manages. JsonAdapter writes the file back on every change.
+// manages, at the end of any turn that changed one.
 Singleton {
     id: root
 
@@ -42,7 +42,6 @@ Singleton {
     readonly property alias islandSummary: config.islandSummary
     readonly property alias lyrics: config.lyrics
     readonly property alias mediaCover: config.mediaCover
-    // "card" (the piece's card) or "panel" (the wide media panel).
     readonly property alias islandActivities: config.islandActivities
     readonly property alias chipShape: config.chipShape
     readonly property alias chipFigure: config.chipFigure
@@ -55,7 +54,6 @@ Singleton {
     readonly property alias centreTop: config.centreTop
     readonly property alias centreBlocks: config.centreBlocks
     readonly property alias centreColumns: config.centreColumns
-    readonly property alias centreRows: config.centreRows
     readonly property alias centreToggles: config.centreToggles
     readonly property alias dockEnabled: config.dockEnabled
     readonly property alias dockPinned: config.dockPinned
@@ -84,6 +82,8 @@ Singleton {
     readonly property alias weatherPlace: config.weatherPlace
     readonly property alias wallpaperFavourites: config.wallpaperFavourites
     readonly property alias githubUser: config.githubUser
+    readonly property alias claudeFolder: config.claudeFolder
+    readonly property alias codexFolder: config.codexFolder
     readonly property alias markets: config.markets
     readonly property alias petStyle: config.petStyle
     readonly property alias launcherResults: config.launcherResults
@@ -106,6 +106,7 @@ Singleton {
     readonly property alias userAvatar: config.userAvatar
     readonly property alias doNotDisturb: config.doNotDisturb
     readonly property alias osdStyle: config.osdStyle
+    readonly property alias osdNotices: config.osdNotices
     readonly property alias recorderAudio: config.recorderAudio
     readonly property alias captureNames: config.captureNames
     // What a saved capture's name has after its time.
@@ -135,8 +136,10 @@ Singleton {
     readonly property alias barSides: config.barSides
     readonly property alias wallpaperTransition: config.wallpaperTransition
     readonly property alias greeting: config.greeting
+    readonly property alias greetingOnOpen: config.greetingOnOpen
     readonly property alias fontFamily: config.fontFamily
     readonly property alias fontMono: config.fontMono
+    readonly property alias iconTheme: config.iconTheme
     readonly property alias notificationTimeout: config.notificationTimeout
     readonly property alias compositor: config.compositor
     readonly property alias keyboard: config.keyboard
@@ -603,6 +606,9 @@ Singleton {
         // each run.
         property string greeting: "random"
 
+        // Greet every terminal as it opens, without `fa` being typed.
+        property bool greetingOnOpen: false
+
         // One of `barStyles`.
         property string barStyle: "grouped"
 
@@ -633,7 +639,7 @@ Singleton {
         // One of `chipHovers`.
         property string chipHover: "widen"
 
-        property int launcherResults: 9
+        property int launcherResults: 8
 
         // Order with an empty query: `recent` ranks by launch count with
         // decay; otherwise alphabetical.
@@ -660,7 +666,7 @@ Singleton {
         property string cameraEffect: "natural"
 
         // The gestures that set off a reaction, by `CameraService.reactions` id.
-        property var cameraReactions: ["thumbsup", "heart", "peace", "thumbsdown", "horns", "ok"]
+        property var cameraReactions: ["thumbsup", "heart", "peace", "thumbsdown", "horns", "ok", "palm"]
 
         // ── CLIPBOARD ───────────────────────────────────────────────
         //
@@ -698,10 +704,11 @@ Singleton {
         // Persisted so silent mode survives a restart.
         property bool doNotDisturb: false
 
-        // Where a change of state is announced: "island" (the island's
-        // readout), "notification" (a notification, with levels such as the
-        // volume staying on the island) or "off".
+        // Where a changed volume or brightness is shown: "island", "edge" (the
+        // side of the screen) or "off".
         property string osdStyle: "island"
+        // The same for every other change; "" until chosen (`OsdService`).
+        property string osdNotices: ""
 
         property bool recorderAudio: false
         // Saved screenshots, recordings and photos: "impasto" names them
@@ -759,6 +766,9 @@ Singleton {
 
         property string fontFamily: "Inter, Cantarell, SF Pro Text, sans-serif"
         property string fontMono: "JetBrainsMono Nerd Font Mono, monospace"
+
+        // The application icons: a directory of an icon theme.
+        property string iconTheme: "Colloid-Dark"
 
         property int notificationTimeout: 5000
 
@@ -849,15 +859,14 @@ Singleton {
         // `ControlsService.doors`; read only as that row's default.
         property var centreButtons: null
 
-        // The top row's buttons: `{ left, right }`, session action and door
-        // ids, read as one list, left first. Null is the session's actions
-        // and the doors above.
+        // The top row: `{ left, right, pieces }`, two lists of ids from
+        // `ControlsService.topCatalogue`. Without `pieces` it is from when the
+        // row was only buttons. Null is the default.
         property var centreTop: null
 
-        // The grid's columns and rows; 0 is the default the default layout
-        // fills.
+        // The grid's columns; 0 is what the default layout fills. Its rows
+        // are the blocks'.
         property int centreColumns: 0
-        property int centreRows: 0
 
         // The blocks on the control centre's grid, one row each:
         //
@@ -962,6 +971,12 @@ Singleton {
 
         // GitHub user for the contributions widget; empty draws nothing.
         property string githubUser: ""
+
+        // Where Claude Code and Codex keep their files; `~` is understood.
+        // Empty follows CLAUDE_CONFIG_DIR and CODEX_HOME, then ~/.claude and
+        // ~/.codex.
+        property string claudeFolder: ""
+        property string codexFolder: ""
 
         // The markets widget's pairs, BASE/QUOTE or a coin alone (in US
         // dollars), separated by commas.

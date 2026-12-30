@@ -42,18 +42,6 @@ Singleton {
     // shell restart and is unaffected by changing the setting mid-take.
     property string shape: "screen"
 
-    // Whether system audio is recorded; also the take's own value.
-    property bool sound: false
-
-    // Bytes on disk; polled only while the detail is open.
-    property real size: 0
-
-    // The current file, or the last one written.
-    property string path: ""
-
-    readonly property string name: root.path === ""
-        ? "" : String(root.path).split("/").pop()
-
     // Shared by the module card, the control centre tile and the settings.
     readonly property var shapeNames: ({
         screen: "The screen",
@@ -91,10 +79,12 @@ Singleton {
 
     readonly property int recentShown: Math.min(4, root.takes.count)
 
-    // The recent takes, at least one row for the empty one, and the folder.
-    readonly property int panelWidth: 440
-    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(Math.max(1, root.recentShown) + 1)
+    // The recent takes, at least one row for the empty one, and the folder
+    // on its own.
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelHeight: Theme.detailBase + Theme.detailGap
+        + Theme.detailRows(Math.max(1, root.recentShown), Theme.rowTall)
+        + Theme.panelGap + Theme.rowHeight
 
     function openTake(index: int): void {
         Qt.openUrlExternally(root.takes.get(index, "fileUrl"))
@@ -185,11 +175,16 @@ Singleton {
             root.startAt("screen", "")
     }
 
-    // File size; the detail calls this only while it is on screen.
-    function measure(): void {
-        if (!root.recording || root.ask.running || root.action.running)
-            return
-        root.ask.running = true
+    // An encoder that dies on its own, a screen unplugged or a full disk,
+    // tells nobody, so a running take is asked after.
+    readonly property Timer watch: Timer {
+        interval: 5000
+        repeat: true
+        running: root.recording
+        onTriggered: {
+            if (!root.action.running)
+                root.ask.running = true
+        }
     }
 
     function ingest(text: string): void {
@@ -208,14 +203,8 @@ Singleton {
 
         const was = root.recording
         root.recording = report.recording === true
-        if (report.path)
-            root.path = report.path
         if (report.shape)
             root.shape = report.shape
-        if (report.audio !== undefined)
-            root.sound = report.audio === true
-        if (report.size !== undefined)
-            root.size = report.size
 
         if (root.recording) {
             // `started` comes back from a status of something already
@@ -227,11 +216,10 @@ Singleton {
             return
         }
 
-        // A stop reports what it wrote; a status with nothing running says
-        // nothing. The OSD shows the length, since the file name does not
-        // fit its 260 px; the name is on the module's card.
-        if (was && report.seconds !== undefined) {
-            root.seconds = report.seconds
+        // A stop reports what it wrote; a take that ended on its own keeps
+        // the last second counted.
+        if (was) {
+            root.seconds = report.seconds ?? root.seconds
             OsdService.requested("󰕧", Tr.t("Recorded %1").arg(root.display), -1)
         }
     }

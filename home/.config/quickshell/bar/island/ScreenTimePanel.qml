@@ -18,9 +18,9 @@ import "../../theme"
 import "../../services"
 import "../../components"
 
-// The total and how it compares, a chart of when, the day as a ribbon of
-// sessions or the week as a grid of hours, and what took the time. A bar of
-// the week or the month opens that day.
+// The time and how it compares over a chart of when, and beside it what took
+// it, whose bars wear the shade their group has in the chart. A bar of the
+// week or the month opens that day.
 ColumnLayout {
     id: root
 
@@ -36,27 +36,27 @@ ColumnLayout {
     // Apps or groups in the list on the right.
     property bool byGroup: false
 
-    spacing: 14
+    spacing: Theme.panelGap
 
-    Component.onCompleted: ScreenTimeService.subscribe()
+    Component.onCompleted: {
+        ScreenTimeService.subscribe()
+        root.forceActiveFocus()
+    }
     Component.onDestruction: ScreenTimeService.release()
 
-    Keys.onLeftPressed: ScreenTimeService.step(-1)
+    Keys.onLeftPressed: if (ScreenTimeService.canGoBack) ScreenTimeService.step(-1)
     Keys.onRightPressed: if (ScreenTimeService.canGoForward) ScreenTimeService.step(1)
-
-    component Caps: Text {
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLabel
-        font.weight: Font.DemiBold
-        font.letterSpacing: 0.8
-        font.capitalization: Font.AllUppercase
-        color: Theme.textMuted
-    }
 
     component Muted: Text {
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel
+        font.features: ({ "tnum": 1 })
         color: Theme.textMuted
+    }
+
+    // A group's shade, off the accent that reads on black.
+    function shade(rank: int): color {
+        return Theme.rankColorIn(rank, Theme.accentInk, Theme.text)
     }
 
     // ── WORDS ───────────────────────────────────────────────────────────────
@@ -93,23 +93,14 @@ ColumnLayout {
     readonly property string comparison: {
         if (!root.report)
             return ""
-        if (root.daily) {
-            const base = root.report.baseline
-            if (base <= 0)
-                return ""
-            const gap = root.report.total - base
-            if (Math.abs(gap) < 60)
-                return Tr.t("About your daily average")
-            return `${ScreenTimeService.duration(Math.abs(gap))} `
-                + Tr.t(gap > 0 ? "more than your daily average" : "less than your daily average")
-        }
+        if (root.daily)
+            return ScreenTimeService.against(root.report.total, root.report.baseline)
         const before = root.report.previousAverage
-        const total = `${ScreenTimeService.duration(root.report.total)} ${Tr.t("in total")}`
         if (before <= 0)
-            return total
+            return ""
         const change = Math.round((root.report.average - before) / before * 100)
         const last = Tr.t(root.view === "week" ? "than last week" : "than last month")
-        return `${Math.abs(change)}% ${Tr.t(change >= 0 ? "more" : "less")} ${last} · ${total}`
+        return `${Math.abs(change)}% ${Tr.t(change >= 0 ? "more" : "less")} ${last}`
     }
 
     readonly property bool rising: root.report
@@ -119,74 +110,51 @@ ColumnLayout {
 
     // ── HEAD ────────────────────────────────────────────────────────────────
 
-    RowLayout {
+    Rise {
+        order: 0
+        implicitWidth: 0
+        implicitHeight: 0
+        Layout.topMargin: Theme.panelTop - Theme.panelPadding
         Layout.fillWidth: true
-        spacing: 10
+        Layout.preferredHeight: Theme.panelHeader
 
-        ColumnLayout {
-            spacing: 2
-
-            Caps {
-                text: root.daily ? root.periodName
-                    : `${root.periodName} · ${Tr.t("Daily average")}`
-            }
+        RowLayout {
+            anchors.fill: parent
+            spacing: Theme.panelGap
 
             Text {
-                text: root.report
-                    ? ScreenTimeService.duration(root.daily ? root.report.total : root.report.average)
-                    : " "
+                Layout.leftMargin: 6
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: root.periodName.charAt(0).toUpperCase() + root.periodName.slice(1)
                 font.family: Theme.fontDisplay
-                font.pixelSize: 38
-                font.weight: Font.Bold
+                font.pixelSize: Theme.fontSizeTitle
+                font.weight: Font.DemiBold
                 color: Theme.text
             }
 
-            RowLayout {
-                spacing: 6
-                visible: root.comparison !== ""
-
-                Text {
-                    visible: !root.daily || (root.report?.baseline ?? 0) > 0
-                    text: root.rising ? "↑" : "↓"
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-
-                Muted {
-                    text: root.comparison
-                    font.pixelSize: Theme.fontSizeSmall
-                }
+            SegmentedControl {
+                onCard: false
+                options: [
+                    { id: "day", label: Tr.t("Day") },
+                    { id: "week", label: Tr.t("Week") },
+                    { id: "month", label: Tr.t("Month") }
+                ]
+                current: root.view
+                onSelected: id => ScreenTimeService.show(id, ScreenTimeService.date)
             }
-        }
 
-        Item { Layout.fillWidth: true }
+            RoundButton {
+                icon: "left"
+                available: ScreenTimeService.canGoBack
+                onClicked: ScreenTimeService.step(-1)
+            }
 
-        SegmentedControl {
-            Layout.alignment: Qt.AlignTop
-            options: [
-                { id: "day", label: Tr.t("Day") },
-                { id: "week", label: Tr.t("Week") },
-                { id: "month", label: Tr.t("Month") }
-            ]
-            current: root.view
-            onSelected: id => ScreenTimeService.show(id, ScreenTimeService.date)
-        }
-
-        IconButton {
-            Layout.alignment: Qt.AlignTop
-            icon: "󰅁"
-            enabled: ScreenTimeService.canGoBack
-            opacity: enabled ? 1 : 0.3
-            onClicked: ScreenTimeService.step(-1)
-        }
-
-        IconButton {
-            Layout.alignment: Qt.AlignTop
-            Layout.leftMargin: -6
-            icon: "󰅂"
-            enabled: ScreenTimeService.canGoForward
-            opacity: enabled ? 1 : 0.3
-            onClicked: ScreenTimeService.step(1)
+            RoundButton {
+                icon: "right"
+                available: ScreenTimeService.canGoForward
+                onClicked: ScreenTimeService.step(1)
+            }
         }
     }
 
@@ -195,225 +163,258 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        spacing: 14
+        spacing: Theme.panelGap
 
-        Card {
+        Rise {
+            order: 1
+            implicitWidth: 0
+            implicitHeight: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            padding: 18
 
-            ColumnLayout {
+            Card {
                 anchors.fill: parent
-                spacing: 12
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 14
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: !ScreenTimeService.empty
+                    spacing: 10
 
-                    Repeater {
-                        model: ScreenTimeService.ranked
+                    // The figure, what it is measured against, and the time
+                    // under the pointer.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
 
-                        Row {
-                            id: key
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
 
-                            required property string modelData
-                            required property int index
+                            Text {
+                                id: figure
 
-                            spacing: 6
-
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 8
-                                height: 8
-                                radius: 4
-                                color: Theme.rankColor(key.index)
+                                text: root.report
+                                    ? ScreenTimeService.duration(root.daily ? root.report.total : root.report.average)
+                                    : " "
+                                font.family: Theme.fontDisplay
+                                font.pixelSize: Theme.fontSizeFigure
+                                font.weight: Font.DemiBold
+                                font.features: ({ "tnum": 1 })
+                                color: Theme.text
                             }
 
                             Muted {
-                                text: Tr.t(ScreenTimeService.categoryNames[key.modelData])
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignBaseline
+                                text: root.daily ? "" : Tr.t("a day")
+                                font.pixelSize: Theme.fontSizeRegular
+                            }
+
+                            Muted {
+                                Layout.alignment: Qt.AlignBaseline
+                                text: root.readout
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.text
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            visible: root.comparison !== ""
+
+                            Icon {
+                                name: root.rising ? "arrowup" : "arrowdown"
+                                size: Theme.iconSmall
+                                color: Theme.textMuted
+                            }
+
+                            Muted {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: root.comparison
+                                font.pixelSize: Theme.fontSizeSmall
                             }
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Chart {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.topMargin: 4
+                    }
+
+                    Row {
+                        Layout.topMargin: 4
+                        spacing: 24
+
+                        Fact {
+                            name: Tr.t(root.daily ? "First use" : "Total")
+                            value: !root.report ? "—"
+                                : !root.daily ? ScreenTimeService.duration(root.report.total)
+                                : root.report.first > 0 ? ScreenTimeService.clock(root.report.first) : "—"
+                        }
+
+                        Fact {
+                            name: Tr.t("Unlocks")
+                            value: root.report ? String(root.report.unlocks) : "—"
+                        }
+
+                        Fact {
+                            name: Tr.t("Notifications")
+                            value: root.report ? String(root.report.notifications) : "—"
+                        }
+                    }
+                }
+
+                Column {
+                    anchors.centerIn: parent
+                    visible: ScreenTimeService.empty
+                    width: parent.width * 0.8
+                    spacing: 12
+
+                    Icon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: "hourglass"
+                        size: Theme.iconHuge
+                        color: Theme.textFaint
+                    }
 
                     Muted {
-                        text: root.readout
-                        color: Theme.text
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: Tr.t("Screen time counts from now on, while the session is in use. Come back in a while.")
+                        font.pixelSize: Theme.fontSizeRegular
                     }
                 }
-
-                Chart {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                }
-
-                Ribbon {
-                    Layout.fillWidth: true
-                    visible: root.daily
-                }
-
-                Heat {
-                    Layout.fillWidth: true
-                    visible: !root.daily
-                }
-            }
-
-            Muted {
-                anchors.centerIn: parent
-                visible: ScreenTimeService.empty
-                width: parent.width * 0.7
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                text: Tr.t("Screen time counts from now on, while the session is in use. Come back in a while.")
-                font.pixelSize: Theme.fontSizeRegular
             }
         }
 
-        Card {
-            Layout.preferredWidth: 300
+        // ── MOST USED ───────────────────────────────────────────────────────
+
+        Rise {
+            order: 2
+            implicitWidth: 0
+            implicitHeight: 0
+            Layout.preferredWidth: 292
             Layout.fillHeight: true
-            padding: 18
 
-            ColumnLayout {
+            Item {
+                id: most
+
+                readonly property var entries: root.byGroup ? ScreenTimeService.categories : ScreenTimeService.apps
+
                 anchors.fill: parent
-                spacing: 13
 
-                RowLayout {
-                    Layout.fillWidth: true
+                SegmentedControl {
+                    width: parent.width
+                    stretch: true
+                    onCard: false
+                    options: [
+                        { id: "apps", label: Tr.t("Apps") },
+                        { id: "groups", label: Tr.t("Groups") }
+                    ]
+                    current: root.byGroup ? "groups" : "apps"
+                    onSelected: id => root.byGroup = id === "groups"
+                }
 
-                    Caps { text: Tr.t("Most used") }
+                // The rows share the height; what a short list cannot fill
+                // without gaping is ground of the same list.
+                Column {
+                    id: used
 
-                    Item { Layout.fillWidth: true }
+                    readonly property int count: Math.min(ScreenTimeService.listed, most.entries.length)
+                    readonly property real room: most.height - y
+                    readonly property real rowHeight: Math.min(1.6 * Theme.rowHeight,
+                        (used.room - (used.count - 1) * Theme.joinGap) / Math.max(1, used.count))
+                    readonly property real spare: used.room - used.count * (used.rowHeight + Theme.joinGap)
+
+                    y: Theme.segmentHeight + Theme.panelGap
+                    width: parent.width
+                    spacing: Theme.joinGap
 
                     Repeater {
-                        model: [false, true]
+                        model: most.entries.slice(0, ScreenTimeService.listed)
 
-                        Caps {
-                            id: choice
+                        UsageRow {
+                            required property var modelData
+                            required property int index
 
-                            required property bool modelData
-
-                            text: Tr.t(choice.modelData ? "Groups" : "Apps")
-                            color: root.byGroup === choice.modelData ? Theme.text : Theme.textMuted
-
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -4
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.byGroup = choice.modelData
-                            }
+                            width: parent.width
+                            height: used.rowHeight
+                            entry: modelData
+                            group: root.byGroup
+                            first: index === 0
+                            last: index === used.count - 1 && used.spare <= 0
+                            maximum: most.entries[0]?.seconds ?? 1
                         }
                     }
-                }
 
-                Repeater {
-                    model: (root.byGroup ? ScreenTimeService.categories : ScreenTimeService.apps).slice(0, 7)
-
-                    UsageRow {
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        entry: modelData
-                        group: root.byGroup
-                        maximum: (root.byGroup ? ScreenTimeService.categories : ScreenTimeService.apps)[0]?.seconds ?? 1
+                    Rectangle {
+                        visible: used.spare > 0
+                        width: parent.width
+                        height: Math.max(0, used.spare)
+                        topLeftRadius: used.count === 0 ? Theme.radiusMedium : Theme.radiusJoin
+                        topRightRadius: topLeftRadius
+                        bottomLeftRadius: Theme.radiusMedium
+                        bottomRightRadius: Theme.radiusMedium
+                        color: Theme.surfaceIn(QsWindow.window)
                     }
                 }
-
-                Item { Layout.fillHeight: true }
             }
         }
     }
 
-    // ── FACTS ───────────────────────────────────────────────────────────────
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 36
-
-        Fact {
-            visible: root.daily
-            caps: Tr.t("First use")
-            value: root.report && root.report.days[0].first > 0
-                ? ScreenTimeService.clock(root.report.days[0].first) : "—"
-        }
-
-        Fact {
-            visible: !root.daily
-            caps: Tr.t("Total")
-            value: root.report ? ScreenTimeService.duration(root.report.total) : "—"
-        }
-
-        Fact {
-            caps: Tr.t("Unlocks")
-            value: root.report ? String(root.report.unlocks) : "—"
-        }
-
-        Fact {
-            readonly property var loudest: {
-                const counts = root.report ? root.report.notifications : ({})
-                const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a])
-                return names.length > 0 ? { name: names[0], count: counts[names[0]] } : null
-            }
-            caps: Tr.t("Notifications")
-            value: root.report ? String(Object.values(root.report.notifications).reduce((a, b) => a + b, 0)) : "—"
-            note: loudest ? `${loudest.count} ${Tr.t("from")} ${loudest.name}` : ""
-        }
-
-        Fact {
-            readonly property var longest: root.report ? root.report.longest : null
-            caps: Tr.t("Longest session")
-            value: longest ? ScreenTimeService.duration(longest.seconds) : "—"
-            note: longest
-                ? (ScreenTimeService.lookup[longest.class]?.name ?? Tr.t("Desktop"))
-                    + (root.daily ? ` · ${ScreenTimeService.clock(longest.start)}` : "")
-                : ""
-        }
-
-        Item { Layout.fillWidth: true }
-    }
-
-    component Fact: ColumnLayout {
+    // A figure under the chart: its name, and the number.
+    component Fact: Row {
         id: fact
 
-        property string caps: ""
+        property string name: ""
         property string value: ""
-        property string note: ""
 
-        spacing: 2
+        spacing: 6
 
-        Caps { text: fact.caps }
-
-        Text {
-            text: fact.value
-            font.family: Theme.fontDisplay
-            font.pixelSize: 20
-            font.weight: Font.DemiBold
-            color: Theme.text
+        Muted {
+            text: fact.name
+            font.pixelSize: Theme.fontSizeSmall
         }
 
         Muted {
-            text: fact.note === "" ? " " : fact.note
+            text: fact.value
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+            color: Theme.text
         }
     }
 
     // One application or group: what it is, a bar against the first, the time.
-    component UsageRow: RowLayout {
+    component UsageRow: Rectangle {
         id: usage
 
         property var entry: ({})
         property bool group: false
         property real maximum: 1
+        property bool first: false
+        property bool last: false
 
         readonly property int rank: usage.group
             ? ScreenTimeService.ranked.indexOf(usage.entry.id)
             : ScreenTimeService.ranked.indexOf(usage.entry.category)
 
-        spacing: 10
+        topLeftRadius: usage.first ? Theme.radiusMedium : Theme.radiusJoin
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: usage.last ? Theme.radiusMedium : Theme.radiusJoin
+        bottomRightRadius: bottomLeftRadius
+        color: Theme.surfaceIn(QsWindow.window)
 
         Item {
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
+            id: badge
+
+            x: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: 26
+            height: 26
 
             Image {
                 id: icon
@@ -422,15 +423,17 @@ ColumnLayout {
                 visible: !usage.group && status === Image.Ready
                 source: !usage.group && (usage.entry.icon ?? "") !== ""
                     ? Theme.appIcon(usage.entry.icon) : ""
-                sourceSize: Qt.size(44, 44)
+                sourceSize: Qt.size(52, 52)
                 asynchronous: true
             }
 
             Rectangle {
-                anchors.fill: parent
+                anchors.centerIn: parent
+                width: usage.group ? 12 : parent.width
+                height: width
                 visible: !icon.visible
-                radius: Theme.radiusSmall
-                color: usage.group ? Theme.rankColor(usage.rank) : Theme.islandSurfaceHover
+                radius: usage.group ? width / 2 : Theme.radiusCap
+                color: usage.group ? root.shade(usage.rank) : Theme.surfaceHoverIn(QsWindow.window)
 
                 Text {
                     anchors.centerIn: parent
@@ -444,45 +447,47 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
+        Text {
+            anchors.left: badge.right
+            anchors.leftMargin: 12
+            anchors.right: time.left
+            anchors.rightMargin: 10
+            y: parent.height / 2 - height + 1
+            elide: Text.ElideRight
+            text: usage.group ? Tr.t(usage.entry.name) : usage.entry.name
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeRegular
+            font.weight: Font.Medium
+            color: Theme.text
+        }
 
-            RowLayout {
-                Layout.fillWidth: true
+        Muted {
+            id: time
 
-                Text {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: usage.group ? Tr.t(usage.entry.name) : usage.entry.name
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall + 1
-                    font.weight: Font.Medium
-                    color: Theme.text
-                }
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.rowPadding
+            y: parent.height / 2 - height + 1
+            text: ScreenTimeService.duration(usage.entry.seconds)
+            font.pixelSize: Theme.fontSizeSmall
+        }
 
-                Text {
-                    text: ScreenTimeService.duration(usage.entry.seconds)
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-            }
+        Item {
+            anchors.left: badge.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.rowPadding
+            y: parent.height / 2 + 8
+            height: 4
 
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 4
+            Rectangle {
+                property real share: usage.entry.seconds / Math.max(1, usage.maximum)
 
-                Rectangle {
-                    width: Math.max(4, parent.width * usage.entry.seconds / Math.max(1, usage.maximum))
-                    height: parent.height
-                    radius: 2
-                    color: Theme.rankColor(usage.rank)
+                width: Math.max(height, parent.width * share)
+                height: parent.height
+                radius: 2
+                color: root.shade(usage.rank)
 
-                    Behavior on width {
-                        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-                    }
-                }
+                Behavior on share { Fade {} }
             }
         }
     }
@@ -529,7 +534,7 @@ ColumnLayout {
         }
 
         function describe(index: int): string {
-            if (index < 0 || !root.report)
+            if (index < 0 || index >= chart.count || !root.report)
                 return ""
             const seconds = chart.stacks[index].reduce((a, b) => a + b, 0)
             const when = root.daily
@@ -538,13 +543,17 @@ ColumnLayout {
             return `${when} · ${ScreenTimeService.duration(seconds)}`
         }
 
-        onHoveredChanged: root.readout = chart.describe(chart.hovered)
+        Binding {
+            target: root
+            property: "readout"
+            value: chart.describe(chart.hovered)
+        }
 
         Item {
             id: plot
 
             anchors.fill: parent
-            anchors.bottomMargin: 18
+            anchors.bottomMargin: 20
 
             Repeater {
                 model: chart.count
@@ -554,19 +563,19 @@ ColumnLayout {
 
                     required property int index
 
-                    readonly property var parts: chart.stacks[bar.index]
+                    readonly property var parts: chart.stacks[bar.index] ?? []
 
                     x: bar.index * chart.slot
                     width: chart.slot - chart.gap
                     height: plot.height
                     opacity: chart.hovered < 0 || chart.hovered === bar.index ? 1 : 0.6
 
-                    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                    Behavior on opacity { Fade { duration: Theme.durationFast } }
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Math.min(4, width / 2)
-                        color: Theme.islandSurfaceHover
+                        radius: Math.min(Theme.radiusJoin, width / 2)
+                        color: Theme.surfaceHoverIn(QsWindow.window)
                         opacity: 0.6
                     }
 
@@ -582,14 +591,13 @@ ColumnLayout {
                                 required property int index
 
                                 readonly property int rank: bar.parts.length - 1 - index
+                                property real share: Math.min(1, (bar.parts[rank] ?? 0) / chart.ceiling)
 
                                 width: bar.width
-                                height: Math.round(plot.height * Math.min(1, bar.parts[rank] / chart.ceiling))
-                                color: Theme.rankColor(rank < ScreenTimeService.shades ? rank : -1)
+                                height: Math.round(plot.height * share)
+                                color: root.shade(rank < ScreenTimeService.shades ? rank : -1)
 
-                                Behavior on height {
-                                    NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-                                }
+                                Behavior on share { Fade {} }
                             }
                         }
                     }
@@ -603,8 +611,11 @@ ColumnLayout {
                         onEntered: chart.hovered = bar.index
                         onExited: if (chart.hovered === bar.index) chart.hovered = -1
                         onClicked: {
-                            if (!root.daily)
-                                ScreenTimeService.show("day", chart.bucketDay(bar.index))
+                            if (root.daily)
+                                return
+                            // The bars move under a still pointer.
+                            chart.hovered = -1
+                            ScreenTimeService.show("day", chart.bucketDay(bar.index))
                         }
                     }
                 }
@@ -619,7 +630,7 @@ ColumnLayout {
                 visible: chart.average > 0
 
                 ShapePath {
-                    strokeColor: Theme.text
+                    strokeColor: Theme.textMuted
                     strokeWidth: 1
                     strokeStyle: ShapePath.DashLine
                     dashPattern: [3, 3]
@@ -629,14 +640,6 @@ ColumnLayout {
 
                     PathLine { x: plot.width; y: line.level }
                 }
-            }
-
-            Muted {
-                visible: line.visible
-                x: plot.width - width
-                y: line.level - height - 2
-                text: Tr.t("avg")
-                font.pixelSize: 9
             }
         }
 
@@ -649,159 +652,6 @@ ColumnLayout {
                 y: chart.height - height
                 x: index * chart.slot + (chart.slot - chart.gap - width) / 2
                 text: chart.label(index)
-                font.pixelSize: 9
-            }
-        }
-    }
-
-    // ── RIBBON ──────────────────────────────────────────────────────────────
-
-    // The day's sessions in order, across the hours the machine was used.
-    component Ribbon: ColumnLayout {
-        id: ribbon
-
-        readonly property var sessions: root.report && root.daily ? root.report.sessions : []
-        readonly property real from: {
-            if (ribbon.sessions.length === 0)
-                return 0
-            const start = new Date(ribbon.sessions[0][0] * 1000)
-            start.setMinutes(0, 0, 0)
-            return start.getTime() / 1000
-        }
-        readonly property real to: {
-            if (ribbon.sessions.length === 0)
-                return 1
-            const last = ribbon.sessions[ribbon.sessions.length - 1][1]
-            return Math.max(ribbon.from + 6 * 3600, Math.ceil(last / 3600) * 3600)
-        }
-
-        property int hovered: -1
-
-        spacing: 6
-
-        onHoveredChanged: {
-            const session = ribbon.sessions[ribbon.hovered]
-            root.readout = session
-                ? `${ScreenTimeService.lookup[session[2]]?.name ?? Tr.t("Desktop")} · `
-                    + `${ScreenTimeService.clock(session[0])}–${ScreenTimeService.clock(session[1])}`
-                : ""
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-
-            Caps { text: Tr.t("Sessions") }
-
-            Item { Layout.fillWidth: true }
-
-            Muted {
-                visible: ribbon.sessions.length > 0
-                text: `${ScreenTimeService.clock(ribbon.from)} – ${ScreenTimeService.clock(ribbon.to)}`
-                font.pixelSize: 9
-            }
-        }
-
-        Item {
-            id: track
-
-            Layout.fillWidth: true
-            Layout.preferredHeight: 14
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: Theme.islandSurfaceHover
-                opacity: 0.6
-            }
-
-            Repeater {
-                model: ribbon.sessions
-
-                Rectangle {
-                    id: piece
-
-                    required property var modelData
-                    required property int index
-
-                    readonly property real span: ribbon.to - ribbon.from
-
-                    x: track.width * (piece.modelData[0] - ribbon.from) / piece.span
-                    width: Math.max(2, track.width * (piece.modelData[1] - piece.modelData[0]) / piece.span - 1)
-                    height: track.height
-                    radius: 2
-                    color: Theme.rankColor(ScreenTimeService.rankOf(piece.modelData[2]))
-                    opacity: ribbon.hovered < 0 || ribbon.hovered === piece.index ? 1 : 0.6
-
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: ribbon.hovered = piece.index
-                        onExited: if (ribbon.hovered === piece.index) ribbon.hovered = -1
-                    }
-                }
-            }
-        }
-    }
-
-    // ── HEAT ────────────────────────────────────────────────────────────────
-
-    // Weekday by hour: when in the week the time goes.
-    component Heat: ColumnLayout {
-        id: heat
-
-        readonly property var rows: root.report && !root.daily ? (root.report.heat ?? []) : []
-        readonly property real most: {
-            let found = 1
-            for (const row of heat.rows)
-                for (const value of row)
-                    found = Math.max(found, value)
-            return found
-        }
-
-        spacing: 6
-
-        Caps { text: Tr.t("When") }
-
-        Repeater {
-            model: heat.rows.length
-
-            RowLayout {
-                id: line
-
-                required property int index
-
-                Layout.fillWidth: true
-                spacing: 6
-
-                Muted {
-                    Layout.preferredWidth: 14
-                    // Monday first: 5 January 1970 was one.
-                    text: Tr.initial(new Date(1970, 0, 5 + line.index))
-                    font.pixelSize: 8
-                }
-
-                Row {
-                    id: cells
-
-                    Layout.fillWidth: true
-                    spacing: 3
-
-                    Repeater {
-                        model: 24
-
-                        Rectangle {
-                            required property int index
-
-                            readonly property real level: heat.rows[line.index][index] / heat.most
-
-                            width: Math.max(1, (cells.width - 23 * cells.spacing) / 24)
-                            height: 7
-                            radius: 2
-                            color: level <= 0 ? Theme.islandSurfaceHover
-                                : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.15 + 0.85 * level)
-                        }
-                    }
-                }
             }
         }
     }

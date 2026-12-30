@@ -7,6 +7,8 @@
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -19,7 +21,7 @@ import "../../components"
 // Application launcher. The first character picks the mode: arithmetic, open
 // windows, a countdown, the clipboard history, emoji, or the shell's own
 // actions.
-ColumnLayout {
+Item {
     id: root
 
     // The query lives in the service: with `launcherFits` on, the panel's
@@ -30,6 +32,7 @@ ColumnLayout {
     // Emoji are a grid of glyphs; every other mode is a list of rows.
     readonly property bool grid: root.mode.id === "emoji"
     readonly property var view: root.grid ? emojiGrid : resultList
+    readonly property alias searchField: field.input
 
     // Loaded here rather than from the search, which runs inside a binding.
     onModeChanged: {
@@ -38,34 +41,36 @@ ColumnLayout {
     }
 
     signal closed()
+
+    PointerGate { id: pointer }
     // `>` lists panels as rows; picking one hands the island over.
     signal panelRequested(string panel)
     signal settingsRequested()
 
-    spacing: LauncherService.gap
-
-    // Created on open, so this is where the field takes focus; otherwise the
+    // Seen, so this is where the field takes focus; otherwise the
     // window is focusable but nothing inside receives keys.
     //
     // The window list and the application index are refreshed here too. The
     // index is otherwise built once, when `LauncherService` is first touched,
     // and would miss anything installed since. Refreshing on open is cheaper
     // than watching the XDG directories; the new list lands about 50 ms later.
-    Component.onCompleted: {
-        searchField.forceActiveFocus()
-        HyprlandService.loadClients()
-        LauncherService.refresh()
-        EmojiService.fresh = false
-        if (root.mode.id === "emoji")
-            EmojiService.load()
-    }
-
-    // Cleared on the way out, not on the way in: the island is sized from the
-    // query a frame before this panel is built, so clearing it on open would
+    //
+    // The query is cleared on the way out, not on the way in: the island is sized from the
+    // query a frame before this panel shows, so clearing it on open would
     // size the island for the last search and then resize it.
-    Component.onDestruction: {
-        LauncherService.query = ""
-        EmojiService.group = ""
+    Presence {
+        onBegan: {
+            root.searchField.forceActiveFocus()
+            HyprlandService.loadClients()
+            LauncherService.refresh()
+            EmojiService.fresh = false
+            if (root.mode.id === "emoji")
+                EmojiService.load()
+        }
+        onEnded: {
+            LauncherService.query = ""
+            EmojiService.group = ""
+        }
     }
 
     // The list wraps around at both ends. The grid stops at its edges, since
@@ -90,9 +95,8 @@ ColumnLayout {
         switch (kind) {
         case "calculation": return Theme.green
         case "action": return Theme.yellow
-        case "timer": return Theme.blue
-        case "window": return Theme.blue
-        default: return Theme.accent
+        case "timer": return Theme.indicatorTimer
+        default: return Theme.accentInk
         }
     }
 
@@ -111,7 +115,7 @@ ColumnLayout {
         }
         if (entry.kind === "mode") {
             LauncherService.query = entry.sigil
-            searchField.forceActiveFocus()
+            root.searchField.forceActiveFocus()
             return
         }
         LauncherService.activate(entry)
@@ -130,6 +134,9 @@ ColumnLayout {
         root.run(entry)
     }
 
+    // The row to stay on when the list next changes, instead of the first.
+    property int kept: -1
+
     // Only clipboard entries can be forgotten: they are recorded without being
     // chosen, so a mistake needs a way out. The panel stays open, since
     // deleting usually means deleting several.
@@ -137,299 +144,381 @@ ColumnLayout {
         if (root.mode.id !== "clipboard")
             return
         const entry = root.results[root.view.currentIndex]
-        if (entry)
-            ClipboardService.forget(entry.id)
+        if (!entry)
+            return
+        root.kept = root.view.currentIndex
+        ClipboardService.forget(entry.id)
     }
 
-    // ── FIELD ───────────────────────────────────────────────────────────────
+    // ── KEYS ────────────────────────────────────────────────────────────────
     //
-    // Text on the panel's own black with a rule underneath, not a bordered
-    // box: the field always has focus, so a focus ring would never turn off.
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.preferredHeight: LauncherService.fieldHeight
+    // Escape is handled by the island for every panel.
+
+    function press(event: var): void {
+        const lone = delta => {
+            root.move(delta)
+            event.accepted = true
+        }
+        switch (event.key) {
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            root.confirm(root.results[root.view.currentIndex], event.modifiers)
+            event.accepted = true
+            break
+        case Qt.Key_Up: lone(root.grid ? -LauncherService.emojiColumns : -1); break
+        case Qt.Key_Down: lone(root.grid ? LauncherService.emojiColumns : 1); break
+        // In the grid the arrows move along a line; the field is a search
+        // term, rarely edited in the middle.
+        case Qt.Key_Left: if (root.grid) lone(-1); break
+        case Qt.Key_Right: if (root.grid) lone(1); break
+        // Tab steps through the emoji groups; elsewhere it does nothing.
+        case Qt.Key_Tab:
+        case Qt.Key_Backtab:
+            if (root.grid)
+                EmojiService.stepGroup(event.key === Qt.Key_Tab ? 1 : -1)
+            event.accepted = true
+            break
+        // Shift+Delete: plain Delete edits the text, and this cannot be undone.
+        case Qt.Key_Delete:
+            if (event.modifiers & Qt.ShiftModifier) {
+                root.forgetSelected()
+                event.accepted = true
+            }
+            break
+        }
+    }
+
+    // The query can be set from outside (a key that opens the launcher in a
+    // mode). Typing breaks the `text` binding, so it is resynced here, or the
+    // field would show a stale query.
+    Connections {
+        target: LauncherService
+
+        function onQueryChanged(): void {
+            if (field.text !== LauncherService.query)
+                field.text = LauncherService.query
+        }
+    }
+
+    // Rows by what they are, so a row that stays through a keystroke slides to
+    // its new place instead of being drawn again.
+    readonly property var keyed: root.grid ? []
+        : root.results.map(entry => Object.assign({ key: `${entry.kind}:${entry.id}` }, entry))
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: Theme.panelTop - Theme.panelPadding
         spacing: LauncherService.gap
 
-        // The current mode's glyph rather than a magnifier.
-        Text {
-            text: root.mode.icon
-            font.family: Theme.fontMono
-            font.pixelSize: 17
-            color: Theme.accent
-
-            Behavior on text { enabled: false }
-        }
-
-        TextInput {
-            id: searchField
-
+        // ── FIELD ───────────────────────────────────────────────────────────
+        //
+        // Its icon is the mode's, in the accent once a sigil has changed it.
+        Rise {
+            order: 0
+            implicitWidth: 0
+            implicitHeight: 0
             Layout.fillWidth: true
-            text: LauncherService.query
-            font.family: Theme.fontFamily
-            font.pixelSize: 16
-            color: Theme.text
-            clip: true
-            selectByMouse: true
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.accentText
+            Layout.preferredHeight: LauncherService.fieldHeight
 
-            onTextEdited: LauncherService.query = text
-            Keys.onReturnPressed: event => root.confirm(root.results[root.view.currentIndex], event.modifiers)
-            Keys.onEnterPressed: event => root.confirm(root.results[root.view.currentIndex], event.modifiers)
-            Keys.onUpPressed: root.move(root.grid ? -LauncherService.emojiColumns : -1)
-            Keys.onDownPressed: root.move(root.grid ? LauncherService.emojiColumns : 1)
-            // In the grid the arrows move along a line; the field is a search
-            // term, rarely edited in the middle.
-            Keys.onLeftPressed: event => {
-                event.accepted = root.grid
-                if (root.grid)
-                    root.move(-1)
-            }
-            Keys.onRightPressed: event => {
-                event.accepted = root.grid
-                if (root.grid)
-                    root.move(1)
-            }
-            // Tab steps through the emoji groups; elsewhere it does nothing.
-            Keys.onTabPressed: {
-                if (root.mode.id === "emoji")
-                    EmojiService.stepGroup(1)
-            }
-            Keys.onBacktabPressed: {
-                if (root.mode.id === "emoji")
-                    EmojiService.stepGroup(-1)
-            }
-            // Shift+Delete: plain Delete edits the text, and this cannot be
-            // undone.
-            Keys.onDeletePressed: event => {
-                if (event.modifiers & Qt.ShiftModifier) {
-                    root.forgetSelected()
-                    event.accepted = true
-                } else {
-                    event.accepted = false
-                }
-            }
-            // Escape is handled by the island for every panel.
+            SearchField {
+                id: field
 
-            // The query can be set from outside (a key that opens the launcher
-            // in a mode). Typing breaks the `text` binding, so it is resynced
-            // here, or the field would show a stale query.
-            Connections {
-                target: LauncherService
-
-                function onQueryChanged(): void {
-                    if (searchField.text !== LauncherService.query)
-                        searchField.text = LauncherService.query
-                }
-            }
-
-            // Only while the field is empty; it would draw over a typed sigil.
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Tr.t("Search…")
-                visible: searchField.text === ""
-                color: Theme.textMuted
-                font: searchField.font
-            }
-        }
-
-        // The skin tone every emoji that takes one is shown and copied in.
-        // Its mark is the tone itself, on a raised hand; a click steps it.
-        Text {
-            visible: root.mode.id === "emoji"
-            text: EmojiService.toneMarks[EmojiService.tone]
-            font.family: Theme.fontFamily
-            font.pixelSize: 18
-
-            MouseArea {
                 anchors.fill: parent
-                anchors.margins: -6
-                cursorShape: Qt.PointingHandCursor
-                onClicked: EmojiService.stepTone()
-            }
-        }
-    }
-
-    // ── GROUPS ──────────────────────────────────────────────────────────────
-    //
-    // The emoji mode's nine groups and the recent picks, each marked by an
-    // emoji and nothing else. Tab steps through them.
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.preferredHeight: LauncherService.stripHeight
-        visible: LauncherService.showsStrip
-        spacing: 2
-
-        Repeater {
-            model: EmojiService.groups
-
-            delegate: Rectangle {
-                id: chip
-
-                required property var modelData
-                readonly property bool chosen: EmojiService.group === chip.modelData.id
-
-                Layout.preferredWidth: LauncherService.stripHeight + 2
-                Layout.preferredHeight: LauncherService.stripHeight
-                radius: Theme.radiusSmall
-                color: chip.chosen || chipMouse.containsMouse
-                    ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: chip.modelData.mark
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 16
-                    opacity: chip.chosen ? 1 : 0.6
+                icon: root.mode.icon
+                iconColor: root.mode.prefix === "" ? Theme.textMuted : Theme.accentInk
+                placeholder: Tr.t("Search…")
+                text: LauncherService.query
+                onEdited: text => {
+                    root.kept = -1
+                    LauncherService.query = text
                 }
+                onPressed: event => root.press(event)
 
-                MouseArea {
-                    id: chipMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        EmojiService.group = chip.modelData.id
-                        searchField.forceActiveFocus()
+                // The skin tone every emoji that takes one is shown and copied
+                // in. Its mark is the tone itself, on a raised hand; a click
+                // steps it.
+                Rectangle {
+                    visible: root.mode.id === "emoji"
+                    width: Theme.controlHeight
+                    height: Theme.controlHeight
+                    radius: height / 2
+                    color: tone.containsMouse ? Theme.surfaceRaisedIn(QsWindow.window)
+                        : Theme.surfaceHoverIn(QsWindow.window)
+
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: EmojiService.toneMarks[EmojiService.tone]
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLarge
+                    }
+
+                    MouseArea {
+                        id: tone
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: EmojiService.stepTone()
                     }
                 }
             }
         }
 
-        Item { Layout.fillWidth: true }
-    }
+        // ── GROUPS ──────────────────────────────────────────────────────────
+        //
+        // The emoji mode's nine groups and the recent picks, each marked by an
+        // emoji and nothing else. Tab steps through them.
+        Rise {
+            order: 1
+            implicitWidth: 0
+            implicitHeight: 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: LauncherService.stripHeight
+            visible: LauncherService.showsStrip
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.borderIn(QsWindow.window)
-    }
+            Rectangle {
+                id: strip
 
-    // Explicit empty state. In a sigil mode, usually only the sigil has been
-    // typed so far.
-    Text {
-        Layout.fillWidth: true
-        visible: root.results.length === 0 && LauncherService.query !== ""
-        text: root.mode.empty
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.textMuted
-    }
+                readonly property real cell: (width - 6) / Math.max(1, EmojiService.groups.length)
+                readonly property int chosen: Math.max(0, EmojiService.groups.findIndex(group => group.id === EmojiService.group))
 
-    // ── EMOJI ───────────────────────────────────────────────────────────────
-    //
-    // The glyphs alone, as many to a line as fit; the name is only searched.
-    GridView {
-        id: emojiGrid
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: root.grid
-        clip: true
-        cellWidth: LauncherService.emojiCell
-        cellHeight: LauncherService.emojiCell
-        model: ScriptModel {
-            values: root.grid ? root.results : []
-
-            onValuesChanged: {
-                emojiGrid.currentIndex = 0
-                emojiGrid.positionViewAtBeginning()
-            }
-        }
-        boundsBehavior: Flickable.StopAtBounds
-        currentIndex: 0
-
-        delegate: Rectangle {
-            id: cell
-
-            required property var modelData
-            required property int index
-
-            readonly property bool selected: GridView.view.currentIndex === cell.index
-
-            width: LauncherService.emojiCell
-            height: LauncherService.emojiCell
-            radius: Theme.radiusSmall
-            color: cell.selected ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            Text {
-                anchors.centerIn: parent
-                text: cell.modelData.glyph ?? ""
-                font.family: Theme.fontFamily
-                font.pixelSize: 28
-            }
-
-            MouseArea {
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onPositionChanged: cell.GridView.view.currentIndex = cell.index
-                onClicked: root.run(cell.modelData)
-            }
-        }
-    }
+                radius: height / 2
+                color: Theme.surfaceIn(QsWindow.window)
 
-    Item {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: !root.grid
+                Rectangle {
+                    x: 3 + strip.chosen * strip.cell
+                    y: 3
+                    width: strip.cell
+                    height: parent.height - 6
+                    radius: height / 2
+                    color: Theme.surfaceRaisedIn(QsWindow.window)
 
-        ListView {
-            id: resultList
+                    Behavior on x { Move {} }
+                }
 
-            anchors.fill: parent
-            anchors.rightMargin: letterStrip.visible ? letterStrip.width + 6 : 0
-            clip: true
-            spacing: LauncherService.rowSpacing
-            model: ScriptModel {
-                values: root.grid ? [] : root.results
+                Repeater {
+                    model: EmojiService.groups
 
-                // Back to the top once the rows have landed, not when the list
-                // changes: a row inserted above the selection would shift it.
-                // Something is always selected, so Enter always runs a result.
-                onValuesChanged: {
-                    resultList.currentIndex = 0
-                    resultList.positionViewAtBeginning()
+                    delegate: Item {
+                        id: group
+
+                        required property var modelData
+                        required property int index
+
+                        x: 3 + group.index * strip.cell
+                        width: strip.cell
+                        height: strip.height
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: group.modelData.mark
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeLarge
+                            opacity: strip.chosen === group.index || groupMouse.containsMouse ? 1 : 0.6
+
+                            Behavior on opacity { Fade {} }
+                        }
+
+                        MouseArea {
+                            id: groupMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                EmojiService.group = group.modelData.id
+                                root.searchField.forceActiveFocus()
+                            }
+                        }
+                    }
                 }
             }
-            boundsBehavior: Flickable.StopAtBounds
-            // The delegate paints the selection itself; no separate highlight.
-            currentIndex: 0
+        }
 
-            delegate: Rectangle {
-                id: row
+        Rise {
+            order: 2
+            implicitWidth: 0
+            implicitHeight: 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
-                required property var modelData
-                required property int index
-
-                // Pointer and keyboard share one selection, so Enter always runs
-                // what is lit.
-                readonly property bool selected: ListView.view.currentIndex === row.index
-
-                width: ListView.view.width
+            // Explicit empty state. In a sigil mode, usually only the sigil
+            // has been typed so far.
+            Text {
+                x: Theme.rowPadding
+                width: parent.width - 2 * x
                 height: LauncherService.rowHeight
-                radius: Theme.radiusSmall
-                color: row.selected ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
+                verticalAlignment: Text.AlignVCenter
+                visible: root.results.length === 0 && LauncherService.query !== ""
+                text: root.mode.empty
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.textMuted
+            }
 
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            // ── EMOJI ───────────────────────────────────────────────────────
+            //
+            // The glyphs alone, as many to a line as fit; the name is only
+            // searched.
+            GridView {
+                id: emojiGrid
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 12
-                    spacing: 12
+                anchors.fill: parent
+                visible: root.grid
+                clip: true
+                cellWidth: width / LauncherService.emojiColumns
+                cellHeight: LauncherService.emojiCell
+                model: ScriptModel {
+                    values: root.grid ? root.results : []
 
-                    // Applications get their themed icon; other kinds get a glyph
-                    // in a tinted disc.
+                    onValuesChanged: {
+                        emojiGrid.forceLayout()
+                        emojiGrid.currentIndex = 0
+                        emojiGrid.positionViewAtBeginning()
+                    }
+                }
+                boundsBehavior: Flickable.StopAtBounds
+                currentIndex: 0
+                highlightFollowsCurrentItem: false
+                highlight: Rectangle {
+                    readonly property int at: Math.max(0, emojiGrid.currentIndex)
+
+                    visible: emojiGrid.count > 0
+                    x: (at % LauncherService.emojiColumns) * emojiGrid.cellWidth
+                    y: Math.floor(at / LauncherService.emojiColumns) * emojiGrid.cellHeight
+                    width: emojiGrid.cellWidth
+                    height: emojiGrid.cellHeight
+                    radius: Theme.radiusSmall
+                    color: Theme.accentTint
+
+                    Behavior on x { Move { duration: Theme.durationMedium } }
+                    Behavior on y { Move { duration: Theme.durationMedium } }
+                }
+
+                delegate: Item {
+                    id: cell
+
+                    required property var modelData
+                    required property int index
+
+                    width: emojiGrid.cellWidth
+                    height: emojiGrid.cellHeight
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: cell.modelData.glyph ?? ""
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.iconHuge
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onPositionChanged: event => {
+                            if (pointer.moved(cell, event))
+                                emojiGrid.currentIndex = cell.index
+                        }
+                        onClicked: root.run(cell.modelData)
+                    }
+                }
+            }
+
+            // ── RESULTS ─────────────────────────────────────────────────────
+
+            ListView {
+                id: resultList
+
+                anchors.fill: parent
+                anchors.rightMargin: letterStrip.visible ? letterStrip.width + 6 : 0
+                visible: !root.grid
+                clip: true
+                model: ScriptModel {
+                    objectProp: "key"
+                    values: root.keyed
+
+                    // Back to the top once the rows have landed, not when the list
+                    // changes: a row inserted above the selection would shift it.
+                    // Something is always selected, so Enter always runs a result.
+                    // An entry forgotten hands the selection to the next one.
+                    onValuesChanged: {
+                        resultList.forceLayout()
+                        const at = Math.max(0, Math.min(root.kept, resultList.count - 1))
+                        root.kept = -1
+                        resultList.currentIndex = at
+                        if (at === 0)
+                            resultList.positionViewAtBeginning()
+                        else
+                            resultList.positionViewAtIndex(at, ListView.Contain)
+                    }
+                }
+                boundsBehavior: Flickable.StopAtBounds
+                currentIndex: 0
+
+                add: Transition { Fade { property: "opacity"; from: 0; to: 1; duration: Theme.durationFast } }
+                remove: Transition { Fade { property: "opacity"; to: 0; duration: Theme.durationFast } }
+                move: Transition {
+                    Move { property: "y" }
+                    Fade { property: "opacity"; to: 1 }
+                }
+                displaced: Transition {
+                    Move { property: "y" }
+                    Fade { property: "opacity"; to: 1 }
+                }
+
+                // One highlight under the rows, sliding to the chosen one, with
+                // the key that runs it.
+                highlightFollowsCurrentItem: false
+                highlight: Rectangle {
+                    visible: resultList.count > 0
+                    y: Math.max(0, resultList.currentIndex) * LauncherService.rowHeight
+                    width: resultList.width
+                    height: LauncherService.rowHeight
+                    radius: Theme.radiusMedium
+                    color: Theme.accentTint
+
+                    Behavior on y { Move {} }
+
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 34
+                        height: 28
+                        radius: Theme.radiusCap
+                        color: Theme.accentTintHigh
+
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "return"
+                            size: Theme.iconBar
+                            color: Theme.accentInk
+                        }
+                    }
+                }
+
+                delegate: Item {
+                    id: row
+
+                    required property var modelData
+                    required property int index
+
+                    // Pointer and keyboard share one selection, so Enter always
+                    // runs what is lit.
+                    readonly property bool selected: resultList.currentIndex === row.index
+
+                    width: resultList.width
+                    height: LauncherService.rowHeight
+
+                    // Applications and copied images are pictures; the other
+                    // kinds get an icon on a disc.
                     Item {
                         id: badge
 
-                        // Named rather than reached through `parent`, which inside
-                        // this binding is the row.
                         readonly property bool isApp: row.modelData.kind === "app"
                         readonly property string iconSource: badge.isApp && row.modelData.icon
                             ? Theme.appIcon(row.modelData.icon) : ""
@@ -438,20 +527,19 @@ ColumnLayout {
                         // share a name and a size.
                         readonly property string picture: row.modelData.picture ?? ""
 
-                        // An emoji is its own mark, drawn in colour.
-                        readonly property string glyph: row.modelData.glyph ?? ""
-
-                        Layout.preferredWidth: 26
-                        Layout.preferredHeight: 26
-                        Layout.alignment: Qt.AlignVCenter
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 36
+                        height: 36
 
                         Image {
                             id: appIcon
+
                             anchors.fill: parent
                             source: badge.iconSource
                             visible: badge.iconSource !== "" && status === Image.Ready
-                            sourceSize.width: 52
-                            sourceSize.height: 52
+                            sourceSize.width: 72
+                            sourceSize.height: 72
                             asynchronous: true
                         }
 
@@ -470,160 +558,146 @@ ColumnLayout {
                                 source: badge.picture
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
-                                sourceSize.width: 52
-                                sourceSize.height: 52
+                                sourceSize.width: 72
+                                sourceSize.height: 72
                             }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: badge.glyph !== ""
-                            text: badge.glyph
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 22
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            visible: !appIcon.visible && badge.picture === "" && badge.glyph === ""
+                            visible: !appIcon.visible && badge.picture === ""
                             radius: width / 2
-                            color: Theme.surfaceHoverIn(QsWindow.window)
+                            color: row.selected ? Theme.accentTintHigh : Theme.surfaceIn(QsWindow.window)
 
-                            Text {
+                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                            Icon {
                                 anchors.centerIn: parent
-                                text: badge.isApp ? "󰀻" : row.modelData.icon
-                                font.family: Theme.fontMono
-                                font.pixelSize: 14
+                                name: badge.isApp ? "widgets" : (row.modelData.icon ?? "")
+                                size: Theme.iconMedium
                                 color: root.kindColour(row.modelData.kind)
                             }
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
+                    Column {
+                        anchors.left: badge.right
+                        anchors.leftMargin: Theme.rowGap
+                        anchors.right: marks.left
+                        anchors.rightMargin: Theme.rowGap
+                        anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
 
                         Text {
-                            Layout.fillWidth: true
+                            width: parent.width
                             text: row.modelData.name
                             elide: Text.ElideRight
-                            font.family: row.modelData.kind === "calculation"
-                                ? Theme.fontMono : Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeRegular
-                            font.weight: row.modelData.kind === "calculation"
-                                ? Font.DemiBold : Font.Normal
+                            font.family: Theme.fontFamily
+                            font.pixelSize: row.modelData.kind === "calculation"
+                                ? Theme.fontSizeLarge : Theme.fontSizeRegular
+                            font.weight: row.selected ? Font.DemiBold : Font.Medium
                             color: Theme.text
                         }
 
                         Text {
-                            Layout.fillWidth: true
-                            text: row.modelData.subtitle
-                            visible: row.modelData.subtitle !== ""
+                            width: parent.width
+                            text: row.modelData.subtitle ?? ""
+                            visible: text !== ""
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
-                            color: Theme.textMuted
-                        }
-                    }
-
-                    // Marks apps kept on the dock, which is why they rank near the
-                    // top of an empty query.
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        visible: row.modelData.kind === "app"
-                            && LauncherService.favourites.indexOf(row.modelData.id) >= 0
-                        text: "󱂩"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 12
-                        color: Theme.textMuted
-                    }
-
-                    // A mode row shows its sigil as a keycap, so it also teaches
-                    // the shortcut. The box gives every character the same size
-                    // and centre; bare, `'` is a thin stroke at the top of its
-                    // line.
-                    Rectangle {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 20
-                        visible: (row.modelData.sigil ?? "") !== ""
-                        radius: Theme.radiusSmall - 2
-                        color: Theme.island
-                        border.color: Theme.borderIn(QsWindow.window)
-                        border.width: 1
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: row.modelData.sigil ?? ""
-                            font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeSmall
-                            font.weight: Font.DemiBold
-                            color: Theme.accent
+                            color: row.selected ? Theme.accentInk : Theme.textMuted
                         }
                     }
-                }
 
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    // On movement, not hover: a row appearing under a resting
-                    // pointer would otherwise steal the selection on open.
-                    onPositionChanged: row.ListView.view.currentIndex = row.index
-                    onClicked: mouse => root.confirm(row.modelData, mouse.modifiers)
-                }
-            }
-        }
+                    // What the row is marked with, stepping aside for the key
+                    // on the highlight.
+                    Row {
+                        id: marks
 
-        // The phone book's A–Z, with the letter of the lit row large in
-        // the accent. A press jumps to the first application under it.
-        Column {
-            id: letterStrip
+                        // The distance from the edge moves, never the place: the
+                        // row is as wide as an island still growing.
+                        property real inset: row.selected ? 58 : 18
 
-            readonly property string current: resultList.currentIndex >= 0
-                && resultList.currentIndex < root.results.length
-                ? LauncherService.letterOf(root.results[resultList.currentIndex].name) : ""
-            readonly property real cell: LauncherService.letters.length > 0
-                ? Math.min(Theme.fontSizeRegular + 4, height / LauncherService.letters.length) : 0
+                        x: parent.width - width - marks.inset
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
 
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: Theme.fontSizeRegular + 6
-            visible: LauncherService.indexed && root.mode.id === "apps"
+                        Behavior on inset { Move { duration: Theme.durationMedium } }
 
-            Repeater {
-                model: LauncherService.letters
-
-                Text {
-                    id: letter
-
-                    required property var modelData
-                    readonly property bool lit: letterStrip.current === letter.modelData.letter
-
-                    width: letterStrip.width
-                    height: letterStrip.cell
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: letter.modelData.letter
-                    font.family: Theme.fontFamily
-                    font.pixelSize: letter.lit ? Theme.fontSizeRegular + 2 : Theme.fontSizeLabel
-                    font.weight: letter.lit ? Font.Bold : Font.Medium
-                    color: letter.lit ? Theme.accent
-                        : press.containsMouse ? Theme.text : Theme.textMuted
-
-                    Behavior on font.pixelSize { NumberAnimation { duration: Theme.durationFast } }
+                        // A mode row shows its sigil as a key, so it also
+                        // teaches the shortcut.
+                        KeyCap {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: label !== ""
+                            label: row.modelData.sigil ?? ""
+                            ground: row.selected ? Theme.accentTintHigh : Theme.surfaceHoverIn(QsWindow.window)
+                            ink: Theme.accentInk
+                        }
+                    }
 
                     MouseArea {
-                        id: press
-
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            resultList.currentIndex = letter.modelData.index
-                            resultList.positionViewAtIndex(letter.modelData.index, ListView.Beginning)
+                        onPositionChanged: event => {
+                            if (pointer.moved(row, event))
+                                resultList.currentIndex = row.index
+                        }
+                        onClicked: mouse => root.confirm(row.modelData, mouse.modifiers)
+                    }
+                }
+            }
+
+            // The phone book's A–Z, with the letter of the lit row large in
+            // the accent. A press jumps to the first application under it.
+            Column {
+                id: letterStrip
+
+                readonly property string current: resultList.currentIndex >= 0
+                    && resultList.currentIndex < root.results.length
+                    ? LauncherService.letterOf(root.results[resultList.currentIndex].name) : ""
+                readonly property real cell: LauncherService.letters.length > 0
+                    ? Math.min(Theme.fontSizeRegular + 4, height / LauncherService.letters.length) : 0
+
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: Theme.fontSizeRegular + 6
+                visible: LauncherService.indexed && root.mode.id === "apps"
+
+                Repeater {
+                    model: LauncherService.letters
+
+                    Text {
+                        id: letter
+
+                        required property var modelData
+                        readonly property bool lit: letterStrip.current === letter.modelData.letter
+
+                        width: letterStrip.width
+                        height: letterStrip.cell
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: letter.modelData.letter
+                        font.family: Theme.fontFamily
+                        font.pixelSize: letter.lit ? Theme.fontSizeLarge : Theme.fontSizeLabel
+                        font.weight: letter.lit ? Font.DemiBold : Font.Medium
+                        color: letter.lit ? Theme.accentInk
+                            : press.containsMouse ? Theme.text : Theme.textMuted
+
+                        Behavior on font.pixelSize { Fade { duration: Theme.durationFast } }
+
+                        MouseArea {
+                            id: press
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                resultList.currentIndex = letter.modelData.index
+                                resultList.positionViewAtIndex(letter.modelData.index, ListView.Beginning)
+                            }
                         }
                     }
                 }

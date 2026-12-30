@@ -31,9 +31,10 @@ FocusScope {
     // Three cards across the island's declared width. The panel is that size
     // from the first frame (the island clips what it has not reached yet), so
     // nothing reflows while it grows.
-    readonly property int cardWidth: 160
-    readonly property int cardHeight: 120
-    readonly property int gap: 12
+    readonly property int gap: Theme.panelGap
+    readonly property int cardWidth: Math.floor(
+        (root.roomWidth - (NotesService.cardsAcross - 1) * root.gap) / NotesService.cardsAcross)
+    readonly property int cardHeight: NotesService.cardHeight
     readonly property int roomWidth: NotesService.panelWidth - 2 * Theme.panelPadding
     readonly property int roomHeight: NotesService.panelHeight - 2 * Theme.panelPadding
 
@@ -41,7 +42,10 @@ FocusScope {
 
     // Closing the panel leaves the note (discarding it if blank), so it
     // reopens on the deck.
-    Component.onDestruction: NotesService.leave()
+    Component.onDestruction: {
+        NotesService.leave()
+        NotesService.showingArchived = false
+    }
 
     // Escape goes back to the deck when the note was opened there. Opened from
     // elsewhere (a widget, a tab, the detail, a menu), the event is left to
@@ -74,26 +78,21 @@ FocusScope {
     Component {
         id: deck
 
-        ColumnLayout {
+        Item {
             id: page
 
             // At the room's size, not the island's: see `roomWidth`.
             width: root.roomWidth
             height: root.roomHeight
 
-            // Whether archived notes are shown, dimmed. Reset every time the
-            // panel opens.
-            property bool showingArchived: false
-
-            // New first, then the deck, then the drawer if it is open.
+            // New first, then the deck, then the archived notes if they are
+            // shown.
             readonly property var cards: [{ fresh: true }].concat(
-                page.showingArchived
+                NotesService.showingArchived
                     ? NotesService.live.concat(NotesService.archived)
                     : NotesService.live)
 
-            spacing: 12
-
-            // Focus the grid with the ring on New. Explicit: `focus: true`
+            // Focus the grid with the cursor on New. Explicit: `focus: true`
             // down the chain does not reach an item inside a Loader.
             Component.onCompleted: {
                 grid.currentIndex = 0
@@ -121,172 +120,170 @@ FocusScope {
                 return DesktopService.placementOf(key)
             }
 
-            GridView {
-                id: grid
+            // ── CARDS ───────────────────────────────────────────────────
 
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: ScriptModel {
-                    values: page.cards
-                    objectProp: "key"
-                }
-                cellWidth: root.cardWidth + root.gap
-                cellHeight: root.cardHeight + root.gap
-                boundsBehavior: Flickable.StopAtBounds
-                currentIndex: 0
+            Rise {
+                order: 1
+                y: Theme.panelTop - Theme.panelPadding
+                width: page.width
+                height: page.height - y
 
-                readonly property bool walking: grid.activeFocus
+                GridView {
+                    id: grid
 
-                Keys.onLeftPressed: grid.moveCurrentIndexLeft()
-                Keys.onRightPressed: grid.moveCurrentIndexRight()
-                Keys.onDownPressed: grid.moveCurrentIndexDown()
-                Keys.onUpPressed: grid.moveCurrentIndexUp()
-                Keys.onReturnPressed: page.openCurrent()
-                Keys.onEnterPressed: page.openCurrent()
-                Keys.onSpacePressed: page.openCurrent()
-                Keys.onDeletePressed: page.archiveCurrent()
-
-                delegate: Item {
-                    id: slot
-
-                    required property var modelData
-                    required property int index
-
-                    readonly property var card: slot.modelData
-                    readonly property bool fresh: slot.card.fresh === true
-                    readonly property bool current: grid.walking && grid.currentIndex === slot.index
-
-                    width: grid.cellWidth
-                    height: grid.cellHeight
-
-                    // New: plain ground and a plus, ringed when the keyboard
-                    // is on it.
-                    Rectangle {
-                        visible: slot.fresh
-                        width: root.cardWidth
-                        height: root.cardHeight
-                        radius: Theme.paperRadius
-                        color: freshMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-                        border.color: slot.current ? Theme.accent : Theme.borderIn(QsWindow.window)
-                        border.width: slot.current ? 2 : 1
-
-                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 6
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "󰐕"
-                                font.family: Theme.fontMono
-                                font.pixelSize: 22
-                                color: Theme.accent
-                            }
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: Tr.t("New note")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.DemiBold
-                                color: Theme.text
-                            }
-                        }
-
-                        MouseArea {
-                            id: freshMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: NotesService.create("yellow", true)
-                        }
+                    width: parent.width + root.gap
+                    height: parent.height
+                    clip: true
+                    model: ScriptModel {
+                        values: page.cards
+                        objectProp: "key"
                     }
+                    cellWidth: root.cardWidth + root.gap
+                    cellHeight: root.cardHeight + root.gap
+                    boundsBehavior: Flickable.StopAtBounds
+                    currentIndex: 0
 
-                    // A note in its paper colour, ringed when the keyboard is
-                    // on it, with its placement in the corner.
-                    Item {
-                        visible: !slot.fresh
-                        width: root.cardWidth
-                        height: root.cardHeight
-                        opacity: slot.card.archived ? 0.5 : 1
+                    readonly property bool walking: grid.activeFocus
 
-                        Sticky {
-                            anchors.fill: parent
-                            note: slot.fresh ? null : slot.card
-                            bodySize: 14
-                        }
+                    Keys.onLeftPressed: grid.moveCurrentIndexLeft()
+                    Keys.onRightPressed: grid.moveCurrentIndexRight()
+                    Keys.onDownPressed: grid.moveCurrentIndexDown()
+                    Keys.onUpPressed: grid.moveCurrentIndexUp()
+                    Keys.onReturnPressed: page.openCurrent()
+                    Keys.onEnterPressed: page.openCurrent()
+                    Keys.onSpacePressed: page.openCurrent()
+                    Keys.onDeletePressed: page.archiveCurrent()
 
+                    delegate: Item {
+                        id: slot
+
+                        required property var modelData
+                        required property int index
+
+                        readonly property var card: slot.modelData
+                        readonly property bool fresh: slot.card.fresh === true
+                        readonly property bool current: grid.walking && grid.currentIndex === slot.index
+
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+
+                        // New: a plain card and a plus, in the accent when the
+                        // keyboard is on it, and the way to the archive.
                         Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.paperRadius
-                            color: "transparent"
-                            border.color: slot.current ? Theme.accent : "transparent"
-                            border.width: 2
+                            visible: slot.fresh
+                            // On its own it takes the row.
+                            width: page.cards.length === 1 ? page.width : root.cardWidth
+                            height: root.cardHeight
+                            radius: Theme.radiusMedium
+                            color: slot.current ? Theme.accentTint
+                                : freshMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                                : Theme.surfaceIn(QsWindow.window)
+                            scale: freshMouse.pressed ? Theme.pressed : 1
 
-                            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-                        }
+                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                            Behavior on scale { Move { duration: Theme.durationMedium } }
 
-                        Text {
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: 10
-                            text: {
-                                if (slot.fresh)
-                                    return ""
-                                if (slot.card.archived)
-                                    return "󰁫"
-                                const place = page.placement(slot.card.key)
-                                if (place === "grid")
-                                    return "󰕰"
-                                return place !== "" ? "󰞘" : ""
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 8
+
+                                Icon {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    name: "plus"
+                                    size: Theme.iconHuge
+                                    color: slot.current ? Theme.accentInk : Theme.textMuted
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: Tr.t("New note")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: Font.DemiBold
+                                    color: Theme.text
+                                }
                             }
-                            font.family: Theme.fontMono
-                            font.pixelSize: 11
-                            color: Theme.paperInkMuted
+
+                            MouseArea {
+                                id: freshMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: NotesService.create("yellow", true)
+                            }
+
+                            RoundButton {
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 8
+                                visible: NotesService.archived.length > 0
+                                size: Theme.controlSmall
+                                quiet: true
+                                icon: "archive"
+                                active: NotesService.showingArchived
+                                onClicked: {
+                                    NotesService.showingArchived = !NotesService.showingArchived
+                                    grid.forceActiveFocus()
+                                }
+                            }
                         }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: NotesService.open(slot.card.key, true)
+                        // A note in its paper colour, ringed when the keyboard
+                        // is on it, with its placement in the corner.
+                        Item {
+                            visible: !slot.fresh
+                            width: root.cardWidth
+                            height: root.cardHeight
+                            opacity: slot.card.archived ? 0.5 : 1
+
+                            // The paper steps in from the ring round it.
+                            Sticky {
+                                id: paper
+
+                                anchors.fill: parent
+                                anchors.margins: slot.current ? 4 : 0
+                                radius: Theme.radiusMedium - anchors.margins
+                                note: slot.fresh ? null : slot.card
+                                bodySize: Theme.fontSizeMedium
+
+                                Behavior on anchors.margins { Move { duration: Theme.durationMedium } }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radiusMedium
+                                color: "transparent"
+                                border.color: Theme.accentInk
+                                border.width: 2
+                                opacity: slot.current ? 1 : 0
+
+                                Behavior on opacity { Fade { duration: Theme.durationFast } }
+                            }
+
+                            Icon {
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: 12
+                                visible: name !== ""
+                                name: {
+                                    if (slot.fresh)
+                                        return ""
+                                    if (slot.card.archived)
+                                        return "archive"
+                                    const place = page.placement(slot.card.key)
+                                    return place === "grid" ? "widgets" : place !== "" ? "sidebar" : ""
+                                }
+                                size: Theme.iconSmall
+                                color: Theme.paperInkMuted
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: NotesService.open(slot.card.key, true)
+                            }
                         }
                     }
-                }
-            }
-
-            // ── FOOTER ──────────────────────────────────────────────────
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-
-                Text {
-                    Layout.fillWidth: true
-                    text: {
-                        const n = NotesService.count
-                        const a = NotesService.archived.length
-                        if (n === 0 && a === 0)
-                            return Tr.t("Nothing written down yet")
-                        const parts = [Tr.t(n === 1 ? "%1 note" : "%1 notes").arg(n)]
-                        if (a > 0)
-                            parts.push(Tr.t("%1 archived").arg(a))
-                        return parts.join(" · ")
-                    }
-                    elide: Text.ElideRight
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
-                }
-
-                PillButton {
-                    visible: NotesService.archived.length > 0
-                    text: Tr.t(page.showingArchived ? "Hide archived" : "Show archived")
-                    icon: "󰁫"
-                    active: page.showingArchived
-                    onClicked: page.showingArchived = !page.showingArchived
                 }
             }
         }
@@ -296,8 +293,47 @@ FocusScope {
     //
     // The island paints itself the note's colour and drops its padding while
     // a note is open (`DynamicIsland.paper`), so this draws no background and
-    // keeps that padding inside. The title at the top, the body in
-    // handwriting, and the colours, Archive and Delete along the bottom.
+    // keeps that padding inside. The title at the top between the way back and
+    // what can be done with the note, the body in handwriting, and the colours
+    // along the bottom.
+
+    // The shell's round button, in the paper's ink instead of the palette's.
+    component PaperButton: Item {
+        id: paperButton
+
+        property string icon: ""
+
+        signal clicked()
+
+        implicitWidth: Theme.controlHeight
+        implicitHeight: Theme.controlHeight
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Qt.alpha(Theme.paperInk, paperMouse.containsMouse ? 0.16 : 0.08)
+            scale: paperMouse.pressed ? Theme.pressed : 1
+
+            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            Behavior on scale { Move { duration: Theme.durationMedium } }
+
+            Icon {
+                anchors.centerIn: parent
+                name: paperButton.icon
+                size: Theme.iconMedium
+                color: Theme.paperInk
+            }
+        }
+
+        MouseArea {
+            id: paperMouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: paperButton.clicked()
+        }
+    }
 
     Component {
         id: editor
@@ -340,7 +376,7 @@ FocusScope {
             // it writes there, at the end.
             MouseArea {
                 width: sheet.width
-                height: Theme.panelPadding + divider.y
+                height: Theme.panelTop + divider.y
                 cursorShape: Qt.IBeamCursor
                 enabled: !sheet.archived
                 onPressed: sheet.toTitle()
@@ -349,16 +385,24 @@ FocusScope {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.panelPadding
-                spacing: 8
+                anchors.topMargin: Theme.panelTop
+                spacing: Theme.panelGap
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 12
+                    Layout.preferredHeight: Theme.panelHeader
+                    spacing: Theme.panelGap
+
+                    PaperButton {
+                        icon: "left"
+                        onClicked: root.back()
+                    }
 
                     TextInput {
                         id: heading
 
                         Layout.fillWidth: true
+                        Layout.leftMargin: 4
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLarge
                         font.weight: Font.DemiBold
@@ -385,11 +429,22 @@ FocusScope {
                         }
                     }
 
-                    Text {
-                        text: root.note ? NotesService.ageOf(root.note.edited) : ""
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: Theme.paperInkMuted
+                    PaperButton {
+                        icon: sheet.archived ? "unarchive" : "archive"
+                        onClicked: {
+                            NotesService.archive(sheet.key, !sheet.archived)
+                            root.back()
+                        }
+                    }
+
+                    PaperButton {
+                        icon: "trash"
+                        onClicked: {
+                            const direct = NotesService.direct
+                            NotesService.remove(sheet.key)
+                            if (direct)
+                                root.closed()
+                        }
                     }
                 }
 
@@ -468,85 +523,62 @@ FocusScope {
                     }
                 }
 
-                // The colours and the actions. Back is the arrow, or Escape.
+                // The colours, and when it was last written on.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 4
 
-                    IconButton {
-                        icon: "󰁍"
-                        iconSize: 14
-                        iconColor: Theme.paperInk
-                        onClicked: root.back()
-                    }
+                    Repeater {
+                        model: NotesService.tints
 
-                    Row {
-                        Layout.leftMargin: 6
-                        spacing: 8
+                        Item {
+                            id: swatch
 
-                        Repeater {
-                            model: NotesService.tints
+                            required property string modelData
 
-                            Item {
-                                id: swatch
+                            readonly property color colour: NotesService.tintColor(swatch.modelData)
+                            readonly property bool current: root.note !== null && root.note.tint === swatch.modelData
 
-                                required property string modelData
+                            implicitWidth: Theme.controlSmall
+                            implicitHeight: Theme.controlSmall
 
-                                readonly property color colour: NotesService.tintColor(swatch.modelData)
-                                readonly property bool current: root.note && root.note.tint === swatch.modelData
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: swatch.current ? 28 : 16
+                                height: width
+                                radius: width / 2
+                                color: "transparent"
+                                border.color: Theme.paperInk
+                                border.width: swatch.current ? 2 : 0
 
-                                width: 22
-                                height: 22
+                                Behavior on width { Move { duration: Theme.durationMedium } }
+                            }
 
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: swatch.current ? 22 : 14
-                                    height: width
-                                    radius: width / 2
-                                    color: "transparent"
-                                    border.color: Theme.paperInk
-                                    border.width: swatch.current ? 2 : 0
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
+                                radius: 9
+                                color: swatch.colour
+                            }
 
-                                    Behavior on width { NumberAnimation { duration: Theme.durationFast } }
-                                }
-
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 12
-                                    height: 12
-                                    radius: 6
-                                    color: swatch.colour
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: NotesService.setTint(sheet.key, swatch.modelData)
-                                }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: NotesService.setTint(sheet.key, swatch.modelData)
                             }
                         }
                     }
 
                     Item { Layout.fillWidth: true }
 
-                    PillButton {
-                        text: Tr.t(sheet.archived ? "Restore" : "Archive")
-                        icon: sheet.archived ? "󰁭" : "󰁫"
-                        onClicked: {
-                            NotesService.archive(sheet.key, !sheet.archived)
-                            root.back()
-                        }
-                    }
-
-                    PillButton {
-                        text: Tr.t("Delete")
-                        icon: "󰆴"
-                        onClicked: {
-                            const direct = NotesService.direct
-                            NotesService.remove(sheet.key)
-                            if (direct)
-                                root.closed()
-                        }
+                    Text {
+                        Layout.rightMargin: 6
+                        text: root.note ? NotesService.ageOf(root.note.edited) : ""
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.paperInkMuted
                     }
                 }
             }

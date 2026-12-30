@@ -1,39 +1,27 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   D A Y   T A S K S                                                      │
-// │   one day's tasks                                                        │
+// │   one day of a calendar widget · what is due on it                       │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// A calendar widget's day view, in every family and both themes: the day, how
-// much of it is left, and every task on it, scrolling if needed. The parent
-// face decides when to show it and restores the month through `back` or when
-// the pointer leaves.
-//
-// `ink` is TaskRow's; `rule` colours the line under the header.
+// The day, how much of it is left, and everything on it, scrolling if needed.
+// The face decides when to show it and puts the month back through `back` or
+// when the pointer leaves.
 Item {
     id: root
 
     property string day: ""
-    property var ink: ({
-        text: Theme.text, muted: Theme.textMuted, accent: Theme.accent,
-        accentText: Theme.accentText, raised: Theme.surfaceHoverIn(QsWindow.window),
-        red: Theme.red, rule: Theme.hairline
-    })
-
-    // False where the face already shows the day (the analogue ribbon); the
-    // header is then only the arrow and the count.
-    property bool titled: true
+    property var ink: DesktopService.inkFor(null)
 
     signal back()
 
@@ -46,117 +34,72 @@ Item {
     }
 
     readonly property var due: root.shown !== "" ? TasksService.on(root.shown) : []
-    // The day's calendar events (`AgendaService`), listed before its tasks.
     readonly property var events: root.shown !== "" ? AgendaService.on(root.shown) : []
     readonly property int pending: root.due.filter(task => task.state !== "done").length
-    readonly property string count: Tr.t("%1 of %2 to do").arg(root.pending).arg(root.due.length)
+    readonly property bool narrow: root.width < 240
 
-    // Too narrow for the day and the count on one line.
-    readonly property bool narrow: root.titled && root.width < 240
+    Item {
+        id: head
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: root.narrow ? 6 : 8
+        x: Theme.widgetPadding
+        y: Theme.widgetPadding - 6
+        width: parent.width - 2 * x
+        height: 30
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
+        RoundButton {
+            id: arrow
 
-            Text {
-                text: "󰅁"
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeMedium
-                color: root.ink.muted
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: root.back()
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: root.titled
-                text: root.shown === "" ? ""
-                    : Tr.date(TasksService.dateOf(root.shown), "dddd d")
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeLarge
-                font.weight: Font.DemiBold
-                color: root.ink.text
-            }
-
-            Text {
-                Layout.fillWidth: !root.titled
-                visible: !root.narrow
-                text: root.count
-                horizontalAlignment: root.titled ? Text.AlignRight : Text.AlignLeft
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: root.titled ? Font.Normal : Font.DemiBold
-                color: root.ink.muted
-            }
+            x: -6
+            size: 30
+            icon: "left"
+            ground: root.ink.raised
+            onClicked: root.back()
         }
 
-        Text {
-            Layout.fillWidth: true
-            visible: root.narrow
-            text: root.count
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
+        Words {
+            x: 34
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - (count.visible ? count.width + 8 : 0)
+            text: root.shown === "" ? "" : Tr.date(TasksService.dateOf(root.shown), root.narrow ? "ddd d" : "dddd d")
+            font.weight: Font.DemiBold
+            color: root.ink.text
+        }
+
+        Words {
+            id: count
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.due.length > 0
+            text: root.narrow ? `${root.pending}/${root.due.length}`
+                : Tr.t("%1 of %2 to do").arg(root.pending).arg(root.due.length)
+            font.pixelSize: Theme.fontSizeLabel
             color: root.ink.muted
         }
+    }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: root.ink.rule
+    ListView {
+        x: Theme.widgetPadding
+        y: head.y + head.height + 8
+        width: parent.width - 2 * x
+        height: parent.height - y - 12
+        clip: true
+        spacing: 2
+        boundsBehavior: Flickable.StopAtBounds
+        model: ScriptModel {
+            values: root.events.map((event, index) => ({ key: `event-${index}`, event: event, task: null }))
+                .concat(root.due.map(task => ({ key: task.key, event: null, task: task })))
+            objectProp: "key"
         }
 
-        ListView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: 4
-            boundsBehavior: Flickable.StopAtBounds
-            model: ScriptModel {
-                values: root.events.map((event, index) => Object.assign({ kind: "event", key: `event-${index}` }, event))
-                    .concat(root.due)
-                objectProp: "key"
-            }
+        delegate: Todo {
+            required property var modelData
 
-            delegate: Loader {
-                required property var modelData
-
-                width: ListView.view.width
-                sourceComponent: modelData.kind === "event" ? eventRow : taskRow
-
-                Component {
-                    id: eventRow
-
-                    EventLine {
-                        event: modelData
-                        ink: root.ink
-                    }
-                }
-
-                Component {
-                    id: taskRow
-
-                    TaskRow {
-                        task: modelData
-                        dated: false
-                        ink: root.ink
-                        onOpened: {
-                            TasksService.open(modelData.key)
-                            ModuleService.requestPanel("board")
-                        }
-                    }
-                }
-            }
+            width: ListView.view.width
+            ink: root.ink
+            task: modelData.task
+            event: modelData.event
+            dated: false
         }
     }
 }

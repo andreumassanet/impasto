@@ -52,12 +52,13 @@ Singleton {
         enabled: root.watchers > 0
     }
 
+    // Said only once a poll has been missed.
     readonly property string age: {
         if (!root.available)
             return ""
         const minutes = Math.floor((root.clock.date.getTime() - root.readAt.getTime()) / 60000)
-        if (minutes < 2)
-            return Tr.t("just now")
+        if (minutes * 60000 < 2 * root.pollInterval)
+            return ""
         if (minutes < 60)
             return Tr.t("%1 min ago").arg(minutes)
         const hours = Math.round(minutes / 60)
@@ -95,6 +96,16 @@ Singleton {
         repeat: true
         running: root.watchers > 0
         onTriggered: root.refresh()
+    }
+
+    // A reading missed for want of a network is asked for once there is one.
+    Connections {
+        target: NetworkService
+
+        function onOnlineChanged(): void {
+            if (NetworkService.online && root.watchers > 0 && (!root.available || root.age !== ""))
+                root.refresh()
+        }
     }
 
     // A new username refreshes immediately instead of waiting for the poll.

@@ -125,6 +125,21 @@ SettingsSection {
         return `${minutes}m`
     }
 
+    // Something about the machine, to read and not to set.
+    component Fact: SettingRow {
+        id: fact
+
+        property string value: ""
+
+        Text {
+            text: fact.value
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeRegular
+            font.features: ({ "tnum": 1 })
+            color: Theme.textMuted
+        }
+    }
+
     // ── PROFILES ────────────────────────────────────────────────────────────
 
     ColumnLayout {
@@ -135,30 +150,14 @@ SettingsSection {
         ProfilesPart {}
 
         SettingGroup {
-            title: Tr.t("Reset")
-            note: Tr.t("Only the profile in use. The others are left as they were.")
-            hint: Tr.t("Reset returns every setting in this profile to its default, clears the compositor overrides and reloads Hyprland. Machine settings such as screens, name, picture and language are kept, and there is no undo.")
-
-            SettingRow {
-                label: Tr.t("Where the settings live")
-
-                Text {
-                    text: "~/.local/state/quickshell"
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
-                }
-            }
-
             SettingRow {
                 label: Tr.t("Reset this profile")
-                reading: Tr.t("Back to the defaults")
+                reading: Tr.t("Every setting back to its default. Screens, language and other profiles stay")
 
                 PillButton {
                     text: Tr.t("Reset")
-                    icon: "󰜉"
-                    implicitWidth: 92
-                    implicitHeight: 30
+                    icon: "restart"
+                    confirm: true
                     onClicked: {
                         SettingsService.reset()
                         CompositorService.restoreDefaults()
@@ -175,66 +174,58 @@ SettingsSection {
         visible: root.tab === "machine"
         spacing: root.spacing
 
-        // Strings missing from `Tr.qml` fall back to English.
+        // Each in its own name, whatever is in use.
         SettingGroup {
-            title: Tr.t("This window")
-            note: Tr.t("The language of this window.")
-            hint: Tr.t("The whole shell is translated, and anything without a translation appears in English. The login screen and the files the shell writes, such as generated themes, are always in English.")
-
-            SettingRow {
+            SettingFold {
                 label: Tr.t("Language")
+                reading: Tr.languages.find(entry => entry.id === SettingsService.language)?.label ?? ""
 
-                SegmentedControl {
-                    options: Tr.languages
-                    current: SettingsService.language
-                    onSelected: id => SettingsService.set("language", id)
+                SettingBlock {
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 5
+                        rowSpacing: 8
+                        columnSpacing: 8
+                        uniformCellWidths: true
+
+                        Repeater {
+                            model: Tr.languages
+
+                            PillButton {
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                active: SettingsService.language === modelData.id
+                                onClicked: SettingsService.set("language", modelData.id)
+                            }
+                        }
+                    }
                 }
             }
         }
 
         SettingGroup {
-            title: Tr.t("This machine")
+            // What `setup` last installed, and the branch it came from.
+            Fact {
+                label: Tr.t("Version")
+                value: [root.release.name, root.release.note].filter(bit => bit !== "").join(" · ")
+            }
 
-            SettingBlock {
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 14
+            Fact {
+                label: Tr.t("Processor")
+                value: StatsService.cpuModel.replace(/\((R|TM)\)/gi, "").trim() || "—"
+            }
 
-                    Figure {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        label: Tr.t("PROCESSOR")
-                        value: StatsService.cpuModel || "—"
-                        note: `${StatsService.cores.length} ${Tr.t("threads")}`
-                    }
+            Fact {
+                label: Tr.t("Memory")
+                value: StatsService.memoryTotal > 0
+                    ? `${(StatsService.memoryTotal / 1024 / 1024 / 1024).toFixed(1)} GiB` : "—"
+            }
 
-                    Figure {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        label: Tr.t("MEMORY")
-                        value: StatsService.memoryTotal > 0
-                            ? `${(StatsService.memoryTotal / 1024 / 1024 / 1024).toFixed(1)} GiB`
-                            : "—"
-                        note: `${Math.round(StatsService.memoryFraction * 100)}${Tr.t("% in use")}`
-                    }
-
-                    Figure {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        label: Tr.t("UPTIME")
-                        value: StatsService.uptime > 0 ? root.spell(StatsService.uptime) : "—"
-                        note: Tr.t("since boot")
-                    }
-
-                    // What `setup` last installed, and the branch it came from.
-                    Figure {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        label: Tr.t("VERSION")
-                        value: root.release.name
-                        note: root.release.note
-                    }
-                }
+            Fact {
+                label: Tr.t("Uptime")
+                value: StatsService.uptime > 0 ? root.spell(StatsService.uptime) : "—"
             }
         }
 
@@ -261,7 +252,7 @@ SettingsSection {
                     topPadding: 6
                     text: "impasto"
                     font.family: Theme.fontSignature
-                    font.pixelSize: 30
+                    font.pixelSize: Theme.fontSizeFigure
                     color: Theme.text
                 }
 
@@ -269,7 +260,7 @@ SettingsSection {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Tr.t("A Hyprland shell, and the desk around it")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textMuted
                 }
 
@@ -278,8 +269,8 @@ SettingsSection {
                     topPadding: 4
                     text: "github.com/andreumassanet/impasto"
                     font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: repoMouse.containsMouse ? Theme.accent : Theme.textMuted
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: repoMouse.containsMouse ? Theme.accentInk : Theme.textMuted
                     opacity: repoMouse.containsMouse ? 1 : 0.6
 
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -314,12 +305,8 @@ SettingsSection {
         }
 
         SettingGroup {
-            title: Tr.t("Updates")
-            note: Tr.t("impasto itself, not the packages it runs.")
-            hint: Tr.t("Update pulls the checkout impasto was installed from and runs the installer again in a terminal, where its questions and your password stay visible.")
-
             SettingRow {
-                label: Tr.t("Check for updates")
+                label: "impasto"
                 reading: root.waiting
                 alarm: VersionService.offline
                 locked: !root.checkout
@@ -327,10 +314,8 @@ SettingsSection {
 
                 PillButton {
                     text: VersionService.checking ? Tr.t("Checking…") : Tr.t("Check")
-                    icon: "󰑐"
+                    icon: "refresh"
                     enabled: !VersionService.checking
-                    implicitWidth: 112
-                    implicitHeight: 30
                     onClicked: VersionService.check()
                 }
             }
@@ -341,16 +326,14 @@ SettingsSection {
             SettingRow {
                 visible: VersionService.behind > 0
                 label: Tr.t("Update")
-                reading: `${Tr.t("To")} ${root.destination}`
+                reading: Tr.t("To %1, in a terminal").arg(root.destination)
                 locked: VersionService.ahead > 0
                 reason: Tr.t("Commits of your own are not on the remote")
 
                 PillButton {
                     text: Tr.t("Update")
-                    icon: "󰚰"
+                    icon: "update"
                     active: true
-                    implicitWidth: 112
-                    implicitHeight: 30
                     onClicked: VersionService.update()
                 }
             }
@@ -360,11 +343,10 @@ SettingsSection {
                 visible: VersionService.commits.length > 0
 
                 Text {
-                    text: Tr.t("WHAT IS WAITING")
+                    text: Tr.t("What is waiting")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 0.6
                     color: Theme.textMuted
                 }
 
@@ -383,7 +365,7 @@ SettingsSection {
                             text: entry.modelData.hash
                             font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.accent
+                            color: Theme.accentInk
                         }
 
                         Text {
@@ -411,9 +393,8 @@ SettingsSection {
         // The installed files changed here, each with its way back. Deleted
         // files are gathered by folder: forty wallpapers are one line.
         SettingGroup {
-            title: Tr.t("Changed files")
-            note: Tr.t("impasto's own files, as you left them.")
-            hint: Tr.t("Updates leave a file you deleted deleted, and a file you edited as you edited it, with any newer version beside it as .new. Restore puts impasto's version back; yours, if there was one, is kept in ~/.local/state/impasto/backups.")
+            title: Tr.t("Files you changed")
+            note: Tr.t("Updates leave a file you deleted deleted, and a file you edited as you edited it, with any newer version beside it as .new. Restore puts impasto's version back; yours, if there was one, is kept in ~/.local/state/impasto/backups.")
 
             SettingRow {
                 label: Tr.t("Changed files")
@@ -424,10 +405,8 @@ SettingsSection {
                 PillButton {
                     visible: VersionService.deleted.length > 1
                     text: Tr.t("Restore all")
-                    icon: "󰑓"
+                    icon: "restart"
                     enabled: !VersionService.changing
-                    implicitWidth: 112
-                    implicitHeight: 30
                     onClicked: VersionService.changeFiles("restore", VersionService.deleted)
                 }
             }
@@ -436,11 +415,10 @@ SettingsSection {
                 visible: root.folders.length > 0
 
                 Text {
-                    text: Tr.t("DELETED")
+                    text: Tr.t("Deleted")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 0.6
                     color: Theme.textMuted
                 }
 
@@ -479,7 +457,6 @@ SettingsSection {
                         PillButton {
                             text: Tr.t("Restore")
                             enabled: !VersionService.changing
-                            implicitHeight: 26
                             onClicked: VersionService.changeFiles("restore", folder.modelData.paths)
                         }
                     }
@@ -490,11 +467,10 @@ SettingsSection {
                 visible: VersionService.edited.length > 0
 
                 Text {
-                    text: Tr.t("EDITED")
+                    text: Tr.t("Edited")
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 0.6
                     color: Theme.textMuted
                 }
 
@@ -527,14 +503,13 @@ SettingsSection {
                             text: Tr.t("newer version waiting")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.accent
+                            color: Theme.accentInk
                         }
 
                         PillButton {
                             visible: file.modelData.waiting
                             text: Tr.t("Keep mine")
                             enabled: !VersionService.changing
-                            implicitHeight: 26
                             onClicked: VersionService.changeFiles("keep", [file.modelData.path])
                         }
 
@@ -542,7 +517,6 @@ SettingsSection {
                             text: file.modelData.waiting ? Tr.t("Use the new one") : Tr.t("Reset")
                             active: file.modelData.waiting
                             enabled: !VersionService.changing
-                            implicitHeight: 26
                             onClicked: VersionService.changeFiles("reset", [file.modelData.path])
                         }
                     }
@@ -554,7 +528,7 @@ SettingsSection {
                         : `${Tr.t("Show all")} ${VersionService.edited.length}`
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
-                    color: more.containsMouse ? Theme.accent : Theme.textMuted
+                    color: more.containsMouse ? Theme.accentInk : Theme.textMuted
 
                     MouseArea {
                         id: more

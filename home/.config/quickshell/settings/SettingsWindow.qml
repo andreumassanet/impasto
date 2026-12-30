@@ -37,8 +37,8 @@ FloatingWindow {
     // Matched by the window rule in `windowrules.lua`.
     title: "Settings"
 
-    implicitWidth: 980
-    implicitHeight: 680
+    implicitWidth: 1120
+    implicitHeight: 780
 
     color: Theme.island
     visible: root.shown
@@ -53,6 +53,8 @@ FloatingWindow {
     Loader {
         anchors.fill: parent
         active: root.visible
+        // The window opens at once and the panel is built over its first frames.
+        asynchronous: true
         sourceComponent: panel
     }
 

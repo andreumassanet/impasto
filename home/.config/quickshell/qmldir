@@ -5,6 +5,7 @@ singleton Palettes           1.0 theme/Palettes.qml
 singleton Motion             1.0 theme/Motion.qml
 singleton Board              1.0 theme/Board.qml
 singleton Tr                 1.0 theme/Tr.qml
+singleton Icons              1.0 theme/Icons.qml
 
 singleton SettingsService    1.0 services/SettingsService.qml
 singleton ThemeService       1.0 services/ThemeService.qml
@@ -28,6 +29,7 @@ singleton MarketsService     1.0 services/MarketsService.qml
 singleton SessionService     1.0 services/SessionService.qml
 singleton NetworkService     1.0 services/NetworkService.qml
 singleton FontService        1.0 services/FontService.qml
+singleton IconService        1.0 services/IconService.qml
 singleton StatsService       1.0 services/StatsService.qml
 singleton KeyboardService    1.0 services/KeyboardService.qml
 singleton TimerService       1.0 services/TimerService.qml
@@ -44,6 +46,7 @@ singleton ShortcutService    1.0 services/ShortcutService.qml
 singleton AccountService     1.0 services/AccountService.qml
 singleton MachineService     1.0 services/MachineService.qml
 singleton DesktopService     1.0 services/DesktopService.qml
+singleton ZonesService       1.0 services/ZonesService.qml
 singleton DockService        1.0 services/DockService.qml
 singleton ControlsService    1.0 services/ControlsService.qml
 singleton GamesService       1.0 services/GamesService.qml
@@ -71,10 +74,23 @@ singleton ProfileService     1.0 services/ProfileService.qml
 singleton VersionService     1.0 services/VersionService.qml
 
 Card             1.0 components/Card.qml
+Icon             1.0 components/Icon.qml
+Move             1.0 components/Move.qml
+Fade             1.0 components/Fade.qml
+Presence         1.0 components/Presence.qml
+Rise             1.0 components/Rise.qml
+RoundButton      1.0 components/RoundButton.qml
+LoadBar          1.0 components/LoadBar.qml
+JoinedRow        1.0 components/JoinedRow.qml
+SearchField      1.0 components/SearchField.qml
+KeyCap           1.0 components/KeyCap.qml
+KeyChords        1.0 components/KeyChords.qml
 ColorSwatch      1.0 components/ColorSwatch.qml
 QuickTile        1.0 components/QuickTile.qml
+CornerMark       1.0 components/CornerMark.qml
 ToggleSwitch     1.0 components/ToggleSwitch.qml
 NotificationBadge 1.0 components/NotificationBadge.qml
+NotificationFace  1.0 components/NotificationFace.qml
 SegmentedControl 1.0 components/SegmentedControl.qml
 SettingRow       1.0 components/SettingRow.qml
 RingIndicator    1.0 components/RingIndicator.qml
@@ -84,7 +100,6 @@ Sparkline        1.0 components/Sparkline.qml
 UsageBars        1.0 components/UsageBars.qml
 UsageRing        1.0 components/UsageRing.qml
 DayDial          1.0 components/DayDial.qml
-SessionRibbon    1.0 components/SessionRibbon.qml
 Spectrum         1.0 components/Spectrum.qml
 CoverArt         1.0 components/CoverArt.qml
 NotchFillet      1.0 components/NotchFillet.qml
@@ -95,20 +110,24 @@ PaletteBoard     1.0 components/PaletteBoard.qml
 PetFace          1.0 components/PetFace.qml
 PetFamily        1.0 components/PetFamily.qml
 PetShelf         1.0 components/PetShelf.qml
+PetCare          1.0 components/PetCare.qml
 UsageBar         1.0 components/UsageBar.qml
 Figure           1.0 components/Figure.qml
 ModuleCard       1.0 components/ModuleCard.qml
-TopRowEditor     1.0 components/TopRowEditor.qml
+EditBadge        1.0 components/EditBadge.qml
 GlassSheen       1.0 components/GlassSheen.qml
 LitEdge          1.0 components/LitEdge.qml
 CardLimit        1.0 components/CardLimit.qml
 CardFact         1.0 components/CardFact.qml
-CardLevel        1.0 components/CardLevel.qml
 CardChoice       1.0 components/CardChoice.qml
 CardHeading      1.0 components/CardHeading.qml
+CardRows         1.0 components/CardRows.qml
+NotificationRow  1.0 components/NotificationRow.qml
+TaskLine         1.0 components/TaskLine.qml
 Stepper          1.0 components/Stepper.qml
 StatCard         1.0 components/StatCard.qml
 SliderRow        1.0 components/SliderRow.qml
+PanelEmpty       1.0 components/PanelEmpty.qml
 IconButton       1.0 components/IconButton.qml
 PadIcon          1.0 components/PadIcon.qml
 PillButton       1.0 components/PillButton.qml
@@ -121,8 +140,10 @@ SettingsHero     1.0 components/SettingsHero.qml
 Avatar           1.0 components/Avatar.qml
 TrayIcon         1.0 components/TrayIcon.qml
 SettingField     1.0 components/SettingField.qml
+SettingFold      1.0 components/SettingFold.qml
 GroupHeading     1.0 components/GroupHeading.qml
-TabStrip         1.0 components/TabStrip.qml
+TextEntry        1.0 components/TextEntry.qml
+SettingGround    1.0 components/SettingGround.qml
 LidPreview       1.0 components/LidPreview.qml
 MotionPreview    1.0 components/MotionPreview.qml
 IslandMotionPreview 1.0 components/IslandMotionPreview.qml
@@ -144,10 +165,11 @@ BarZone          1.0 bar/widgets/BarZone.qml
 BarChip          1.0 bar/widgets/BarChip.qml
 
 IslandState      1.0 bar/island/IslandState.qml
+PanelSlot        1.0 bar/island/PanelSlot.qml
 IslandRest       1.0 bar/island/IslandRest.qml
 IslandSummary    1.0 bar/island/IslandSummary.qml
 DetailFace       1.0 bar/island/DetailFace.qml
-LyricsDetail     1.0 bar/island/LyricsDetail.qml
+EdgeLevel        1.0 bar/EdgeLevel.qml
 OsdLayer         1.0 bar/island/OsdLayer.qml
 TimerWidget      1.0 bar/widgets/TimerWidget.qml
 NotificationLayer 1.0 bar/island/NotificationLayer.qml
@@ -166,10 +188,8 @@ CodexModule      1.0 bar/modules/CodexModule.qml
 BatteryModule    1.0 bar/modules/BatteryModule.qml
 VolumeModule     1.0 bar/modules/VolumeModule.qml
 BrightnessModule 1.0 bar/modules/BrightnessModule.qml
-NetworkModule    1.0 bar/modules/NetworkModule.qml
 NetSpeedModule   1.0 bar/modules/NetSpeedModule.qml
 KeyboardModule   1.0 bar/modules/KeyboardModule.qml
-BluetoothModule  1.0 bar/modules/BluetoothModule.qml
 DevicesModule    1.0 bar/modules/DevicesModule.qml
 WeatherModule    1.0 bar/modules/WeatherModule.qml
 MarketsModule    1.0 bar/modules/MarketsModule.qml
@@ -185,6 +205,8 @@ ChipFace         1.0 bar/modules/ChipFace.qml
 SettingsWindow        1.0 settings/SettingsWindow.qml
 SettingsPanel         1.0 settings/SettingsPanel.qml
 SettingsSection       1.0 settings/SettingsSection.qml
+singleton SettingsIndex 1.0 settings/SettingsIndex.qml
+Stage                 1.0 settings/Stage.qml
 BarSection            1.0 settings/BarSection.qml
 IslandSection         1.0 settings/IslandSection.qml
 ModulesSection        1.0 settings/ModulesSection.qml
@@ -206,6 +228,7 @@ WorkspaceStyles       1.0 settings/WorkspaceStyles.qml
 ShortcutRow           1.0 settings/ShortcutRow.qml
 
 MediaCard        1.0 bar/island/controls/MediaCard.qml
+MediaTile        1.0 bar/island/controls/MediaTile.qml
 CalendarCard     1.0 bar/island/controls/CalendarCard.qml
 LockScreen       1.0 lock/LockScreen.qml
 LockSurface      1.0 lock/LockSurface.qml
@@ -222,13 +245,15 @@ GameBoard        1.0 bar/island/games/GameBoard.qml
 NotificationList 1.0 bar/island/controls/NotificationList.qml
 AppearanceCard   1.0 bar/island/controls/AppearanceCard.qml
 WeatherCard      1.0 bar/island/controls/WeatherCard.qml
-TopButtons       1.0 bar/island/controls/TopButtons.qml
-TopRowInspector  1.0 bar/island/controls/TopRowInspector.qml
+TopRow           1.0 bar/island/controls/TopRow.qml
 ButtonsBlock     1.0 bar/island/controls/ButtonsBlock.qml
-GridSize         1.0 bar/island/controls/GridSize.qml
+EdgeGrip         1.0 bar/island/controls/EdgeGrip.qml
 Block            1.0 bar/island/controls/Block.qml
 BlockFace        1.0 bar/island/controls/BlockFace.qml
 TogglesBlock     1.0 bar/island/controls/TogglesBlock.qml
+InspectorRow     1.0 bar/island/controls/InspectorRow.qml
+TogglePill       1.0 bar/island/controls/TogglePill.qml
+ConnectivityBlock 1.0 bar/island/controls/ConnectivityBlock.qml
 ImpastoBlock     1.0 bar/island/controls/ImpastoBlock.qml
 PetBlock         1.0 bar/island/controls/PetBlock.qml
 ClockBlock       1.0 bar/island/controls/ClockBlock.qml
@@ -237,12 +262,14 @@ ControlsTray     1.0 bar/island/controls/ControlsTray.qml
 ConnectivityTabs 1.0 bar/island/ConnectivityTabs.qml
 NetworkDetail    1.0 bar/island/NetworkDetail.qml
 SoundDetail      1.0 bar/island/SoundDetail.qml
+DetailPage       1.0 bar/island/DetailPage.qml
 DetailHeading    1.0 bar/island/DetailHeading.qml
+ChoiceRow        1.0 bar/island/ChoiceRow.qml
+InputList        1.0 bar/island/InputList.qml
+DetailHero       1.0 bar/island/DetailHero.qml
+TextAction       1.0 bar/island/TextAction.qml
+StreamLevel      1.0 bar/island/StreamLevel.qml
 DetailSection    1.0 bar/island/DetailSection.qml
-LevelRow         1.0 bar/island/LevelRow.qml
-DetailChoice     1.0 bar/island/DetailChoice.qml
-MicrophoneDetail 1.0 bar/island/MicrophoneDetail.qml
-NightLightDetail 1.0 bar/island/NightLightDetail.qml
 PowerDetail 1.0 bar/island/PowerDetail.qml
 RecordDetail 1.0 bar/island/RecordDetail.qml
 BrightnessDetail 1.0 bar/island/BrightnessDetail.qml

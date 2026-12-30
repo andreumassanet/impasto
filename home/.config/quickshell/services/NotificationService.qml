@@ -63,6 +63,10 @@ Singleton {
         }
     }
 
+    // The pointer has moved over the one on the island: it does not go away
+    // while somebody is reaching for it.
+    property bool watched: false
+
     // Each notification expires on its own clock from arrival, shown or not:
     // one nobody closes would otherwise stay alive for the whole session.
     // Expiring it closes it, so the island lets go through `closing` below.
@@ -87,6 +91,11 @@ Singleton {
                 timer.destroy()
         }
         timer.triggered.connect(() => {
+            if (notification && root.watched && root.current === notification) {
+                timer.interval = 1500
+                timer.restart()
+                return
+            }
             if (notification) {
                 if (root.isListed(notification)) {
                     // Only the popup ends. The application keeps the
@@ -105,8 +114,10 @@ Singleton {
         // An application that updates its notification in place (a progress
         // bar, a volume) starts its clock again.
         const again = () => {
-            if (timer)
+            if (timer) {
+                timer.interval = timeout
                 timer.restart()
+            }
         }
         notification.summaryChanged.connect(again)
         notification.bodyChanged.connect(again)
@@ -269,10 +280,74 @@ Singleton {
         return named.includes("://") ? named : ""
     }
 
-    // For a sender with no icon of its own: the icon set's notifications
-    // icon, or its alert for a critical one.
-    function standIn(critical: bool): string {
-        return Theme.appIcon(critical ? "com.github.timecraft.notifier" : "cs-notifications")
+    // Who to say it is from: nobody, for a script that only ran the tool.
+    function senderOf(appName: string): string {
+        return appName === "notify-send" ? "" : appName
+    }
+
+    // What a sender names when it means a state and not an application, drawn
+    // as this shell draws it (`Icons`), whatever the icon set has: by the
+    // names of the freedesktop spec and of NetworkManager's applet. The first
+    // that matches; `impasto-<icon>` is the shell's own.
+    readonly property var symbols: [
+        [/^nm-signal-(\d+)/, found => ({ name: "wifi", level: Number(found[1]) / 100 })],
+        [/^network-wireless.*(excellent|good|ok|weak|none)/, found => ({ name: "wifi",
+            level: { excellent: 1, good: 0.75, ok: 0.45, weak: 0.2, none: 0 }[found[1]] })],
+        [/^(nm-no-connection|network-(wireless-)?(offline|disconnected|disabled|error))/, () => ({ name: "wifi", off: true })],
+        [/^(nm-device-wired|network-(wired|transmit|receive|idle))/, () => ({ name: "ethernet" })],
+        [/^(nm-.*(vpn|secure-lock)|network-vpn)/, () => ({ name: "shield" })],
+        [/^(nm-|network-wireless|networkmanager|org\.freedesktop\.network-manager)/, () => ({ name: "wifi" })],
+        [/^network/, () => ({ name: "network" })],
+        [/^battery.*charg/, () => ({ name: "battery", charging: true })],
+        [/^battery.*(low|caution|empty|critical)/, () => ({ name: "battery", level: 0.1 })],
+        [/^(battery|ac-adapter)/, () => ({ name: "battery" })],
+        [/^audio-volume-(muted|off)/, () => ({ name: "volume", off: true })],
+        [/^(audio-input|microphone)/, () => ({ name: "mic" })],
+        [/^audio-head/, () => ({ name: "headphones" })],
+        [/^audio-/, () => ({ name: "volume" })],
+        [/^(bluetooth|blueman)/, () => ({ name: "bluetooth" })],
+        [/^display-brightness/, () => ({ name: "sun" })],
+        [/^video-display/, () => ({ name: "monitor" })],
+        [/^(dialog-(password|authentication)|security|system-lock)/, () => ({ name: "lock" })],
+        [/^(dialog-(warning|error)|emblem-important|software-update-urgent)/, () => ({ name: "alert" })],
+        [/^dialog-(information|question)/, () => ({ name: "info" })],
+        [/^(software-update|system-software-update)/, () => ({ name: "update" })],
+        [/^(drive|media-)/, () => ({ name: "disk" })],
+        [/^(camera|applets-screenshooter)/, () => ({ name: "camera" })],
+        [/^(mail|internet-mail)/, () => ({ name: "message" })],
+        [/^(alarm|appointment)/, () => ({ name: "clock" })],
+        [/^(folder-download|emblem-downloads)/, () => ({ name: "download" })],
+        [/^(preferences-desktop-notification|notification)/, () => ({ name: "bell" })],
+        [/^impasto-(\w+)$/, found => ({ name: found[1] })]
+    ]
+
+    // `{ name, level?, off?, charging? }` for `Icon`, or null.
+    function symbolOf(named: string): var {
+        const name = named.replace(/^image:\/\/icon\//, "").toLowerCase()
+        if (name === "" || name.includes("/"))
+            return null
+        for (const [pattern, drawn] of root.symbols) {
+            const found = pattern.exec(name)
+            if (found)
+                return drawn(found)
+        }
+        return null
+    }
+
+    // The face of a notification: the sender's picture when it sent one, else
+    // a symbol, else the application's icon, and the bell, or the alert, for
+    // a sender with nothing. `picture` can still fail to load, and the rest
+    // is what is behind it (`NotificationFace`).
+    function faceOf(icon: string, appName: string, image: string, critical: bool): var {
+        const hinted = image.startsWith("image://icon/") && root.pictureFile(image) === ""
+        const symbol = (hinted ? root.symbolOf(image) : null) ?? root.symbolOf(icon)
+        const app = symbol ? "" : (hinted ? Theme.appIcon(image.slice("image://icon/".length)) : "")
+            || root.iconOf(icon, appName)
+        return {
+            picture: hinted ? "" : image,
+            app: app,
+            symbol: symbol ?? ({ name: critical ? "alert" : "bell" })
+        }
     }
 
     // The open notification behind a history entry, while it is still open.
@@ -332,22 +407,22 @@ Singleton {
     // ones, would crowd the text out, so they go under it as a row that
     // shares the width. Sizes are declared, since the island takes its shape
     // before the layer exists.
-    readonly property int toastPadding: 12
+    readonly property int toastPadding: Theme.panelPadding
     // The row: a picture of `toastPicture`, beside a title and up to two
     // lines of body, which is what sets its height.
     readonly property int toastRow: 54
     readonly property int toastPicture: 48
-    readonly property int stackedRow: 40
+    readonly property int stackedRow: 50
 
     // One width whatever it says, as a phone's island keeps one expanded
     // shape: the row is laid out inside it, with the app and the time at the
     // far end of the title so a short alert is not text and then nothing.
-    readonly property int toastWidth: 400
+    readonly property int toastWidth: 420
 
     readonly property int textGap: 12
     readonly property int buttonGap: 8
-    readonly property int buttonPad: 26
-    readonly property int buttonHeight: 42
+    readonly property int buttonPad: 28
+    readonly property int buttonHeight: Theme.controlHeight
 
     // Labels short enough, together, to sit beside the text.
     readonly property int inlineLetters: 20
@@ -446,7 +521,7 @@ Singleton {
 
     function remove(entry: var): void {
         root.keep(root.history.filter(other => other !== entry), true)
-        if (root.current && root.current.id === entry.id)
+        if (root.current && entry.live && root.current.id === entry.id)
             root.dismiss()
     }
 

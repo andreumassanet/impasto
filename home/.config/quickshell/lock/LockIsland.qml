@@ -41,6 +41,8 @@ Item {
     readonly property int restHeight: Theme.capsuleHeight + root.notchPad
     readonly property int openWidth: 176
     readonly property int openHeight: 124 + root.notchPad
+    // Where it ends when open, for the clock to stay under.
+    readonly property int openBottom: root.y + root.openHeight
 
     property real shake: 0
 
@@ -50,12 +52,8 @@ Item {
     width: root.open ? root.openWidth : root.restWidth
     height: root.open ? root.openHeight : root.restHeight
 
-    Behavior on width {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
-    Behavior on height {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on width { Move {} }
+    Behavior on height { Move {} }
 
     // Red for as long as the island shakes, then back to rest.
     Timer {
@@ -89,6 +87,7 @@ Item {
         anchors.right: body.left
         anchors.top: parent.top
         visible: root.attached
+        color: Theme.island
         mirrored: true
     }
 
@@ -96,6 +95,7 @@ Item {
         anchors.left: body.right
         anchors.top: parent.top
         visible: root.attached
+        color: Theme.island
     }
 
     Rectangle {
@@ -103,14 +103,13 @@ Item {
 
         anchors.fill: parent
         color: Theme.island
-        radius: root.open ? 2 * Theme.radiusLarge + 8
-                          : Math.min(root.height / 2, Theme.radiusLarge + 4)
+        // The bar's own corner, closed and open.
+        radius: Math.min(root.restHeight / 2 + (Theme.radiusLarge - root.restHeight / 2) * body.grown, height / 2)
         topLeftRadius: root.attached ? 0 : body.radius
         topRightRadius: root.attached ? 0 : body.radius
 
-        Behavior on radius {
-            NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-        }
+        property real grown: root.open ? 1 : 0
+        Behavior on grown { Move {} }
     }
 
     // ── CONTENT ─────────────────────────────────────────────────────────────
@@ -145,14 +144,12 @@ Item {
 
         Padlock {
             anchors.centerIn: parent
-            scale: root.open ? 1.5 : 0.8
+            size: root.open ? 1.5 * Theme.iconHuge : Theme.iconBar
             opened: root.matched || LockService.leaving
             tint: root.missed ? Theme.indicatorBad : Theme.text
             opacity: root.held
 
-            Behavior on scale {
-                NumberAnimation { duration: Theme.durationMorph; easing.type: Easing.OutBack }
-            }
+            Behavior on size { Move {} }
         }
 
         // The bar's time, drawn as the bar's clock draws it, arriving as the

@@ -23,14 +23,13 @@ Item {
     // [start, end, class, rank] in seconds since the epoch.
     property var sessions: []
     property real thickness: Math.max(6, root.side * 0.07)
-    property bool ticks: true
     property bool numerals: root.side >= 140
-    property color accent: Theme.accent
+    property color accent: Theme.accentInk
     property color ink: Theme.text
     property color track: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08)
 
     readonly property real side: Math.min(root.width, root.height)
-    readonly property real rim: root.ticks ? Math.max(6, root.side * 0.06) : 0
+    readonly property real rim: Math.max(6, root.side * 0.06)
     readonly property real reach: root.side / 2 - root.rim - root.thickness / 2
 
     // Minutes into the day, for the hand; read once a minute.
@@ -53,7 +52,7 @@ Item {
     }
 
     Repeater {
-        model: root.ticks ? 24 : 0
+        model: 24
 
         Rectangle {
             required property int index
@@ -155,7 +154,7 @@ Item {
             y: root.height / 2 - distance * Math.cos(index * Math.PI / 2) - height / 2
             text: modelData
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeLabel - 1
+            font.pixelSize: Theme.fontSizeLabel
             color: root.ink
             opacity: 0.55
         }

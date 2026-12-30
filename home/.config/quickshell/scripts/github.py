@@ -25,6 +25,7 @@ import json
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 
 ENDPOINT = "https://github.com/users/{user}/contributions"
 TIMEOUT = 12
@@ -62,21 +63,27 @@ def number(text):
 
 
 def fetch(user):
-    url = ENDPOINT.format(user=user)
+    url = ENDPOINT.format(user=quote(user, safe=""))
     result = subprocess.run(
-        ["curl", "-sS", "--max-time", str(TIMEOUT), url],
+        ["curl", "-sS", "--max-time", str(TIMEOUT), "-w", "\n%{http_code}", url],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "no answer from github.com")
-    return result.stdout
+    html, _, status = result.stdout.rpartition("\n")
+    if status == "404":
+        raise UserNotFound(user)
+    # A refusal has no calendar either, and says nothing about the name.
+    if status != "200":
+        raise RuntimeError(f"github.com answered {status}")
+    return html
 
 
 def report(user):
     html = fetch(user)
 
     cells = DAY.findall(html)
-    # No cells: a wrong name, or a profile whose calendar is not public.
+    # No cells: a profile whose calendar is not public.
     if not cells:
         raise UserNotFound(user)
 

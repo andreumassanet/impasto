@@ -11,16 +11,17 @@ import QtQuick
 
 import "../theme"
 import "../services"
+import "../components"
 
 // One spectrum row, along the whole of its edge (`DesktopService.geometry`):
-// the bottom from corner to corner, a side from under the bar to the bottom.
+// the bottom from corner to corner, a side from the top to the bottom.
 // It is part of the desk, so it is under the windows: an empty workspace
 // shows all of it, and beside a window only its foot shows, in the margin the
 // window leaves.
 //
 // At rest it takes no input. While arranging the whole strip is its handle:
-// a click opens its inspector, and dragging it onto another edge moves it
-// there, onto the grid makes it a widget, and onto the card takes it off.
+// a click opens its editor, and dragging it onto another edge moves it
+// there, onto the grid makes it a widget, and its badge takes it off.
 Item {
     id: root
 
@@ -46,10 +47,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.editing
-        radius: Theme.radiusSmall
-        color: Qt.alpha(Theme.accent, root.selected ? 0.16 : 0.08)
-        border.color: root.selected ? Theme.accent : Theme.hairline
-        border.width: root.selected ? 2 : 1
+        radius: Theme.radiusMedium
+        color: Qt.alpha(Theme.accentInk, root.selected ? 0.26 : 0.12)
         opacity: root.held ? 0.4 : 1
     }
 
@@ -76,6 +75,15 @@ Item {
     // it is while its card follows the pointer; the edge under the pointer
     // lights (`DeckService.receiving`) unless it already has a spectrum, and
     // over the grid the square it would take is marked.
+
+    // On the strip's inner side, where there is room for it.
+    EditBadge {
+        visible: root.editing && !root.held
+        x: root.edge === "left" ? root.width - Math.round(width * 2 / 3)
+            : root.edge === "right" ? -Math.round(width / 3) : Theme.desktopGutter
+        y: root.edge === "bottom" ? -Math.round(height / 3) : Theme.desktopGutter
+        onClicked: DesktopService.remove(root.key)
+    }
 
     TapHandler {
         enabled: root.editing
@@ -164,10 +172,8 @@ Item {
         opacity: 0.9
 
         sourceComponent: Rectangle {
-            radius: Theme.desktopRadius
+            radius: Theme.widgetRadius
             color: Theme.island
-            border.color: Theme.accent
-            border.width: 2
 
             Face {
                 anchors.fill: parent

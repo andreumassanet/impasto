@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import Quickshell
 import QtQuick.Effects
 
 import "../theme"
@@ -66,11 +65,6 @@ Item {
     readonly property string family: DesktopService.familyOf(root.row)
     readonly property var ink: DesktopService.inkFor(root.row)
     readonly property real solidity: DesktopService.opacityOf(root.row) / 100
-    // The outline fades out over the last fifth, so at zero nothing of the
-    // capsule is left but what it holds.
-    readonly property color rim: Qt.rgba(root.ink.border.r, root.ink.border.g, root.ink.border.b,
-                                         root.ink.border.a * Math.min(1, root.solidity * 5))
-
     // Notes, photos and the spectrum have no capsule and draw on the
     // wallpaper with a shadow.
     readonly property bool onPicture: DesktopService.bare(root.row)
@@ -80,8 +74,6 @@ Item {
 
     readonly property bool editing: DesktopService.editing
     readonly property bool held: DesktopService.dragging === root.key
-    readonly property bool selected: DesktopService.selected === root.key
-    readonly property bool hovered: hover.hovered
 
     width: root.box.width
     height: root.box.height
@@ -109,25 +101,33 @@ Item {
     // chase the pointer. Family changes animate the same way.
     Behavior on x {
         enabled: !drag.active
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     Behavior on y {
         enabled: !drag.active
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     Behavior on width {
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     Behavior on height {
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
-    // The held widget above all, then the selected one, so the inspector's
-    // badge is not hidden by a neighbour.
-    z: root.held ? 2 : (root.selected ? 1 : 0)
+    // The held widget above all, then the one resized or pointed at.
+    z: root.held ? 2 : (resize.active || hover.hovered ? 1 : 0)
+
+    // Its editor is drawn in its place until it is back on its squares.
+    readonly property bool away: DesktopService.grown.indexOf(root.key) >= 0
+
+    opacity: root.away ? 0 : 1
+    enabled: !root.away
+    scale: root.held ? 1.03 : 1
+
+    Behavior on scale { Move { duration: Theme.durationMedium } }
 
     // ── SHADOW ──────────────────────────────────────────────────────────────
     //
@@ -174,7 +174,7 @@ Item {
                 y: cast.reach - Theme.shadowSpread
                 width: root.width + 2 * Theme.shadowSpread
                 height: root.height + 2 * Theme.shadowSpread
-                radius: Theme.desktopRadius + Theme.shadowSpread
+                radius: Theme.widgetRadius + Theme.shadowSpread
                 color: Theme.shadowColor
             }
         }
@@ -191,7 +191,7 @@ Item {
                 y: cast.reach
                 width: root.width
                 height: root.height
-                radius: Theme.desktopRadius
+                radius: Theme.widgetRadius
             }
         }
     }
@@ -199,19 +199,14 @@ Item {
     // ── CAPSULE ─────────────────────────────────────────────────────────────
 
     // Without a capsule the contents get a drop shadow to stay readable on the
-    // wallpaper. A sticker brings its own ground, so its shadow is the
-    // widgets' shadow setting instead: the die-cut shape lifted off the
-    // desk, at the windows' numbers. `layer.enabled` rather than a
-    // MultiEffect `source`: a Repeater's delegate never renders into another
-    // item's source. Not the spectrum, which is drawn as it is on an edge,
-    // and whose layer would be drawn again on every one of cava's frames.
-    readonly property bool sticker: DesktopService.themeOf(root.row) === "sticker"
-        && root.moduleId !== "notes" && root.moduleId !== "spectrum"
-
+    // wallpaper. `layer.enabled` rather than a MultiEffect `source`: a
+    // Repeater's delegate never renders into another item's source. Not the
+    // spectrum, which is drawn as it is on an edge, and whose layer would be
+    // drawn again on every one of cava's frames.
+    //
     // The layer holds the ground and the face and nothing else, grown by
-    // `reach` on every side: a layer is clipped to its item, and the arranging
-    // outline, badge and handle sit outside the widget, as do the corners of
-    // a tilted sticker.
+    // `reach` on every side: a layer is clipped to its item, and the badge and
+    // the handle sit outside the widget.
     Item {
         id: body
 
@@ -219,14 +214,13 @@ Item {
 
         anchors.fill: parent
         anchors.margins: -reach
-        layer.enabled: root.sticker ? Theme.widgetShadowShown
-            : root.onPicture && root.moduleId !== "spectrum"
+        layer.enabled: root.onPicture && root.moduleId !== "spectrum"
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowBlur: 1
-            blurMax: root.sticker ? Theme.shadowRange : 32
-            shadowOpacity: root.sticker ? Theme.shadowOpacity : 0.6
-            shadowVerticalOffset: root.sticker ? Theme.shadowSpread : 2
+            blurMax: 32
+            shadowOpacity: 0.6
+            shadowVerticalOffset: 2
             shadowColor: Theme.island
         }
 
@@ -237,19 +231,18 @@ Item {
             height: root.height
 
             // The desk's ground (`Theme.deskStyle`, the bar's unless set apart):
-            // solid black at the widget's opacity, or glass with its rim and edge. The border
-            // keeps its own alpha, so a translucent capsule still has an edge.
+            // solid black at the widget's opacity, or glass with its rim and edge.
             Rectangle {
                 id: capsule
 
                 anchors.fill: parent
                 visible: !root.onPicture
-                radius: Theme.desktopRadius
+                radius: Theme.widgetRadius
                 color: Theme.deskSolid
                     ? Qt.rgba(root.ink.ground.r, root.ink.ground.g, root.ink.ground.b, root.solidity)
                     : Theme.groundAt(Theme.deskStyle, root.solidity)
-                border.color: Theme.deskSolid ? root.rim : Theme.rimOf(Theme.deskStyle)
-                border.width: 1
+                border.color: Theme.rimOf(Theme.deskStyle)
+                border.width: Theme.deskSolid ? 0 : 1
 
                 Behavior on color { ColorAnimation { duration: Theme.durationMedium } }
             }
@@ -266,7 +259,7 @@ Item {
                 anchors.fill: parent
                 moduleId: root.moduleId
                 family: root.family
-                theme: DesktopService.themeOf(root.row)
+                variant: DesktopService.variantOf(root.row)
                 ink: root.ink
                 row: root.row
                 enabled: !root.editing
@@ -278,16 +271,6 @@ Item {
     //
     // All inactive outside arranging except the right button, which enters it;
     // otherwise pressing a widget's pause button could move it.
-
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        visible: root.editing
-        radius: Theme.desktopRadius + 3
-        color: "transparent"
-        border.color: root.held || root.selected ? Theme.accent : Theme.hairline
-        border.width: root.held || root.selected ? 2 : 1
-    }
 
     // At rest the right button opens the widget menu (Edit, Remove, and Open
     // for a note) at the pointer; the background draws it.
@@ -302,15 +285,15 @@ Item {
         }
     }
 
-    // A click while arranging selects the widget and opens its inspector.
+    // A click while arranging opens the widget's editor.
     // Declared before the drag, so a press that moves becomes the drag's.
     // Exclusive from the press, or the background's tap also fires and closes
-    // the inspector; the drag can still take over.
+    // it; the drag can still take over.
     TapHandler {
         enabled: root.editing
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: DesktopService.selected = root.selected ? "" : root.key
+        onTapped: DesktopService.selected = DesktopService.selected === root.key ? "" : root.key
     }
 
     DragHandler {
@@ -343,8 +326,9 @@ Item {
             DeckService.receiving = ""
             // Dropped on the tray, it is removed; a note dropped on a screen
             // edge joins that edge's deck, and a spectrum becomes the bars
-            // along it; otherwise it goes to the cell under the pointer. `place` falls back to the nearest free cell or the
-            // original one, and the binding above moves it there.
+            // along it; otherwise it goes to the cell under the pointer.
+            // `place` falls back to the nearest free cell or the original
+            // one, and the binding above moves it there.
             if (removed) {
                 DesktopService.remove(root.key)
                 return
@@ -454,44 +438,14 @@ Item {
 
     // ── BADGE AND HANDLE ────────────────────────────────────────────────────
     //
-    // Shown only on the hovered or selected widget. The badge removes it; the
-    // handle in the opposite corner resizes it.
-    readonly property bool dressed: root.editing && !root.held && (root.hovered || root.selected)
+    // Both shown for as long as the widget can be moved, so there is nothing
+    // to find. The badge takes it off; the handle in the opposite corner
+    // resizes it.
+    readonly property bool dressed: root.editing && !root.held
 
-    Rectangle {
-        id: badge
-
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.leftMargin: -8
-        anchors.topMargin: -8
-        width: 24
-        height: 24
-        radius: 12
-        color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
-        visible: opacity > 0
-        opacity: root.dressed ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast }
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: 10
-            height: 2
-            radius: 1
-            color: Theme.scrimText
-        }
-
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: DesktopService.remove(root.key)
-        }
+    EditBadge {
+        visible: root.dressed
+        onClicked: DesktopService.remove(root.key)
     }
 
     // Dragging the handle picks the family whose box, in cells from the
@@ -500,47 +454,18 @@ Item {
     Rectangle {
         id: handle
 
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: -8
-        anchors.bottomMargin: -8
+        x: parent.width - width + 8
+        y: parent.height - height + 8
         width: 24
         height: 24
-        radius: 12
-        color: Theme.island
-        border.color: resize.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-        border.width: resize.active ? 2 : 1
-        visible: opacity > 0
-        opacity: root.dressed || resize.active ? 1 : 0
+        radius: width / 2
+        color: resize.active ? Theme.accentFill : Theme.islandRaised
+        visible: (root.dressed || resize.active)
+            && DesktopService.familiesFor(root.moduleId).length > 1
 
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast }
-        }
+        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-        // A corner bracket, the mark iOS puts on a resizable widget.
-        Item {
-            anchors.centerIn: parent
-            width: 10
-            height: 10
-
-            Rectangle {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: 10
-                height: 2
-                radius: 1
-                color: Theme.scrimText
-            }
-
-            Rectangle {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: 2
-                height: 10
-                radius: 1
-                color: Theme.scrimText
-            }
-        }
+        CornerMark { anchors.centerIn: parent }
 
         HoverHandler { cursorShape: Qt.SizeFDiagCursor }
 
@@ -553,7 +478,7 @@ Item {
             gesturePolicy: TapHandler.ReleaseWithinBounds
         }
 
-        // Resizing does not select the widget.
+        // Resizing does not open the widget.
         DragHandler {
             id: resize
 
@@ -567,8 +492,7 @@ Item {
                 const stride = DesktopService.strideOn(root.screenName)
                 const cols = (pointer.x - root.box.x + Theme.desktopGutter) / stride
                 const rows = (pointer.y - root.box.y + Theme.desktopGutter) / stride
-                const next = DesktopService.familyNearest(
-                    root.moduleId, cols, rows, DesktopService.themeOf(root.row))
+                const next = DesktopService.familyNearest(root.moduleId, cols, rows)
                 if (next !== root.family)
                     DesktopService.setFamily(root.key, next)
             }

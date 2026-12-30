@@ -20,7 +20,8 @@ import "../theme"
 //
 // A widget is a module (the same face and service the bar uses) placed on a
 // grid in one of four families: 2×2, 4×2, 4×4 and 8×2 cells. Each family has
-// its own face, and a module only offers the ones it has faces for. Widgets
+// its own face, and a module only offers the ones it has faces for. Most have
+// two to four ways to be drawn (`variants`), chosen widget by widget. Widgets
 // never overlap: a drop on an occupied cell moves to the nearest free fit, or
 // is cancelled.
 //
@@ -54,12 +55,13 @@ Singleton {
         return root.families.find(entry => entry.id === id) ?? root.families[1]
     }
 
-    // The row's family, reduced to one its theme can draw. Defaults to 4×2,
+
+    // The row's family, reduced to one its module can draw. Defaults to 4×2,
     // which every module offers.
     function familyOf(widget: var): string {
         if (!widget || !widget.family)
             return "4x2"
-        return root.drawnFamily(widget.id, widget.family, root.themeOf(widget))
+        return root.drawnFamily(widget.id, widget.family)
     }
 
     // In pixels on `name`'s grid, or the primary's when nothing says. The
@@ -71,114 +73,142 @@ Singleton {
         return { width: root.span(on, shape.cols), height: root.span(on, shape.rows) }
     }
 
-    // ── THEMES ──────────────────────────────────────────────────────────────
+    // ── VARIANTS ────────────────────────────────────────────────────────────
     //
-    // Modern (`faces/WidgetFace`) shows figures and labels; Analogue
-    // (`faces/analogue/`) draws dials, gauges and similar objects; Sticker
-    // (`faces/sticker/`) cuts each widget out as coloured stickers that sit
-    // on its squares without filling them. A row's `theme` overrides the
-    // desktop setting.
-    readonly property var themes: [
-        { id: "modern",   label: "Modern" },
-        { id: "analogue", label: "Analogue" },
-        { id: "sticker",  label: "Sticker" }
-    ]
-
-    // The lyrics have one face in every theme, as a note is paper in every
-    // theme: a sentence is not an object to draw.
-    function themeOf(widget: var): string {
-        if (widget && widget.id === "lyrics")
-            return "lyrics"
-        const own = widget ? widget.theme : ""
-        return own && root.themes.some(theme => theme.id === own)
-            ? own : SettingsService.desktopTheme
-    }
-
-    function setTheme(key: string, theme: var): void {
-        root.update(key, { theme: theme || null })
-        root.conform()
-    }
-
-    // Families each theme has a face for, per module. Every module has 4×2.
-    // Adding a face means an entry here and one in the theme's registry.
+    // The shapes each module has a face for, smallest first. Adding a face
+    // means a row here and one in `Face.qml`.
     readonly property var faces: ({
+        media: ["2x2", "4x2", "4x4"],           timer: ["2x2", "4x2"],
+        claude: ["2x2", "4x2", "4x4"],          codex: ["2x2", "4x2", "4x4"],
+        battery: ["2x2", "4x2"],                devices: ["2x2", "4x2"],
+        volume: ["2x2", "4x2"],                 brightness: ["2x2", "4x2"],
+        network: ["2x2", "4x2"],                bluetooth: ["2x2", "4x2"],
+        weather: ["2x2", "4x2", "4x4", "8x2"],  stats: ["2x2", "4x2", "4x4"],
+        github: ["2x2", "4x2", "8x2"],          markets: ["2x2", "4x2", "4x4", "8x2"],
+        screentime: ["2x2", "4x2", "4x4", "8x2"],
+        updates: ["2x2", "4x2"],                pet: ["2x2", "4x2"],
+        games: ["2x2", "4x2"],                  calendar: ["2x2", "4x2", "4x4"],
+        notes: ["2x2", "4x2", "4x4", "8x2"],    tasks: ["2x2", "4x2", "4x4"],
+        clock: ["2x2", "4x2", "4x4", "8x2"],    photo: ["2x2", "4x2", "4x4", "8x2"],
+        spectrum: ["4x2", "8x2", "4x4"],        lyrics: ["2x2", "4x2", "8x2", "4x4"]
+    })
+
+    // A widget's symbol on its editor: what it is, not the state it is in.
+    // Claude and Codex have marks of their own.
+    readonly property var symbols: ({
+        media: "music", timer: "timer", battery: "bolt", devices: "headphones", volume: "speaker",
+        brightness: "󰃠", network: "network", bluetooth: "bluetooth", weather: "partly",
+        stats: "cpu", github: "github", markets: "trendup", screentime: "hourglass",
+        updates: "package", pet: "paw", games: "game", calendar: "calendar", notes: "note",
+        tasks: "tasks", clock: "clock", photo: "image", spectrum: "chart", lyrics: "mic"
+    })
+
+    function symbolOf(id: string): string {
+        return root.symbols[id] ?? ""
+    }
+
+    // The ways each module can be drawn, the default first. One with
+    // `families` is only offered at those shapes; at another, the widget
+    // wears the default and goes back to its own when it returns.
+    readonly property var variants: ({
+        clock: [{ id: "digits", label: "Digits" }, { id: "hands", label: "Hands" },
+            { id: "date", label: "Date" }, { id: "world", label: "World" }],
+        media: [{ id: "cover", label: "Cover" }, { id: "vinyl", label: "Vinyl" }],
+        timer: [{ id: "ring", label: "Ring" }, { id: "hourglass", label: "Hourglass" }],
+        claude: [{ id: "rings", label: "Rings" }, { id: "gauge", label: "Gauge" },
+            { id: "limits", label: "Limits" }],
+        codex: [{ id: "rings", label: "Rings" }, { id: "gauge", label: "Gauge" },
+            { id: "limits", label: "Limits" }],
+        battery: [{ id: "ring", label: "Ring" }, { id: "cell", label: "Cell" }],
+        volume: [{ id: "slider", label: "Slider" }, { id: "dial", label: "Dial" },
+            { id: "pair", label: "With brightness" }],
+        brightness: [{ id: "slider", label: "Slider" }, { id: "dial", label: "Dial" },
+            { id: "pair", label: "With volume" }],
+        network: [{ id: "signal", label: "Signal" }, { id: "traffic", label: "Traffic" }],
+        bluetooth: [{ id: "list", label: "Devices" }, { id: "symbol", label: "Symbol" }],
+        devices: [{ id: "rings", label: "Rings" }, { id: "list", label: "List" }],
+        weather: [{ id: "now", label: "Now" }, { id: "curve", label: "Curve" }],
+        stats: [{ id: "graphs", label: "Graphs" }, { id: "rings", label: "Rings" }],
+        github: [{ id: "wall", label: "Wall" }, { id: "count", label: "Count" }],
+        markets: [{ id: "chart", label: "Chart" }, { id: "list", label: "List" }],
+        screentime: [{ id: "apps", label: "Apps" }, { id: "day", label: "Day" }],
+        updates: [{ id: "count", label: "Count" }, { id: "list", label: "List" }],
+        pet: [{ id: "portrait", label: "Portrait" }, { id: "care", label: "Care" }],
+        games: [{ id: "best", label: "Best" }, { id: "shelf", label: "Shelf" }],
+        calendar: [{ id: "month", label: "Month" }, { id: "day", label: "Day" },
+            { id: "week", label: "Week", families: ["4x2"] }],
+        tasks: [{ id: "list", label: "List" }, { id: "ring", label: "Ring" }],
+        photo: [{ id: "full", label: "Full" }, { id: "print", label: "Print" }]
+    })
+
+    // What a widget saved under one of the old desk-wide themes looks most
+    // like now; a module left out of a theme takes its default. A map is by
+    // shape, `any` for the rest.
+    readonly property var themed: ({
         modern: {
-            media: ["2x2", "4x2", "4x4"],           timer: ["2x2", "4x2"],
-            claude: ["2x2", "4x2", "4x4"],          battery: ["2x2", "4x2"],
-            codex: ["2x2", "4x2", "4x4"],
-            volume: ["2x2", "4x2"],                 brightness: ["2x2", "4x2"],
-            network: ["2x2", "4x2"],                bluetooth: ["2x2", "4x2"],
-            devices: ["2x2", "4x2"],
-            weather: ["2x2", "4x2", "4x4", "8x2"],  stats: ["2x2", "4x2", "4x4"],
-            github: ["2x2", "4x2", "8x2"],          markets: ["2x2", "4x2", "4x4", "8x2"],
-            screentime: ["2x2", "4x2", "4x4", "8x2"],
-            updates: ["2x2", "4x2"],                pet: ["2x2", "4x2"],
-            games: ["2x2", "4x2"],                  calendar: ["2x2", "4x2", "4x4"],
-            notes: ["2x2", "4x2", "4x4", "8x2"],    tasks: ["2x2", "4x2", "4x4"],
-            clock: ["2x2", "4x2", "8x2"],           photo: ["2x2", "4x2", "4x4", "8x2"],
-            spectrum: ["4x2", "8x2", "4x4"]
+            calendar: { "2x2": "day", "4x2": "week", any: "month" }
         },
         analogue: {
-            media: ["2x2", "4x2", "4x4"],           timer: ["2x2", "4x2"],
-            claude: ["2x2", "4x2"],                 battery: ["2x2", "4x2"],
-            codex: ["2x2", "4x2"],
-            volume: ["2x2", "4x2"],                 brightness: ["2x2", "4x2"],
-            network: ["2x2", "4x2"],                bluetooth: ["2x2", "4x2"],
-            devices: ["2x2", "4x2"],
-            weather: ["2x2", "4x2", "4x4", "8x2"],  stats: ["2x2", "4x2", "4x4"],
-            github: ["2x2", "4x2", "8x2"],          markets: ["2x2", "4x2"],
-            screentime: ["2x2", "4x2", "4x4"],
-            updates: ["2x2", "4x2"],                pet: ["2x2", "4x2"],
-            games: ["2x2", "4x2"],                  calendar: ["2x2", "4x2", "4x4"],
-            notes: ["2x2", "4x2", "4x4", "8x2"],    tasks: ["2x2", "4x2", "4x4"],
-            clock: ["2x2", "4x2", "4x4", "8x2"],    photo: ["2x2", "4x2", "4x4", "8x2"],
-            spectrum: ["4x2", "8x2", "4x4"]
-        },
-        // Not a theme: the lyrics, which wear one face in every theme
-        // (`themeOf`).
-        lyrics: {
-            lyrics: ["2x2", "4x2", "8x2", "4x4"]
+            clock: "hands", media: "vinyl", timer: "hourglass", claude: "gauge", codex: "gauge",
+            battery: "cell", volume: "dial", brightness: "slider", bluetooth: "symbol",
+            stats: { "4x4": "graphs", any: "rings" }, screentime: "day",
+            calendar: { "2x2": "day", "4x2": "week", any: "month" }, photo: "print"
         },
         sticker: {
-            media: ["2x2", "4x2", "4x4"],           timer: ["2x2", "4x2"],
-            claude: ["2x2", "4x2"],                 battery: ["2x2", "4x2"],
-            codex: ["2x2", "4x2"],
-            volume: ["2x2", "4x2"],                 brightness: ["2x2", "4x2"],
-            network: ["2x2", "4x2"],                bluetooth: ["2x2", "4x2"],
-            devices: ["2x2", "4x2"],
-            weather: ["2x2", "4x2", "8x2"],         stats: ["2x2", "4x2"],
-            github: ["2x2", "4x2", "8x2"],          markets: ["2x2", "4x2"],
-            screentime: ["2x2", "4x2"],
-            updates: ["2x2", "4x2"],                pet: ["2x2", "4x2"],
-            games: ["2x2", "4x2"],                  calendar: ["2x2", "4x2", "4x4"],
-            notes: ["2x2", "4x2", "4x4", "8x2"],    tasks: ["2x2", "4x2", "4x4"],
-            clock: ["2x2", "4x2", "4x4", "8x2"],    photo: ["2x2", "4x2", "4x4", "8x2"],
-            spectrum: ["4x2", "8x2", "4x4"]
+            clock: { "2x2": "hands", "4x4": "hands", any: "digits" }, media: "vinyl",
+            battery: "cell", volume: "dial", brightness: "dial", bluetooth: "symbol",
+            stats: "rings", screentime: "day", tasks: "ring",
+            calendar: { "2x2": "day", "4x2": "week", any: "month" }
         }
     })
 
-    // `theme` defaults to the desktop's.
-    function familiesFor(id: string, theme = ""): var {
-        if (id === "lyrics")
-            return root.faces.lyrics.lyrics
-        const table = root.faces[theme !== "" ? theme : SettingsService.desktopTheme]
-            ?? root.faces.modern
-        return table[id] ?? ["4x2"]
+    function variantsFor(id: string, familyId: string): var {
+        return (root.variants[id] ?? []).filter(entry =>
+            entry.families === undefined || entry.families.indexOf(familyId) >= 0)
     }
 
-    function offers(id: string, familyId: string, theme = ""): bool {
-        return root.familiesFor(id, theme).indexOf(familyId) >= 0
+    // Read, never written back: a row keeps the theme it was saved with until
+    // a variant is chosen for it.
+    function inherited(widget: var, familyId: string): string {
+        const theme = root.themed[widget.theme] !== undefined
+            ? widget.theme : SettingsService.desktopTheme ?? "modern"
+        const kept = (root.themed[theme] ?? {})[widget.id]
+        return typeof kept === "object" ? kept[familyId] ?? kept.any : kept ?? ""
+    }
+
+    // The variant a widget is drawn in: its own, else what its theme was,
+    // else the module's first. "" for a module with only one.
+    function variantOf(widget: var): string {
+        if (!widget)
+            return ""
+        const familyId = root.familyOf(widget)
+        const offered = root.variantsFor(widget.id, familyId)
+        const wanted = (root.variants[widget.id] ?? []).some(entry => entry.id === widget.variant)
+            ? widget.variant : root.inherited(widget, familyId)
+        return offered.some(entry => entry.id === wanted) ? wanted : offered[0]?.id ?? ""
+    }
+
+    function setVariant(key: string, variant: string): void {
+        root.update(key, { variant: variant, theme: null })
+    }
+
+    function familiesFor(id: string): var {
+        return root.faces[id] ?? ["4x2"]
+    }
+
+    function offers(id: string, familyId: string): bool {
+        return root.familiesFor(id).indexOf(familyId) >= 0
     }
 
     // Without a face for `familyId`, use the largest offered family that fits
     // inside it, so a widget never grows into a neighbour.
-    function drawnFamily(id: string, familyId: string, theme: string): string {
-        if (root.offers(id, familyId, theme))
+    function drawnFamily(id: string, familyId: string): string {
+        if (root.offers(id, familyId))
             return familyId
         const shape = root.family(familyId)
         let best = "2x2"
         let bestArea = 0
-        for (const offered of root.familiesFor(id, theme)) {
+        for (const offered of root.familiesFor(id)) {
             const candidate = root.family(offered)
             const area = candidate.cols * candidate.rows
             if (candidate.cols <= shape.cols && candidate.rows <= shape.rows && area > bestArea) {
@@ -187,22 +217,6 @@ Singleton {
             }
         }
         return best
-    }
-
-    // After a theme change, store each row's family as actually drawn. Only
-    // ever shrinks, so no re-placement is needed.
-    function conform(): void {
-        for (const widget of root.squares) {
-            const kept = widget.family ?? "4x2"
-            const drawn = root.drawnFamily(widget.id, kept, root.themeOf(widget))
-            if (drawn !== kept)
-                root.update(widget.key, { family: drawn })
-        }
-    }
-
-    Connections {
-        target: SettingsService
-        function onDesktopThemeChanged(): void { root.conform() }
     }
 
     // ── BOARD ───────────────────────────────────────────────────────────────
@@ -399,9 +413,12 @@ Singleton {
     //   id       module shown
     //   col/row  top-left cell
     //   family   one of the four shapes
-    //   theme    optional; defaults to the desktop's
-    //   style    optional; defaults to the desktop's
+    //   variant  optional; which of the module's faces (`variants`)
+    //   theme    optional, from before there were variants (`themed`)
     //   opacity  optional; defaults to the desktop's
+    //   hours24, seconds
+    //            optional, a clock's; default to the shell's
+    //   cities   optional, a world clock's: a list of time zones
     //
     // `normalise` migrates legacy rows: a missing `key`, and the removed
     // `bare`, `style` and `ink` fields.
@@ -748,8 +765,6 @@ Singleton {
     // at the first free one. Returns "" if there is no room. `fields` are
     // extra row fields (e.g. which note), so pinning is a single write.
     function add(id: string, name: string, col = -1, row = -1, fields = null): string {
-        if (!ModuleService.entry(id))
-            return ""
         const familyId = root.familiesFor(id)[0] ?? "4x2"
         const spot = col >= 0
             ? root.nearestFree(name, col, row, familyId, "")
@@ -764,6 +779,9 @@ Singleton {
             row: spot.row,
             family: familyId
         })
+        const variant = root.variantsFor(id, familyId)[0]
+        if (variant)
+            row_.variant = variant.id
         const screen = root.screenField(name)
         if (screen !== null)
             row_.screen = screen
@@ -775,16 +793,6 @@ Singleton {
         if (root.selected === key)
             root.selected = ""
         root.write(root.widgets.filter(widget => widget.key !== key))
-    }
-
-    // Removes every row whose `field` equals `value` (e.g. an archived note).
-    function removeMatching(field: string, value: var): void {
-        const kept = root.widgets.filter(widget => widget[field] !== value)
-        if (kept.length === root.widgets.length)
-            return
-        if (root.selected !== "" && !kept.some(widget => widget.key === root.selected))
-            root.selected = ""
-        root.write(kept)
     }
 
     // ── DECKS ───────────────────────────────────────────────────────────────
@@ -865,7 +873,7 @@ Singleton {
         const target = root.deckOn(name, edge)
         if (!target) {
             const made = {
-                key: root.newKey("notes"), id: "notes", edge: edge, notes: [noteKey], along: 0
+                key: root.newKey("notes"), id: "notes", edge: edge, notes: [noteKey], along: 0.5
             }
             const screen = root.screenField(name)
             if (screen !== null)
@@ -968,7 +976,7 @@ Singleton {
             root.placeNote(noteKey, root.nameOf(deck), deck.edge)
     }
 
-    // A note ticked on or off a deck from the inspector.
+    // A note ticked on or off a deck from the editor.
     function toggleDeckNote(key: string, noteKey: string): void {
         const deck = root.entryOf(key)
         if (!root.isDeck(deck))
@@ -1011,7 +1019,7 @@ Singleton {
 
     // ── THE SPECTRUM'S LOOK ─────────────────────────────────────────────────
     //
-    // Each spectrum's own, on its row, set from its inspector, on the grid and
+    // Each spectrum's own, on its row, set from its editor, on the grid and
     // on an edge alike. A field that is absent or out of range is the
     // default. A colour is "palette", the accent, which follows the
     // wallpaper, or one of `Theme.fixedColours`, which does not.
@@ -1143,7 +1151,7 @@ Singleton {
 
     // Between the grid and an edge, as a note goes, keeping the key and the
     // look. What only one of the two has is dropped: a square's place, shape,
-    // face, style and capsule opacity; an edge's height and bar opacity.
+    // variant and capsule opacity; an edge's height and bar opacity.
     function spectrumToEdge(key: string, name: string, edge: string): void {
         const widget = root.entryOf(key)
         if (!widget || widget.id !== "spectrum" || root.isEdge(widget)
@@ -1152,7 +1160,7 @@ Singleton {
         if (root.selected === key)
             root.selected = ""
         const next = Object.assign({}, widget, { edge: edge })
-        for (const field of ["col", "row", "family", "theme", "style", "opacity", "screen"])
+        for (const field of ["col", "row", "family", "variant", "theme", "opacity", "screen"])
             delete next[field]
         const screen = root.screenField(name)
         if (screen !== null)
@@ -1201,7 +1209,7 @@ Singleton {
     // possible.
     function setFamily(key: string, familyId: string): void {
         const widget = root.entryOf(key)
-        if (!widget || !root.offers(widget.id, familyId, root.themeOf(widget)))
+        if (!widget || !root.offers(widget.id, familyId))
             return
         if (root.familyOf(widget) === familyId)
             return
@@ -1218,7 +1226,7 @@ Singleton {
         const widget = root.entryOf(key)
         if (!widget)
             return
-        const families = root.familiesFor(widget.id, root.themeOf(widget))
+        const families = root.familiesFor(widget.id)
         const at = families.indexOf(root.familyOf(widget))
         const spot = root.spotOf(widget)
         for (let step = 1; step < families.length; step++) {
@@ -1236,8 +1244,8 @@ Singleton {
     // cell. Beyond every footprint, the nearest corner decides.
     readonly property real handleInset: 0.35
 
-    function familyNearest(id: string, cols: real, rows: real, theme = ""): string {
-        const offered = root.familiesFor(id, theme)
+    function familyNearest(id: string, cols: real, rows: real): string {
+        const offered = root.familiesFor(id)
         const x = cols - root.handleInset
         const y = rows - root.handleInset
         let best = ""
@@ -1266,15 +1274,13 @@ Singleton {
 
     // ── APPEARANCE ──────────────────────────────────────────────────────────
     //
-    // Opacity, like theme, defaults to the desktop setting unless the row
-    // overrides it, and thins either ground. Colours always come from the
-    // active palette.
+    // Opacity defaults to the desktop setting unless the row overrides it, and
+    // thins either ground. Colours always come from the active palette.
 
-    // Notes draw their own paper, photos are their picture, the spectrum is
-    // its bars and a sticker is cut out of nothing: no capsule.
+    // Notes draw their own paper, photos are their picture and the spectrum is
+    // its bars: no capsule.
     function bare(widget: var): bool {
-        return !!widget && (widget.id === "notes" || widget.id === "photo" || widget.id === "spectrum"
-            || root.themeOf(widget) === "sticker")
+        return !!widget && (widget.id === "notes" || widget.id === "photo" || widget.id === "spectrum")
     }
 
     function opacityOf(widget: var): int {
@@ -1291,41 +1297,37 @@ Singleton {
     // ground is the island black.
     //
     //   ground      the capsule
-    //   border      its edge
-    //   text        readings and glyphs
+    //   text        readings and icons
     //   muted       labels
-    //   accent      rings, sparklines, bars
-    //   accentText  content on the accent
-    //   raised      tracks, placeholders
-    //   dim         a ring's empty track
-    //   red, green, yellow, blue
-    //               the palette's other hues, which a sticker is cut from
-    //   paper       a sticker's die-cut edge
+    //   faint       units, times, counts
+    //   accent      lines, rings and marks; `accentText` sits on it
+    //   fill        what is on or filled; `on` sits on it
+    //   raised      tracks, placeholders and buttons
+    //   lifted      a step above, for a tick or a mark on a track
+    //   good, warm, bad
+    //               the palette's green, yellow and red
     //
     // All values are `color`, not strings, because faces read `.r` etc. Wrap
     // any literal in `Qt.color()`.
     function inkFor(widget: var): var {
-        const ink = {
-            ground: Theme.island, border: Theme.veilLineOf(Theme.deskStyle),
-            text: Theme.text, muted: Theme.textMuted,
-            accent: Theme.accent, accentText: Theme.accentText,
-            raised: Theme.veilHoverOf(Theme.deskStyle), dim: Theme.indicatorDim,
-            red: Theme.red, green: Theme.green, yellow: Theme.yellow, blue: Theme.blue,
-            paper: Theme.stickerPaper
+        return {
+            ground: Theme.island, text: Theme.text, muted: Theme.textMuted, faint: Theme.textFaint,
+            accent: Theme.accentInk, accentText: Theme.island,
+            fill: Theme.accentFill, on: Theme.accentOn,
+            raised: Theme.veilHoverOf(Theme.deskStyle), lifted: Theme.veilRaisedOf(Theme.deskStyle),
+            good: Theme.green, warm: Theme.yellow, bad: Theme.red
         }
-        return ink
     }
 
     // ── PICTURES ────────────────────────────────────────────────────────────
     //
     // A photo widget's picture is a path on its row (`picture`), so it
-    // travels with the profile, and an Analogue print writes the row's
-    // `caption` under it. It is chosen on the desk, in the picker that takes
-    // the inspector's place (`Picker.qml`).
+    // travels with the profile, as does the `caption` written on it. It is
+    // chosen on the desk, in the picker the widget's editor opens into (`Picker.qml`).
 
     readonly property var pictureTypes: ["png", "jpg", "jpeg", "webp", "bmp"]
 
-    // The key whose picker is open, or "". It closes with the inspector.
+    // The key whose picker is open, or "". It closes with the editor.
     property string picking: ""
 
     // Takes a path or a file:// URL. Anything that is not a picture is
@@ -1365,7 +1367,7 @@ Singleton {
 
     property bool editing: false
 
-    // True while the inspector's caption field is typed in. The surface holds
+    // True while an editor's caption field is typed in. The surface holds
     // the keyboard for that long and no longer (`Desktop.qml`).
     property bool typing: false
 
@@ -1378,8 +1380,12 @@ Singleton {
     // Key of the widget being dragged (drawn on top), or "".
     property string dragging: ""
 
-    // Key of the widget whose inspector is open, or "".
+    // Key of the widget that is open as its own editor, or "".
     property string selected: ""
+
+    // The widgets whose editor is standing in for them, opening and closing
+    // included: they are not drawn meanwhile.
+    property list<string> grown: []
 
     // Drop preview for the widget or tray tile being dragged: the screen, the
     // cell and the family. Null when nothing is dragged. The screen is in it
@@ -1451,7 +1457,7 @@ Singleton {
     property string editingScreen: ""
 
     // Where the card is: the screen the pointer is on, which `Desktop.qml`
-    // claims as it crosses. The inspector and the picker follow the widget
+    // claims as it crosses. The editor and the picker follow the widget
     // they are about, so neither has a screen of its own to remember.
     property string galleryScreen: ""
 
@@ -1482,7 +1488,10 @@ Singleton {
         root.menu = null
         root.typing = false
         root.picking = ""
-        if (on && name !== "") {
+        // From a key there is no screen to name: the one in use.
+        if (on && name === "")
+            name = HyprlandService.focusedMonitor || Quickshell.screens[0].name
+        if (on) {
             root.editingScreen = name
             root.galleryScreen = name
         }

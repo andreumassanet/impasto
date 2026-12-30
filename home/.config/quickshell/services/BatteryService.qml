@@ -30,6 +30,9 @@ Singleton {
     readonly property int state: root.available ? root.device.state : UPowerDeviceState.Unknown
     readonly property bool charging: root.state === UPowerDeviceState.Charging
     readonly property bool full: root.state === UPowerDeviceState.FullyCharged
+    // Plugged in and not filling: it is at its charge limit.
+    readonly property bool held: root.state === UPowerDeviceState.PendingCharge
+    readonly property bool plugged: root.charging || root.full || root.held
     readonly property bool low: root.available && !root.charging && !root.full && root.percent <= 20
 
     // Listed rather than computed: the Material Design battery glyphs are not
@@ -58,20 +61,22 @@ Singleton {
     readonly property int secondsToEmpty: root.available ? root.device.timeToEmpty : 0
     readonly property int secondsToFull: root.available ? root.device.timeToFull : 0
 
-    // Empty rather than "0 min" when there is no estimate.
-    readonly property string estimate: {
-        if (!root.available)
+    // The time to full or to empty, and "" rather than "0 min" when there is
+    // no estimate.
+    readonly property string span: {
+        const seconds = root.full ? 0 : root.charging ? root.secondsToFull : root.secondsToEmpty
+        if (!root.available || seconds <= 0)
             return ""
-        if (root.full)
-            return Tr.t("Fully charged")
-        const seconds = root.charging ? root.secondsToFull : root.secondsToEmpty
-        if (seconds <= 0)
-            return root.charging ? Tr.t("Charging") : ""
-        const hours = Math.floor(seconds / 3600)
-        const minutes = Math.round((seconds % 3600) / 60)
+        const total = Math.round(seconds / 60)
+        const hours = Math.floor(total / 60)
+        const minutes = total % 60
         const span = hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`
         return root.charging ? Tr.t("%1 to full").arg(span) : Tr.t("%1 left").arg(span)
     }
+
+    // The same as one phrase, for where the state is not said beside it.
+    readonly property string estimate: root.span !== "" ? root.span
+        : root.full ? Tr.t("Fully charged") : root.charging ? Tr.t("Charging") : ""
 
     // ── DETAILS ─────────────────────────────────────────────────────────────
     //
@@ -79,10 +84,6 @@ Singleton {
 
     // Watts, unsigned; the direction is in `stateWord`.
     readonly property real watts: root.available ? Math.abs(root.device.changeRate) : 0
-
-    // Wh in the cell right now, and what it held when it was new.
-    readonly property real energy: root.available ? root.device.energy : 0
-    readonly property real energyCapacity: root.available ? root.device.energyCapacity : 0
 
     // Remaining capacity versus design, only when the battery reports it.
     readonly property bool healthKnown: root.available && root.device.healthSupported
@@ -96,7 +97,8 @@ Singleton {
             return Tr.t("Full")
         if (root.charging)
             return Tr.t("Charging")
-        return Tr.t("On battery")
+        // At a charge limit, or waiting to start.
+        return Tr.t(root.held ? "Plugged in" : "On battery")
     }
 
     readonly property string icon: {

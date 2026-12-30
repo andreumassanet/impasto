@@ -7,6 +7,8 @@
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -62,7 +64,7 @@ FloatingWindow {
             HyprlandService.loadBinds()
             field.text = ""
             root.filter = ""
-            field.forceActiveFocus()
+            field.input.forceActiveFocus()
         } else if (root.shown) {
             root.shown = false
         }
@@ -75,17 +77,18 @@ FloatingWindow {
             id: column
 
             anchors.fill: parent
-            anchors.margins: Theme.panelPadding + Theme.radiusSmall
-            spacing: 18
+            anchors.margins: Theme.panelPadding + Theme.panelGap
+            spacing: Theme.rowGap
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 14
+                spacing: Theme.rowGap
 
                 Text {
+                    Layout.leftMargin: 6
                     text: Tr.t("Keys")
                     font.family: Theme.fontDisplay
-                    font.pixelSize: Theme.fontSizeWidget
+                    font.pixelSize: Theme.fontSizeTitle
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
@@ -94,7 +97,7 @@ FloatingWindow {
                 // the second.
                 SegmentedControl {
                     visible: ShortcutService.sheetTabbed
-                    Layout.leftMargin: Theme.panelPadding
+                    onCard: false
                     options: ShortcutService.sheetTabs
                     current: ShortcutService.sheetTab
                     onSelected: id => ShortcutService.sheetTab = id
@@ -102,40 +105,23 @@ FloatingWindow {
 
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    Layout.preferredWidth: 320
-                    Layout.preferredHeight: ShortcutService.sheetFieldHeight
-                    radius: Theme.radiusPill
-                    color: Theme.islandSurface
+                SearchField {
+                    id: field
 
-                    TextInput {
-                        id: field
-
-                        anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 16
-                        verticalAlignment: TextInput.AlignVCenter
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeMedium
-                        color: Theme.text
-                        clip: true
-                        onTextEdited: root.filter = text
-                        // The first Escape clears the filter, the next closes.
-                        Keys.onEscapePressed: {
-                            if (root.filter === "") {
-                                root.shown = false
-                            } else {
-                                text = ""
-                                root.filter = ""
-                            }
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: field.text === ""
-                            text: Tr.t("Find a key, or what it does…")
-                            font: field.font
-                            color: Theme.textMuted
+                    Layout.preferredWidth: 360
+                    Layout.preferredHeight: 48
+                    placeholder: Tr.t("Find a key, or what it does…")
+                    onEdited: text => root.filter = text
+                    // The first Escape clears the filter, the next closes.
+                    onPressed: event => {
+                        if (event.key !== Qt.Key_Escape)
+                            return
+                        event.accepted = true
+                        if (root.filter === "") {
+                            root.shown = false
+                        } else {
+                            field.text = ""
+                            root.filter = ""
                         }
                     }
                 }
@@ -148,11 +134,21 @@ FloatingWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height / 3
+                    visible: root.groups.length === 0
+                    text: HyprlandService.binds.length === 0 ? Tr.t("Reading the keys…") : Tr.t("No key does that.")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    color: Theme.textMuted
+                }
+
                 Row {
                     id: columnsRow
 
                     width: parent.width
-                    spacing: 16
+                    spacing: Theme.panelGap
 
                     Repeater {
                         model: root.columns
@@ -163,38 +159,32 @@ FloatingWindow {
                             required property var modelData
 
                             width: (columnsRow.width - (root.columnCount - 1) * columnsRow.spacing) / root.columnCount
-                            spacing: 16
+                            spacing: Theme.panelGap
 
                             Repeater {
                                 model: stack.modelData
 
-                                Rectangle {
+                                Card {
                                     id: card
 
                                     required property var modelData
 
                                     width: stack.width
-                                    height: cardColumn.implicitHeight + 2 * 16
-                                    radius: Theme.radiusLarge
-                                    color: Theme.islandSurface
+                                    height: cardColumn.implicitHeight + 2 * card.padding
 
                                     ColumnLayout {
                                         id: cardColumn
 
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.margins: 16
+                                        width: parent.width
                                         spacing: 10
 
                                         Text {
                                             Layout.bottomMargin: 2
-                                            text: Tr.t(card.modelData.name).toUpperCase()
+                                            text: Tr.t(card.modelData.name)
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSizeSmall
-                                            font.weight: Font.Bold
-                                            font.letterSpacing: 1
-                                            color: Theme.accent
+                                            font.weight: Font.DemiBold
+                                            color: Theme.textMuted
                                         }
 
                                         Repeater {
@@ -206,47 +196,21 @@ FloatingWindow {
                                                 required property var modelData
 
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: Theme.rowGap
 
                                                 Text {
                                                     Layout.fillWidth: true
                                                     text: keyRow.modelData.action
                                                     wrapMode: Text.WordWrap
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: Theme.fontSizeSmall
+                                                    font.pixelSize: Theme.fontSizeRegular
+                                                    font.weight: Font.Medium
                                                     color: Theme.text
                                                 }
 
-                                                Row {
-                                                    spacing: 4
-
-                                                    Repeater {
-                                                        model: keyRow.modelData.caps
-
-                                                        Rectangle {
-                                                            required property string modelData
-
-                                                            width: Math.max(26, capLabel.implicitWidth + 14)
-                                                            height: 24
-                                                            radius: Theme.radiusSmall
-                                                            color: Theme.islandSurfaceHover
-                                                            border.color: Theme.islandBorder
-
-                                                            Text {
-                                                                id: capLabel
-
-                                                                anchors.centerIn: parent
-                                                                text: parent.modelData
-                                                                // An arrow is a glyph from the icon font,
-                                                                // which only the mono face carries.
-                                                                readonly property bool glyph: text.codePointAt(0) >= 0xE000
-                                                                font.family: glyph ? Theme.fontMono : Theme.fontFamily
-                                                                font.pixelSize: glyph ? Theme.fontSizeRegular : Theme.fontSizeLabel
-                                                                font.weight: Font.DemiBold
-                                                                color: Theme.text
-                                                            }
-                                                        }
-                                                    }
+                                                KeyChords {
+                                                    chords: keyRow.modelData.chords
+                                                    stacked: true
                                                 }
                                             }
                                         }

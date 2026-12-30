@@ -36,6 +36,10 @@ PanelWindow {
     id: root
     CornerGuard {}
 
+    // Its surfaces are veils over the dock's own ground (`Theme.surfaceIn`).
+    readonly property bool glassy: true
+    readonly property string groundStyle: Theme.dockStyle
+
     // The dock only requests the launcher; `shell.qml` wires it to the island.
     signal launcherRequested()
 
@@ -63,9 +67,7 @@ PanelWindow {
 
     property real slide: root.out ? 0 : 1
 
-    Behavior on slide {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on slide { Move {} }
 
     readonly property real offsetX: root.slide * DockService.hiddenX
     readonly property real offsetY: root.slide * DockService.hiddenY
@@ -329,12 +331,12 @@ PanelWindow {
         // follows the pointer.
         Behavior on width {
             enabled: root.swell === 0
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+            Move {}
         }
 
         Behavior on height {
             enabled: root.swell === 0
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+            Move {}
         }
 
         // The same shadow as the bar and the windows, on its own switch: a
@@ -350,8 +352,7 @@ PanelWindow {
 
         // Classic is the island's black, at the Background setting's opacity
         // over the compositor's blur; glass is the terminal's ground, with
-        // its lit edge. The border keeps its own alpha, so a translucent
-        // capsule still has an edge.
+        // its lit edge; only glass has a rim.
         Rectangle {
             id: ground
 
@@ -359,7 +360,7 @@ PanelWindow {
             radius: Theme.dockRadius
             color: Theme.groundAt(Theme.dockStyle, SettingsService.dockOpacity / 100)
             border.color: Theme.rimOf(Theme.dockStyle)
-            border.width: 1
+            border.width: Theme.dockGlass ? 1 : 0
 
             GlassSheen {
                 shape: ground
@@ -392,7 +393,7 @@ PanelWindow {
 
             Behavior on scale {
                 enabled: !SettingsService.dockMagnify
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+                Move { duration: Theme.durationMedium }
             }
 
             // The grown icon and half the gap either side answer the pointer,
@@ -411,12 +412,12 @@ PanelWindow {
                 anchors.fill: parent
                 anchors.margins: -3
                 radius: Theme.radiusMedium
-                color: Theme.veilHoverOf(Theme.dockStyle)
+                color: Theme.surfaceHoverIn(root)
                 opacity: launcher.hovered && !SettingsService.dockMagnify ? 1 : 0
                 visible: opacity > 0
 
                 Behavior on opacity {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+                    Fade { duration: Theme.durationFast }
                 }
             }
 
@@ -426,14 +427,15 @@ PanelWindow {
             readonly property real nudge: (Theme.dockGap - Theme.dockPadding
                 + (Theme.dockGlass ? 4 : 1)) / 2
 
-            Text {
+            Icon {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: root.vertical ? 0 : launcher.nudge
                 anchors.verticalCenterOffset: root.vertical ? launcher.nudge : 0
-                text: "󰀻"
-                font.family: Theme.fontMono
-                font.pixelSize: Math.round((Theme.dockIcon - 2 * Theme.dockInset) * 0.58)
-                color: Theme.text
+                name: "grid"
+                size: Math.round((Theme.dockIcon - 2 * Theme.dockInset) * 0.58)
+                scale: launcherTap.pressed ? Theme.pressed : 1
+
+                Behavior on scale { Move { duration: Theme.durationMedium } }
             }
 
             HoverHandler {
@@ -449,6 +451,8 @@ PanelWindow {
             }
 
             TapHandler {
+                id: launcherTap
+
                 onSingleTapped: {
                     root.closeMenu()
                     root.launcherRequested()
@@ -598,19 +602,17 @@ PanelWindow {
             && DockService.dragging === "" && !root.menuItem ? 1 : 0
         visible: opacity > 0
 
-        Behavior on opacity {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-        }
+        Behavior on opacity { Fade { duration: Theme.durationFast } }
 
         Rectangle {
             id: plate
 
-            width: name.implicitWidth + 20
-            height: name.implicitHeight + 12
-            radius: Theme.radiusMedium
+            width: name.implicitWidth + 24
+            height: Theme.controlSmall
+            radius: height / 2
             color: Theme.groundOf(Theme.dockStyle)
             border.color: Theme.rimOf(Theme.dockStyle)
-            border.width: 1
+            border.width: Theme.dockGlass ? 1 : 0
 
             GlassSheen {
                 shape: plate

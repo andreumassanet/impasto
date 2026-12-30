@@ -9,6 +9,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 import "../theme"
 import "../services"
@@ -24,7 +25,10 @@ import "../components"
 // died mid-capture. A bare key is safe because nothing is bound to one.
 //
 // The row is one line at rest; clicking the combination opens the editor
-// under it. Sits in a `SettingGroup`'s card.
+// under it. Sits in a `SettingGroup`.
+//
+// A bind of the profile's by default. A key kept somewhere else gives
+// `current` and takes `applied` itself; `own` is that case.
 Item {
     id: root
 
@@ -32,10 +36,22 @@ Item {
     property string description: ""
     property string label: ""
 
-    readonly property string current: ShortcutService.current(root.description)
+    property bool own: false
+    property string current: ShortcutService.current(root.description)
 
-    // A mouse button: shown, and not opened.
-    readonly property bool fixed: ShortcutService.fixed(root.description)
+    signal applied(string combination)
+
+    function apply(combination: string): void {
+        root.editing = false
+        if (!root.own)
+            ShortcutService.rebind(root.description, combination)
+        root.applied(combination)
+    }
+
+    // Shown, and not opened: a mouse button, or a bind of the user's own file,
+    // which keeps its key there. The shell's are all "Category · Action".
+    readonly property bool fixed: !root.own
+        && (ShortcutService.fixed(root.description) || !root.description.includes(" · "))
 
     property bool editing: false
 
@@ -68,10 +84,12 @@ Item {
             .filter(entry => entry === mod ? !has : root.mods.indexOf(entry) >= 0)
     }
 
-    Layout.fillWidth: true
-    implicitHeight: body.implicitHeight + (root.editing ? 28 : 18)
+    property bool found: false
 
-    SettingDivider {}
+    Layout.fillWidth: true
+    implicitHeight: Math.max(Theme.rowHeight, body.implicitHeight + (root.editing ? 2 * Theme.rowPadding : 12))
+
+    SettingGround { lit: root.found }
 
     ColumnLayout {
         id: body
@@ -79,9 +97,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        spacing: 10
+        anchors.leftMargin: Theme.rowPadding
+        anchors.rightMargin: Theme.rowPadding - 6
+        spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
@@ -92,7 +110,7 @@ Item {
                 text: Tr.t(root.label)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: Theme.fontSizeRegular
                 font.weight: Font.Medium
                 color: Theme.text
             }
@@ -104,24 +122,41 @@ Item {
                 readonly property bool lit:
                     root.editing || (comboMouse.containsMouse && !root.fixed)
 
-                implicitWidth: Math.max(104, shown.implicitWidth + 18)
-                implicitHeight: 22
-                radius: Theme.radiusSmall - 2
-                color: combination.lit ? Theme.islandSurfaceHover : Theme.island
-                border.color: combination.lit ? Theme.accent : Theme.islandBorder
-                border.width: 1
+                implicitWidth: shown.width + 12
+                implicitHeight: 36
+                radius: height / 2
+                color: combination.lit ? Theme.surfaceHoverIn(QsWindow.window)
+                    : Qt.alpha(Theme.surfaceHoverIn(QsWindow.window), 0)
 
                 Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
-                Text {
+                Row {
                     id: shown
 
                     anchors.centerIn: parent
-                    text: root.current !== "" ? root.current : Tr.t("unbound")
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: root.current !== "" ? Theme.text : Theme.textMuted
+                    spacing: 4
+
+                    Repeater {
+                        model: root.current.split("+").map(part => part.trim()).filter(part => part !== "")
+
+                        KeyCap {
+                            required property string modelData
+
+                            label: modelData
+                            ground: combination.lit ? Theme.surfaceRaisedIn(QsWindow.window)
+                                : Theme.surfaceHoverIn(QsWindow.window)
+                        }
+                    }
+
+                    Text {
+                        visible: root.current === ""
+                        leftPadding: 8
+                        rightPadding: 8
+                        text: Tr.t("unbound")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.textFaint
+                    }
                 }
 
                 MouseArea {
@@ -150,55 +185,27 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                spacing: 6
 
                 Repeater {
                     model: HyprlandService.modifierNames
 
-                    Rectangle {
-                        id: chip
-
+                    PillButton {
                         required property var modelData
-                        readonly property bool on: root.mods.indexOf(chip.modelData.name) >= 0
 
-                        implicitWidth: 64
-                        implicitHeight: 28
-                        radius: Theme.radiusSmall
-                        color: chip.on ? Theme.accent
-                            : (chipMouse.containsMouse ? Theme.islandSurfaceHover : Theme.island)
-                        border.color: chip.on ? Theme.accent : Theme.islandBorder
-                        border.width: 1
-
-                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: chip.modelData.name
-                            font.family: Theme.fontMono
-                            font.pixelSize: Theme.fontSizeLabel
-                            font.weight: chip.on ? Font.DemiBold : Font.Normal
-                            color: chip.on ? Theme.accentText : Theme.textMuted
-                        }
-
-                        MouseArea {
-                            id: chipMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.toggleMod(chip.modelData.name)
-                        }
+                        text: modelData.name
+                        active: root.mods.indexOf(modelData.name) >= 0
+                        onClicked: root.toggleMod(modelData.name)
                     }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 28
-                    radius: Theme.radiusSmall
-                    color: keyInput.activeFocus ? Theme.islandSurfaceHover : Theme.island
-                    border.color: keyInput.activeFocus ? Theme.accent : Theme.islandBorder
-                    border.width: 1
+                    implicitHeight: Theme.controlSmall
+                    radius: height / 2
+                    color: keyInput.activeFocus ? Theme.accentTint : Theme.surfaceHoverIn(QsWindow.window)
 
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
                     Text {
                         anchors.centerIn: parent
@@ -210,8 +217,8 @@ Item {
                         }
                         font.family: root.key !== "" && !keyInput.activeFocus
                             ? Theme.fontMono : Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLabel
-                        color: keyInput.activeFocus ? Theme.accent
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: keyInput.activeFocus ? Theme.accentInk
                             : (root.key !== "" ? Theme.text : Theme.textMuted)
                     }
 
@@ -250,35 +257,34 @@ Item {
                         if (root.key === "")
                             return Tr.t("Pick the key, and any modifiers to hold with it.")
                         if (root.clash !== "")
-                            return `${root.draft} ${Tr.t("is already")} ${root.clash}. ${Tr.t("Both would fire.")}`
+                            return `${root.draft} ${Tr.t("is already")} ${root.clash}. `
+                                + (root.own ? Tr.t("This one takes its place.") : Tr.t("Both would fire."))
                         return root.draft
                     }
                     wrapMode: Text.WordWrap
                     font.family: root.key === "" || root.clash !== ""
                         ? Theme.fontFamily : Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
+                    font.pixelSize: Theme.fontSizeSmall
                     color: root.clash !== "" ? Theme.yellow : Theme.textMuted
                 }
 
                 PillButton {
+                    visible: root.own && root.current !== ""
+                    text: Tr.t("No key")
+                    onClicked: root.apply("")
+                }
+
+                PillButton {
                     text: Tr.t("Cancel")
-                    implicitWidth: 84
-                    implicitHeight: 28
                     onClicked: root.editing = false
                 }
 
                 PillButton {
                     text: Tr.t("Apply")
-                    icon: "󰄬"
+                    icon: "check"
                     active: true
-                    implicitWidth: 92
-                    implicitHeight: 28
                     enabled: root.key !== "" && root.draft !== root.current
-                    opacity: enabled ? 1 : 0.4
-                    onClicked: {
-                        ShortcutService.rebind(root.description, root.draft)
-                        root.editing = false
-                    }
+                    onClicked: root.apply(root.draft)
                 }
             }
         }

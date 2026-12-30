@@ -37,9 +37,10 @@ Item {
     readonly property real h: root.bandHeight
     readonly property real d: root.inset + 0.5
     readonly property bool dropped: root.dropDepth > 0
-    // Neither the fillets nor the drop's corners run deeper than the drop.
-    readonly property real f: Math.min(Theme.radiusNotch * 2, root.dropDepth)
-    readonly property real r: Math.max(0, Math.min(root.dropRadius, root.dropDepth,
+    // Neither the fillets nor the drop's corners take more than half the drop's
+    // depth, so they meet.
+    readonly property real f: Math.min(Theme.radiusNotch * 2, root.dropDepth / 2)
+    readonly property real r: Math.max(0, Math.min(root.dropRadius, root.dropDepth / 2,
         (root.dropRight - root.dropLeft) / 2))
     readonly property real ri: Math.max(0, root.r - root.d)
 

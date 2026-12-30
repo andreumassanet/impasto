@@ -24,7 +24,10 @@ SettingsSection {
 
     signal panelRequested(string panel)
 
-    Component.onCompleted: FontService.load()
+    Component.onCompleted: {
+        FontService.load()
+        IconService.load()
+    }
 
     // The names `theme_manager.py` takes in `themeTargets`.
     readonly property var themeApplications: [
@@ -59,33 +62,24 @@ SettingsSection {
         // Theme and wallpaper are chosen in the island's appearance panel;
         // this row only opens it.
         SettingGroup {
-            title: Tr.t("Theme")
-            note: Tr.t("The palette follows the wallpaper, and both are chosen in the island.")
-            hint: Tr.t("This opens the island's appearance panel, where wallpapers and palettes are chosen together.")
-
             SettingRow {
                 label: Tr.t("Theme and wallpaper")
-                reading: Tr.t(Theme.activeName)
 
                 PillButton {
-                    text: Tr.t("Open")
-                    icon: "󰏘"
+                    text: Tr.t("Choose")
+                    icon: "palette"
                     active: true
-                    implicitWidth: 92
-                    implicitHeight: 30
                     onClicked: root.panelRequested("appearance")
                 }
             }
         }
 
-        // Each tile loops its awww transition in miniature.
+        // Each tile plays its awww transition in miniature under the pointer.
         SettingGroup {
             title: Tr.t("Transition")
-            note: Tr.t("How the next wallpaper arrives over the last one.")
-            hint: Tr.t("Random picks one of the effects above each time a wallpaper is applied.")
 
             SettingTiles {
-                label: Tr.t("Effect")
+                subject: Tr.t("Effect")
 
                 Repeater {
                     model: WallpaperService.transitions
@@ -102,7 +96,11 @@ SettingsSection {
 
                         WallpaperTransitionPreview {
                             anchors.centerIn: parent
+                            width: parent.width
+                            height: parent.height
+                            corner: 0
                             effect: transitionTile.modelData.id
+                            looping: transitionTile.hovered
                         }
                     }
                 }
@@ -112,23 +110,27 @@ SettingsSection {
         // What `theme_manager.py` writes when the palette changes. Left on,
         // each program gets a theme file in its own config folder.
         SettingGroup {
-            title: Tr.t("Applications")
-            note: Tr.t("The programs the palette is written to.")
-            hint: Tr.t("Each program on this list gets a theme file in its own config folder when the palette changes. Turn one off to leave its files alone.")
+            SettingFold {
+                readonly property int on: root.themeApplications.filter(app => root.themeTargetOn(app.id)).length
 
-            Repeater {
-                model: root.themeApplications
+                label: Tr.t("Programs that follow the palette")
+                reading: on === root.themeApplications.length ? Tr.t("All of them")
+                    : Tr.t("%1 of %2").arg(on).arg(root.themeApplications.length)
 
-                SettingRow {
-                    id: applicationRow
+                Repeater {
+                    model: root.themeApplications
 
-                    required property var modelData
+                    SettingRow {
+                        id: applicationRow
 
-                    label: applicationRow.modelData.label
+                        required property var modelData
 
-                    ToggleSwitch {
-                        checked: root.themeTargetOn(applicationRow.modelData.id)
-                        onToggled: checked => root.setThemeTarget(applicationRow.modelData.id, checked)
+                        label: applicationRow.modelData.label
+
+                        ToggleSwitch {
+                            checked: root.themeTargetOn(applicationRow.modelData.id)
+                            onToggled: checked => root.setThemeTarget(applicationRow.modelData.id, checked)
+                        }
                     }
                 }
             }
@@ -143,10 +145,6 @@ SettingsSection {
         visible: root.tab === "terminal"
 
         SettingGroup {
-            title: Tr.t("Look")
-            note: Tr.t("What kitty's window is made of.")
-            hint: Tr.t("Classic is solid black, Glass the accent-tinted ground over a blur of the wallpaper, and Liquid a clear frosted pane. Its typeface is the monospace one, under Type.")
-
             GroundRow {
                 key: "terminalGround"
             }
@@ -155,11 +153,19 @@ SettingsSection {
         // The tiles play the generated greeting scenes in the current palette.
         SettingGroup {
             title: Tr.t("Greeting")
-            note: Tr.t("The animation shown beside fastfetch when you run fa.")
-            hint: Tr.t("Four pixel-art scenes, redrawn in the current palette whenever it changes. Random picks a new one on every run, and fa with a scene name (fa koi) plays that one.")
+            note: Tr.t("What fa plays beside the machine's facts. fa koi plays that scene once.")
+
+            SettingRow {
+                label: Tr.t("Greet when a terminal opens")
+
+                ToggleSwitch {
+                    checked: SettingsService.greetingOnOpen
+                    onToggled: checked => SettingsService.set("greetingOnOpen", checked)
+                }
+            }
 
             SettingTiles {
-                label: Tr.t("Scene")
+                subject: Tr.t("Scene")
 
                 Repeater {
                     model: ThemeService.greetings
@@ -185,6 +191,62 @@ SettingsSection {
         }
     }
 
+    // ── ICONS ───────────────────────────────────────────────────────────────
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: root.spacing
+        visible: root.tab === "icons"
+
+        SettingGroup {
+            title: Tr.t("Application icons")
+            note: Tr.t("In the dock, the launcher and everywhere the shell draws an application. Any icon theme you install appears here.")
+
+            GridLayout {
+                readonly property bool partsRows: true
+
+                Layout.fillWidth: true
+                columns: 2
+                rowSpacing: Theme.panelGap
+                columnSpacing: Theme.panelGap
+
+                Repeater {
+                    model: IconService.themes
+
+                    PreviewTile {
+                        id: iconTile
+
+                        required property var modelData
+
+                        stageHeight: 72
+                        caption: iconTile.modelData.label
+                        selected: IconService.theme === iconTile.modelData.id
+                        onPicked: SettingsService.set("iconTheme", iconTile.modelData.id)
+
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 10
+
+                            Repeater {
+                                model: iconTile.modelData.samples
+
+                                Image {
+                                    required property string modelData
+
+                                    width: 34
+                                    height: 34
+                                    source: `file://${modelData}`
+                                    sourceSize: Qt.size(68, 68)
+                                    asynchronous: true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // ── TYPE ────────────────────────────────────────────────────────────────
     //
     // Families come from fontconfig: Qt silently substitutes a family that is
@@ -197,14 +259,13 @@ SettingsSection {
 
         SettingGroup {
             title: Tr.t("Interface")
-            note: Tr.t("Everything Quickshell draws.")
 
             SettingBlock {
                 padding: 6
 
                 FontPicker {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 132
+                    Layout.preferredHeight: 180
                     families: FontService.sans
                     current: SettingsService.fontFamily
                     sample: Tr.t("The quick brown fox 0123")
@@ -215,19 +276,17 @@ SettingsSection {
 
         SettingGroup {
             title: Tr.t("Monospace")
-            note: Tr.t("The bar's glyphs and readings, and the terminal.")
-            hint: Tr.t("kitty is given the same family, so the terminal and the shell always match. It must be a Nerd Font, or the bar's icons show as empty boxes.")
+            note: Tr.t("The terminal's, and the shell's for keys and commands. The marks of languages and programs in the terminal need a Nerd Font.")
 
             SettingBlock {
                 padding: 6
 
                 FontPicker {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 132
+                    Layout.preferredHeight: 180
                     families: FontService.mono
                     current: SettingsService.fontMono
                     sample: "il1 O0 {} => 0123"
-                    warning: Tr.t("Icons need a Nerd Font patched family.")
                     onPicked: family => SettingsService.set("fontMono", family)
                 }
             }
@@ -245,13 +304,9 @@ SettingsSection {
         visible: root.tab === "motion"
 
         SettingGroup {
-            title: Tr.t("Game mode")
-            note: Tr.t("Everything still, for a game or a slow machine.")
-            hint: Tr.t("Stops the shell's animations, the spectrum and the pet, makes the island, the dock and the widgets solid without shadows, and turns off Hyprland's animations, blur, shadow and glass. The settings below are kept and come back when it is turned off.")
-
             SettingRow {
                 label: Tr.t("Game mode")
-                reading: ShortcutService.current("Shell · Turn game mode on or off")
+                reading: Tr.t("No animations, blur, glass or shadows")
 
                 ToggleSwitch {
                     checked: SettingsService.gameMode
@@ -261,13 +316,12 @@ SettingsSection {
         }
 
         SettingGroup {
-            title: Tr.t("The shell")
-            note: Tr.t("The island, its panels, the chips — everything Qt draws.")
+            title: Tr.t("Pace")
 
             // Named only when no preset matches, since the chosen tile
             // already says which it is.
             SettingTiles {
-                label: Tr.t("Pace")
+                subject: Tr.t("Pace")
                 reading: Theme.motionPresets.some(
                     row => row.scale === SettingsService.motionScale
                         && row.curve === SettingsService.motionCurve) ? "" : Tr.t("Custom")
@@ -292,6 +346,8 @@ SettingsSection {
                         IslandMotionPreview {
                             anchors.centerIn: parent
                             preset: shellTile.modelData
+                            playing: shellTile.hovered
+                            ink: shellTile.ink
                         }
                     }
                 }

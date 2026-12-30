@@ -9,6 +9,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 import "../theme"
 import "../services"
@@ -35,9 +36,6 @@ SettingsSection {
 
     SettingGroup {
         visible: root.tab === "results"
-        title: Tr.t("The list")
-        note: Tr.t("What the launcher lists with nothing typed, and how tall it gets.")
-        hint: Tr.t("By use ranks applications by launches, with older launches counting for less; those kept on the dock come first until something else is used more. As tall as the answer sizes the island to the results, up to the limit above; off, the box is fixed and the list scrolls.")
 
         SettingRow {
             label: Tr.t("Order")
@@ -52,31 +50,17 @@ SettingsSection {
             }
         }
 
-        SettingRow {
-            label: Tr.t("Tap Super")
-            reading: SettingsService.superTapLauncher
-                ? Tr.t("Super pressed and let go alone opens the launcher")
-                : Tr.t("Super alone does nothing")
-
-            ToggleSwitch {
-                checked: SettingsService.superTapLauncher
-                onToggled: checked => SettingsService.set("superTapLauncher", checked)
-            }
-        }
-
         SettingSlider {
             label: Tr.t("Results shown")
             value: SettingsService.launcherResults
             from: 4
             to: 14
-            reading: `${SettingsService.launcherResults} ${Tr.t("rows")}`
+            figure: `${SettingsService.launcherResults} ${Tr.t("rows")}`
             onMoved: value => SettingsService.set("launcherResults", Math.round(value))
         }
 
         SettingRow {
-            label: Tr.t("As tall as the answer")
-            reading: SettingsService.launcherFits
-                ? Tr.t("Only as tall as it needs") : Tr.t("A fixed box")
+            label: Tr.t("Shrink to the results")
 
             ToggleSwitch {
                 checked: SettingsService.launcherFits
@@ -84,115 +68,18 @@ SettingsSection {
             }
         }
 
-        // Skeleton preview of the list at the chosen length.
-        SettingBlock {
-            Behavior on implicitHeight {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-            }
+        SettingRow {
+            label: Tr.t("Open with Super alone")
 
-            Rectangle {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 250
-                implicitHeight: rows.implicitHeight + 20
-                radius: Theme.radiusMedium
-                color: Theme.island
-                border.color: Theme.islandBorder
-                border.width: 1
-
-                ColumnLayout {
-                    id: rows
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 5
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 3
-                        spacing: 8
-
-                        Text {
-                            text: "󰍉"
-                            font.family: Theme.fontMono
-                            font.pixelSize: 10
-                            color: Theme.textMuted
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 52
-                            Layout.preferredHeight: 4
-                            radius: 2
-                            color: Theme.textMuted
-                            opacity: 0.5
-                        }
-
-                        Item { Layout.fillWidth: true }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 1
-                        color: Theme.hairline
-                    }
-
-                    Repeater {
-                        model: SettingsService.launcherResults
-
-                        Rectangle {
-                            required property int index
-
-                            Layout.fillWidth: true
-                            implicitHeight: 18
-                            radius: Theme.radiusSmall - 2
-                            color: index === 0 ? Theme.islandSurfaceHover : "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 8
-
-                                Rectangle {
-                                    Layout.preferredWidth: 9
-                                    Layout.preferredHeight: 9
-                                    radius: 3
-                                    color: Theme.islandSurfaceHover
-                                    border.color: Theme.islandBorder
-                                    border.width: 1
-                                }
-
-                                // Varied widths, so the skeleton reads as
-                                // names rather than stripes.
-                                Rectangle {
-                                    Layout.preferredWidth: 48 + (index * 37) % 76
-                                    Layout.preferredHeight: 4
-                                    radius: 2
-                                    color: Theme.textMuted
-                                    opacity: index === 0 ? 0.8 : 0.4
-                                }
-
-                                Item { Layout.fillWidth: true }
-                            }
-                        }
-                    }
-                }
+            ToggleSwitch {
+                checked: SettingsService.superTapLauncher
+                onToggled: checked => SettingsService.set("superTapLauncher", checked)
             }
         }
-    }
 
-    // ── FALLBACKS ───────────────────────────────────────────────────────────
-
-    SettingGroup {
-        visible: root.tab === "results"
-        title: Tr.t("Fallbacks")
-        note: Tr.t("Rows under the applications that act on the text as typed.")
-        hint: Tr.t("Open an address, search the web, run the text as a command, or run it in a terminal that stays open. Only in the plain-text mode; a command runs as soon as its row is chosen.")
-
+        // What is typed is added at its end.
         SettingField {
             label: Tr.t("Web search address")
-            reading: Tr.t("The text is added at the end, encoded")
             placeholder: LauncherService.defaultSearchUrl
             value: SettingsService.launcherSearchUrl
             onEdited: value => SettingsService.set("launcherSearchUrl", value.trim())
@@ -201,58 +88,50 @@ SettingsSection {
 
     // ── SIGILS ──────────────────────────────────────────────────────────────
     //
-    // Each sigil is edited in place, at the end of its mode's row.
+    // Each sigil is edited in place, at the end of its mode's row. Plain text
+    // is the applications, which have none and no row.
 
     SettingGroup {
         visible: root.tab === "sigils"
-        title: Tr.t("Sigils")
-        note: Tr.t("Plain text searches applications, and a sigil in front switches mode. Click one to change it.")
+        title: Tr.t("Typed first, they change what is searched")
 
         Repeater {
-            model: LauncherService.modes
+            model: LauncherService.modes.filter(mode => mode.id !== "apps")
 
             SettingRow {
                 id: mode
 
                 required property var modelData
-                readonly property bool fixed: mode.modelData.id === "apps"
 
                 label: Tr.t(mode.modelData.label)
                 reading: Tr.t(mode.modelData.hint)
 
                 Rectangle {
-                    implicitWidth: 34
-                    implicitHeight: 28
+                    implicitWidth: 40
+                    implicitHeight: 36
                     radius: Theme.radiusSmall
-                    color: Theme.island
-                    border.color: sigil.activeFocus ? Theme.accent : Theme.islandBorder
-                    border.width: 1
+                    color: sigil.activeFocus ? Theme.accentTint : keyMouse.hovered
+                        ? Theme.surfaceRaisedIn(QsWindow.window) : Theme.surfaceHoverIn(QsWindow.window)
 
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                    Text {
-                        anchors.centerIn: parent
-                        visible: mode.fixed
-                        text: "abc"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 8
-                        font.weight: Font.DemiBold
-                        color: Theme.accent
-                    }
+                    HoverHandler { id: keyMouse; cursorShape: Qt.IBeamCursor }
 
                     TextInput {
                         id: sigil
 
                         anchors.fill: parent
-                        visible: !mode.fixed
                         horizontalAlignment: TextInput.AlignHCenter
                         verticalAlignment: TextInput.AlignVCenter
                         maximumLength: 1
                         font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: Theme.fontSizeMedium
                         font.weight: Font.DemiBold
-                        color: Theme.accent
+                        color: Theme.accentInk
                         selectByMouse: true
+                        selectionColor: Theme.accentFill
+                        selectedTextColor: Theme.accentOn
+                        onActiveFocusChanged: if (activeFocus) selectAll()
 
                         text: mode.modelData.prefix
                         onTextEdited: {
@@ -276,14 +155,11 @@ SettingsSection {
 
     SettingGroup {
         visible: root.tab === "clipboard"
-        title: Tr.t("Clipboard history")
-        note: Tr.t("Everything copied, searchable from the launcher.")
-        hint: Tr.t("Copies from password managers are never stored, and turning the history off stops the watcher entirely. Emptying on lock is off by default, since the lock already protects the session.")
 
         SettingRow {
             label: Tr.t("Keep a history")
             reading: SettingsService.clipboardHistory
-                ? Tr.t("Watching") : Tr.t("Nothing kept")
+                ? Tr.t("Never from a password manager") : ""
 
             ToggleSwitch {
                 checked: SettingsService.clipboardHistory
@@ -304,8 +180,6 @@ SettingsSection {
 
         SettingRow {
             label: Tr.t("Keep images")
-            reading: SettingsService.clipboardImages
-                ? Tr.t("Pictures as well as text") : Tr.t("Text only")
             locked: !SettingsService.clipboardHistory
             reason: Tr.t("No history is being kept")
 
@@ -317,8 +191,6 @@ SettingsSection {
 
         SettingRow {
             label: Tr.t("Empty it on lock")
-            reading: SettingsService.clipboardWipeOnLock
-                ? Tr.t("Thrown away on lock") : Tr.t("Kept across a lock")
             locked: !SettingsService.clipboardHistory
             reason: Tr.t("No history is being kept")
 

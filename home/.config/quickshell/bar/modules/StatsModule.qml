@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
@@ -43,51 +42,12 @@ Item {
         id: chip
 
         Item {
-            Item {
-                id: mark
-
+            RingIndicator {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.capsuleHeight
                 height: Theme.capsuleHeight
-
-                RingIndicator {
-                    anchors.fill: parent
-                    thickness: 2.5
-                    progress: StatsService.cpu / 100
-                    trackColor: Theme.indicatorDim
-                    fillColor: root.loadTint
-
-                    Behavior on fillColor {
-                        ColorAnimation { duration: Theme.durationMedium }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰻠"
-                        font.family: Theme.fontMono
-                        font.pixelSize: Math.round(Theme.capsuleHeight * 0.38)
-                        color: Theme.indicator
-                    }
-                }
-            }
-        }
-    }
-
-    // The CPU ring is the mark and its load the figure; then processor and
-    // memory as shares, and both histories side by side.
-    Component {
-        id: detail
-
-        ModuleCard {
-            title: Tr.t("System")
-            subtitle: StatsService.cpuModel !== "" ? StatsService.cpuModel : StatsService.window
-            figure: `${StatsService.cpu.toFixed(0)}%`
-            figureColor: root.loadTint
-
-            mark: RingIndicator {
-                anchors.fill: parent
-                thickness: 3
+                thickness: 2.5
                 progress: StatsService.cpu / 100
                 trackColor: Theme.indicatorDim
                 fillColor: root.loadTint
@@ -96,53 +56,54 @@ Item {
                     ColorAnimation { duration: Theme.durationMedium }
                 }
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "󰻠"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 18
+                    name: "cpu"
+                    size: Math.round(Theme.capsuleHeight * 0.5)
                     color: Theme.indicator
                 }
             }
+        }
+    }
 
-            CardLimit {
-                name: Tr.t("Processor")
-                fraction: StatsService.cpu / 100
-                known: StatsService.ready
-                tint: Theme.accent
-                note: Tr.t("load %1").arg(StatsService.load[0].toFixed(2))
-            }
+    Component {
+        id: detail
 
-            CardLimit {
-                name: Tr.t("Memory")
-                fraction: StatsService.memoryFraction
-                known: StatsService.memoryTotal > 0
-                tint: Theme.blue
-                note: StatsService.bytes(StatsService.memoryUsed)
-            }
+        ModuleCard {
+            id: card
 
-            // Each series under its own share, in its colour.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                spacing: 16
+            reading: false
 
-                Sparkline {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    values: StatsService.cpuHistory
-                    maximum: 1
-                    stroke: Theme.accent
-                }
+            Rise {
+                order: 1
+                width: parent.width
+                height: Theme.cardReading
 
-                Sparkline {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    values: StatsService.memoryHistory
-                    maximum: 1
-                    stroke: Theme.blue
+                Row {
+                    spacing: Theme.panelGap
+
+                    StatCard {
+                        width: (card.width - Theme.panelGap) / 2
+                        height: Theme.cardReading
+                        icon: "cpu"
+                        title: Tr.t("Processor")
+                        reading: StatsService.ready ? `${StatsService.cpu.toFixed(0)}%` : "—"
+                        detail: StatsService.temperature ? `${StatsService.temperature.celsius}°` : ""
+                        series: StatsService.cpuHistory
+                        accent: root.loadTint === Theme.indicator ? Theme.accentInk : root.loadTint
+                    }
+
+                    StatCard {
+                        width: (card.width - Theme.panelGap) / 2
+                        height: Theme.cardReading
+                        icon: "memory"
+                        title: Tr.t("Memory")
+                        reading: StatsService.memoryTotal > 0
+                            ? `${Math.round(StatsService.memoryFraction * 100)}%` : "—"
+                        detail: StatsService.bytes(StatsService.memoryUsed)
+                        series: StatsService.memoryHistory
+                        accent: Theme.indicatorGood
+                    }
                 }
             }
         }

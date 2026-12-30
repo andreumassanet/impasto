@@ -31,64 +31,74 @@ Singleton {
     //
     //   id      file name in lower case, and the key in the record
     //   name    proper noun, not translated
-    //   icon    glyph on its card
+    //   icon    name in `Icons`
     //   tint    palette token, never a hex
     //   width   board size in pixels; the island adds the strip and padding
     //   height
-    //   unit    points or moves
+    //   unit    points, moves or seconds
     //   lower   true where fewer is better
     readonly property var catalogue: [
-        { id: "whack", name: "Whack-a-Mole", icon: "󰣪", tint: "green",
-          width: 520, height: 440, unit: "points", lower: false },
-        { id: "snake", name: "Snake Sprint", icon: "󱔎", tint: "green",
+        { id: "whack", name: "Whack-a-Mole", icon: "hammer", tint: "green",
+          width: 438, height: 438, unit: "points", lower: false },
+        { id: "snake", name: "Snake Sprint", icon: "snake", tint: "green",
           width: 520, height: 520, unit: "points", lower: false },
-        { id: "flood", name: "Flood Colors", icon: "󰖌", tint: "blue",
-          width: 520, height: 560, unit: "moves", lower: true },
-        { id: "mini2048", name: "2048 Mini", icon: "󰎠", tint: "blue",
-          width: 480, height: 520, unit: "points", lower: false },
-        { id: "lights", name: "Lights Out", icon: "󰛨", tint: "yellow",
-          width: 460, height: 500, unit: "moves", lower: true },
+        { id: "flood", name: "Flood Colors", icon: "drop", tint: "blue",
+          width: 502, height: 555, unit: "moves", lower: true },
+        { id: "mini2048", name: "2048 Mini", icon: "numbers", tint: "blue",
+          width: 478, height: 478, unit: "points", lower: false },
+        { id: "lights", name: "Lights Out", icon: "bulb", tint: "yellow",
+          width: 460, height: 460, unit: "moves", lower: true },
         // Its slabs use the tint plus the other three hues, so it takes the
         // one that stays distinct from green, yellow and blue.
-        { id: "hextris", name: "Hextris", icon: "󰋘", tint: "red",
-          width: 520, height: 560, unit: "points", lower: false },
-        { id: "bots", name: "Bot Bash", icon: "󰚩", tint: "red",
+        { id: "hextris", name: "Hextris", icon: "hexagon", tint: "red",
           width: 520, height: 520, unit: "points", lower: false },
-        { id: "target", name: "Target Smash", icon: "󰓾", tint: "red",
+        { id: "bots", name: "Bot Bash", icon: "robot", tint: "red",
+          width: 520, height: 520, unit: "points", lower: false },
+        { id: "target", name: "Target Smash", icon: "target", tint: "red",
           width: 560, height: 460, unit: "points", lower: false },
-        { id: "space", name: "Space Blaster", icon: "󱓞", tint: "blue",
+        { id: "space", name: "Space Blaster", icon: "rocket", tint: "blue",
           width: 520, height: 600, unit: "points", lower: false },
-        { id: "tetris", name: "Tetris", icon: "▙", tint: "accent",
-          width: 460, height: 600, unit: "points", lower: false },
-        { id: "solitaire", name: "Solitaire", icon: "♠", tint: "green",
-          width: 760, height: 560, unit: "moves", lower: true }
+        { id: "tetris", name: "Tetris", icon: "blocks", tint: "accent",
+          width: 440, height: 600, unit: "points", lower: false },
+        { id: "solitaire", name: "Solitaire", icon: "spade", tint: "green",
+          width: 760, height: 560, unit: "moves", lower: true },
+        { id: "mines", name: "Minesweeper", icon: "bomb", tint: "yellow",
+          width: 488, height: 540, unit: "seconds", lower: true }
     ]
 
     function entry(id: string): var {
         return root.catalogue.find(item => item.id === id) ?? null
     }
 
+    // Lifted where a dark palette's own would not read on black.
     readonly property var tints: ({
-        accent: Theme.accent,
-        green: Theme.green,
-        yellow: Theme.yellow,
-        red: Theme.red,
-        blue: Theme.blue
+        accent: Theme.accentFill,
+        green: Theme.inkAt(Theme.green, root.tintRatio),
+        yellow: Theme.inkAt(Theme.yellow, root.tintRatio),
+        red: Theme.inkAt(Theme.red, root.tintRatio),
+        blue: Theme.inkAt(Theme.blue, root.tintRatio)
     })
+    readonly property real tintRatio: 4.2
 
     function tintOf(id: string): color {
         const item = root.entry(id)
-        return item ? (root.tints[item.tint] ?? Theme.accent) : Theme.accent
+        return item ? (root.tints[item.tint] ?? Theme.accentFill) : Theme.accentFill
     }
 
     // ── SIZES ───────────────────────────────────────────────────────────────
     //
     // Declared rather than measured, so the island can morph before the panel
     // that fills it exists.
-    readonly property int shelfWidth: 940
-    readonly property int shelfHeight: 196
-    readonly property int stripHeight: 28
-    readonly property int stripGap: 12
+    // The shelf is a grid of equal tiles, so the catalogue is kept to whole
+    // rows; a board has a strip over it with the score.
+    readonly property int shelfColumns: 4
+    readonly property int tileHeight: 112
+    readonly property int shelfRows: Math.ceil(root.catalogue.length / root.shelfColumns)
+    readonly property int shelfWidth: Theme.panelWidth
+    readonly property int shelfHeight: Theme.panelTop
+        + root.shelfRows * (root.tileHeight + Theme.panelGap) - Theme.panelGap + Theme.panelPadding
+    readonly property int stripHeight: Theme.panelTop - Theme.panelPadding + Theme.panelHeader
+    readonly property int stripGap: Theme.panelGap
 
     function panelSize(id: string): var {
         const item = root.entry(id)
@@ -135,13 +145,16 @@ Singleton {
         return record ? record.best : 0
     }
 
-    function playsOf(id: string): int {
-        const record = root.recordOf(id)
-        return record ? record.plays : 0
+    // A score as it is read: a time in minutes and seconds, or the number.
+    function say(id: string, score: int): string {
+        const item = root.entry(id)
+        return item && item.unit === "seconds"
+            ? `${Math.floor(score / 60)}:${String(score % 60).padStart(2, "0")}` : `${score}`
     }
 
-    readonly property int totalPlays:
-        root.catalogue.reduce((sum, item) => sum + root.playsOf(item.id), 0)
+    function bestText(id: string): string {
+        return root.say(id, root.bestOf(id))
+    }
 
     // Most recently played game; the chip and the widget lead with it.
     readonly property string lastPlayed: {
@@ -161,6 +174,10 @@ Singleton {
     readonly property var ranked: root.catalogue
         .filter(item => root.played(item.id))
         .sort((left, right) => root.recordOf(right.id).playedAt - root.recordOf(left.id).playedAt)
+
+    // Those, then the rest of the shelf: what a short row of games shows.
+    readonly property var recent: root.ranked.concat(
+        root.catalogue.filter(item => !root.played(item.id)))
 
     signal newBest(string id, int score)
 
@@ -187,7 +204,7 @@ Singleton {
             root.newBest(id, score)
             // No announcement for a first score.
             if (previous !== null)
-                OsdService.requested(item.icon, Tr.t("New best · %1 %2").arg(item.name).arg(score), -1)
+                OsdService.requested(item.icon, Tr.t("New best · %1 %2").arg(item.name).arg(root.say(id, score)), -1)
         }
         return better
     }

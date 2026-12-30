@@ -15,85 +15,67 @@ import Quickshell
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
 // A row per listening port: the project it was started in, what runs it and
 // for how long, the port, and whether more than this machine can reach it.
-// The row opens the page; its rounds copy the address or stop the server.
+// The row opens the page; its buttons do too, copy the address or stop the
+// server.
 ColumnLayout {
     id: root
 
     signal closed()
 
-    spacing: 14
+    spacing: Theme.panelGap
 
     Component.onCompleted: ServersService.subscribe()
     Component.onDestruction: ServersService.release()
 
     readonly property var glyphs: ({
         node: "󰎙", deno: "󰛦", python: "󰌠", rust: "󱘗", go: "󰟓",
-        ruby: "󰴭", php: "󰌟", java: "󰬷", other: "󰒋"
+        ruby: "󰴭", php: "󰌟", java: "󰬷", other: "server"
     })
 
-    // A round answer: its glyph, lit under the pointer.
-    component Round: Rectangle {
-        id: round
+    // ── HEAD ────────────────────────────────────────────────────────────────
 
-        property string glyph: ""
-        property bool danger: false
-        property bool live: true
-        signal pressed()
+    Rise {
+        order: 0
+        implicitWidth: 0
+        implicitHeight: 0
+        visible: ServersService.error !== ""
+        Layout.topMargin: Theme.panelTop - Theme.panelPadding
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.panelHeader
 
-        implicitWidth: 34
-        implicitHeight: 34
-        radius: width / 2
-        opacity: round.live ? 1 : 0.35
-        color: press.containsMouse && round.live ? Theme.islandSurfaceHover : Theme.island
-
-        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-        Text {
-            anchors.centerIn: parent
-            text: round.glyph
-            font.family: Theme.fontMono
-            font.pixelSize: 15
-            color: round.danger ? Theme.indicatorBad : Theme.text
-        }
-
-        MouseArea {
-            id: press
-
-            anchors.fill: parent
-            enabled: round.live
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: round.pressed()
+        PanelNote {
+            width: parent.width
+            alert: ServersService.error
         }
     }
 
     // ── SERVERS ─────────────────────────────────────────────────────────────
 
-    Item {
+    Rise {
+        order: 1
+        implicitWidth: 0
+        implicitHeight: 0
+        Layout.topMargin: ServersService.error === "" ? Theme.panelTop - Theme.panelPadding : 0
         Layout.fillWidth: true
         Layout.fillHeight: true
 
-        Text {
-            anchors.centerIn: parent
+        PanelEmpty {
+            anchors.fill: parent
             visible: ServersService.loaded && ServersService.servers.length === 0
-            width: parent.width * 0.8
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
+            icon: "server"
             text: Tr.t("Start a server inside a project and its port appears here.")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeRegular
-            color: Theme.textMuted
         }
 
         ListView {
             id: serverList
 
             anchors.fill: parent
-            clip: true
-            spacing: 8
+            clip: contentHeight > height
+            spacing: Theme.joinGap
             boundsBehavior: Flickable.StopAtBounds
 
             // By port, so a row outlives the list being read again.
@@ -102,92 +84,66 @@ ColumnLayout {
                 objectProp: "port"
             }
 
-            delegate: Rectangle {
+            add: Transition { Fade { property: "opacity"; from: 0; to: 1 } }
+            displaced: Transition {
+                Move { property: "y" }
+                Fade { property: "opacity"; to: 1 }
+            }
+
+            delegate: JoinedRow {
                 id: server
 
                 required property var modelData
+                required property int index
 
-                readonly property bool stopping: ServersService.stopping === server.modelData.port
+                readonly property int port: server.modelData.port
+                readonly property bool stopping: ServersService.stopping === server.port
 
                 width: serverList.width
                 height: ServersService.rowHeight
-                radius: 20
-                color: open.containsMouse ? Theme.islandSurfaceHover : Theme.islandSurface
-                opacity: server.stopping ? 0.5 : 1
-
-                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-                MouseArea {
-                    id: open
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        ServersService.open(server.modelData.port)
-                        root.closed()
-                    }
+                padding: 12
+                first: server.index === 0
+                last: server.index === serverList.count - 1
+                available: !server.stopping
+                title: server.modelData.project
+                detail: server.stopping ? Tr.t("Stopping")
+                    : [server.modelData.runner, ServersService.uptime(server.modelData.started)]
+                        .filter(part => part !== "").join(" · ")
+                onClicked: {
+                    ServersService.open(server.port)
+                    root.closed()
                 }
 
-                Rectangle {
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 52
-                    height: 52
-                    radius: 15
-                    color: Theme.island
+                media: Rectangle {
+                    width: Theme.controlHeight
+                    height: Theme.controlHeight
+                    radius: height / 2
+                    color: Theme.surfaceHoverIn(QsWindow.window)
 
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: root.glyphs[server.modelData.kind] ?? root.glyphs.other
-                        font.family: Theme.fontMono
-                        font.pixelSize: 26
+                        name: root.glyphs[server.modelData.kind] ?? root.glyphs.other
+                        size: Theme.iconLarge
                         color: Theme.text
                     }
                 }
 
                 Column {
-                    x: 78
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 230
-                    spacing: 3
-
-                    Text {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: server.modelData.project
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Font.Bold
-                        color: Theme.text
-                    }
-
-                    Text {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: server.stopping ? Tr.t("Stopping")
-                            : [server.modelData.runner, ServersService.uptime(server.modelData.started)]
-                                .filter(part => part !== "").join(" · ")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
-                    }
-                }
-
-                Column {
-                    x: 320
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
 
                     Text {
-                        text: `:${server.modelData.port}`
-                        font.family: Theme.fontMono
-                        font.pixelSize: 22
-                        font.weight: Font.Bold
-                        color: Theme.accent
+                        anchors.right: parent.right
+                        text: `:${server.port}`
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLarge
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.accentInk
                     }
 
                     Text {
+                        anchors.right: parent.right
                         text: Tr.t(server.modelData.network ? "the network too" : "this machine")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel
@@ -196,60 +152,41 @@ ColumnLayout {
                 }
 
                 Row {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
+                    spacing: 4
 
-                    Round {
-                        glyph: "󰖟"
-                        live: !server.stopping
-                        onPressed: {
-                            ServersService.open(server.modelData.port)
-                            root.closed()
+                    RoundButton {
+                        size: Theme.controlSmall
+                        iconSize: Theme.iconSmall
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
+                        icon: "globe"
+                        available: !server.stopping
+                        onClicked: server.clicked()
+                    }
+
+                    RoundButton {
+                        size: Theme.controlSmall
+                        iconSize: Theme.iconSmall
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
+                        icon: "copy"
+                        available: !server.stopping
+                        onClicked: {
+                            ServersService.copy(server.port)
+                            OsdService.requested("copy", ServersService.url(server.port), -1)
                         }
                     }
 
-                    Round {
-                        glyph: "󰆏"
-                        live: !server.stopping
-                        onPressed: {
-                            ServersService.copy(server.modelData.port)
-                            OsdService.requested("󰆏", ServersService.url(server.modelData.port), -1)
-                        }
-                    }
-
-                    Round {
-                        glyph: "󰓛"
-                        danger: true
-                        live: !server.stopping && ServersService.stopping === 0
-                        onPressed: ServersService.stop(server.modelData.pid, server.modelData.port)
+                    RoundButton {
+                        size: Theme.controlSmall
+                        iconSize: Theme.iconSmall
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
+                        icon: "stop"
+                        iconColor: Theme.indicatorBad
+                        available: !server.stopping && ServersService.stopping === 0
+                        onClicked: ServersService.stop(server.modelData.pid, server.port)
                     }
                 }
             }
         }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.borderIn(QsWindow.window)
-    }
-
-    // ── STATUS LINE ─────────────────────────────────────────────────────────
-
-    Text {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 20
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        text: ServersService.error !== "" ? ServersService.error
-            : ServersService.servers.length === 0 ? Tr.t("None listening")
-            : `${ServersService.servers.length} ${Tr.t("listening")}`
-              + (ServersService.exposed > 0
-                  ? ` · ${ServersService.exposed} ${Tr.t("open to the network")}` : "")
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: ServersService.error !== "" ? Theme.indicatorBad : Theme.textMuted
     }
 }

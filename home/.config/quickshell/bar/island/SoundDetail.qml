@@ -7,151 +7,171 @@
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
-
 import QtQuick
-import QtQuick.Layouts
 
 import "../../theme"
 import "../../services"
 import "../../components"
 
-// Opened from the control centre's volume, as a phone opens its volume into a
-// page: the level, every application playing, and the outputs to choose from
-// last, each a titled section. The microphone has a page of its own, behind
-// its tile. Every level is a `LevelRow`, so the
-// bars are one size and start at one place. Sizes are `AudioService`'s.
-ColumnLayout {
+// The sound's page, from the control centre's volume and microphone or the
+// bar's module: the level, the outputs to choose from, a level per application
+// playing, and the same three for the microphone. A list of devices is there
+// only with more than one to choose. Every level is a `SliderRow` whose icon
+// mutes it. Sizes are `AudioService`'s.
+DetailPage {
     id: root
 
-    signal back()
-    signal pageRequested(string panel)
+    title: Tr.t("Sound")
+    detail: !AudioService.ready ? Tr.t("No output") : AudioService.muted ? Tr.t("Muted")
+        : AudioService.outputName(AudioService.sink)
 
-    // Focus on open, or Tab goes to whatever had the keyboard before.
     Component.onCompleted: {
         AudioService.refreshEasyEffects()
-        if (tabs.visible)
+        if (root.backable)
             root.forceActiveFocus()
     }
-    Keys.onPressed: event => event.accepted = tabs.handle(event, index => root.activate(index))
 
-    // The Nth output becomes the default one.
-    function activate(index: int): void {
-        const output = AudioService.outputs[index]
+    // 1 to 9 choose the Nth output.
+    Keys.onPressed: event => {
+        const output = event.key >= Qt.Key_1 && event.key <= Qt.Key_9
+            ? AudioService.outputs[event.key - Qt.Key_1] : null
+        event.accepted = !!output
         if (output)
             AudioService.choose(output)
     }
 
-    spacing: Theme.detailGap
+    Rise {
+        order: 1
+        width: parent.width
+        height: Theme.centreLevel
 
-    ConnectivityTabs {
-        id: tabs
-
-        page: "sound"
-        onPageRequested: panel => root.pageRequested(panel)
-    }
-
-    DetailHeading {
-        title: Tr.t("Sound")
-        detail: AudioService.ready ? AudioService.outputName(AudioService.sink) : ""
-        onBack: root.back()
-    }
-
-    DetailSection {
-        title: Tr.t("Volume")
-
-        LevelRow {
-            glyph: AudioService.icon
-            name: AudioService.ready ? AudioService.outputName(AudioService.sink) : ""
+        SliderRow {
+            width: parent.width
+            height: parent.height
+            icon: AudioService.icon
             value: AudioService.volume
             to: AudioService.ceiling
             available: AudioService.ready
             dimmed: AudioService.muted
             onMoved: value => AudioService.setVolume(value)
-            onMarkClicked: AudioService.toggleMute()
+            iconActs: true
+            dimmedText: Tr.t("Muted")
+            onIconClicked: AudioService.toggleMute()
         }
     }
 
-    DetailSection {
-        title: Tr.t("Apps")
+    Rise {
+        order: 2
+        width: parent.width
+        visible: AudioService.outputs.length > 1
+
+        DetailSection {
+            title: Tr.t("Output")
+
+            Repeater {
+                id: outputs
+
+                model: AudioService.outputs
+
+                ChoiceRow {
+                    required property var modelData
+                    required property int index
+
+                    place: index
+                    count: outputs.count
+                    icon: "speaker"
+                    title: AudioService.outputName(modelData)
+                    active: AudioService.sink === modelData
+                    onClicked: AudioService.choose(modelData)
+                }
+            }
+        }
+    }
+
+    Rise {
+        order: 3
+        width: parent.width
         visible: AudioService.streams.length > 0
 
-        Repeater {
-            model: AudioService.streams
+        DetailSection {
+            title: Tr.t("Apps")
+            levels: true
 
-            LevelRow {
-                id: app
+            Repeater {
+                model: AudioService.streams
 
-                required property var modelData
-
-                picture: AudioService.streamIcon(app.modelData)
-                name: AudioService.streamName(app.modelData)
-                value: app.modelData.audio ? Math.round(app.modelData.audio.volume * 100) : 0
-                dimmed: app.modelData.audio ? app.modelData.audio.muted : false
-                onMoved: value => AudioService.setStreamVolume(app.modelData, value)
-                onMarkClicked: AudioService.toggleStreamMute(app.modelData)
+                StreamLevel {}
             }
         }
     }
 
-    DetailSection {
-        title: Tr.t("Output")
+    Rise {
+        order: 4
+        width: parent.width
+        visible: AudioService.sourceReady
 
-        Repeater {
-            model: AudioService.outputs
+        DetailSection {
+            title: Tr.t("Microphone")
+            levels: true
 
-            DetailChoice {
-                required property var modelData
-
-                text: AudioService.outputName(modelData)
-                chosen: AudioService.sink === modelData
-                onPicked: AudioService.choose(modelData)
+            SliderRow {
+                width: parent.width
+                height: Theme.centreLevel
+                icon: AudioService.sourceIcon
+                value: AudioService.sourceVolume
+                available: AudioService.sourceReady
+                dimmed: AudioService.sourceMuted
+                onMoved: value => AudioService.setSourceVolume(value)
+                iconActs: true
+                dimmedText: Tr.t("Muted")
+                onIconClicked: AudioService.toggleSourceMute()
             }
+
+            InputList { visible: AudioService.inputs.length > 1 }
         }
     }
 
-    DetailSection {
-        title: Tr.t("Input")
-        visible: AudioService.inputs.length > 0
+    Rise {
+        order: 5
+        width: parent.width
+        visible: AudioService.captures.length > 0
 
-        Repeater {
-            model: AudioService.inputs
+        DetailSection {
+            title: Tr.t("Recording")
+            levels: true
 
-            DetailChoice {
-                required property var modelData
+            Repeater {
+                model: AudioService.captures
 
-                text: AudioService.outputName(modelData)
-                chosen: AudioService.source === modelData
-                onPicked: AudioService.chooseInput(modelData)
+                StreamLevel {}
             }
         }
     }
 
     // Only when EasyEffects is installed.
-    DetailSection {
-        title: Tr.t("Effects")
+    Rise {
+        order: 6
+        width: parent.width
         visible: AudioService.easyEffectsAvailable
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.detailRow
-            spacing: 10
+        DetailSection {
+            title: Tr.t("Effects")
 
-            Text {
-                Layout.fillWidth: true
-                text: !AudioService.easyEffectsRunning ? Tr.t("EasyEffects is not running")
+            JoinedRow {
+                width: parent.width
+                icon: "sliders"
+                title: "EasyEffects"
+                detail: !AudioService.easyEffectsRunning ? Tr.t("EasyEffects is not running")
                     : AudioService.easyEffectsBypassed ? Tr.t("EasyEffects is bypassed")
                     : Tr.t("EasyEffects is on")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.text
-            }
-
-            PillButton {
-                text: Tr.t("Open")
                 onClicked: AudioService.openEasyEffects()
+
+                TextAction {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Tr.t("Open")
+                    onClicked: AudioService.openEasyEffects()
+                }
             }
         }
     }
-
-    Item { Layout.fillHeight: true }
 }

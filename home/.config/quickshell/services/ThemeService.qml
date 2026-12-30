@@ -75,17 +75,15 @@ QtObject {
 
     readonly property Process persistProcess: Process {}
 
-    // The applications to write, as the shell holds them, ahead of the
-    // settings file's next write.
-    readonly property Process terminalProcess: Process {
-        environment: ({ IMPASTO_THEME_TARGETS: root.themeTargets })
-        onExited: {
-            const colors = root.pendingColors
-            root.pendingColors = null
-            if (colors)
-                root.pushTerminal(colors)
-        }
-    }
+    // ── PUSHES ──────────────────────────────────────────────────────────────
+    //
+    // A Process started while it runs goes again when it exits, with the
+    // command it has by then, so of several quick changes the last one wins.
+
+    readonly property Process terminalProcess: Process {}
+    readonly property Process fontProcess: Process {}
+    readonly property Process groundProcess: Process {}
+    readonly property Process greetingProcess: Process {}
 
     // ── FONT ────────────────────────────────────────────────────────────────
     //
@@ -100,20 +98,7 @@ QtObject {
             return
         root.fontProcess.command = [root.script, "push-terminal-font",
                                     SettingsService.fontMono]
-        if (root.fontProcess.running)
-            root.fontAgain = true
-        else
-            root.fontProcess.running = true
-    }
-
-    // A push asked for while one runs goes again when it exits; a running
-    // Process ignores being started.
-    property bool fontAgain: false
-    readonly property Process fontProcess: Process {
-        onExited: if (root.fontAgain) {
-            root.fontAgain = false
-            root.pushTerminalFont()
-        }
+        root.fontProcess.running = true
     }
 
     // ── GROUND ──────────────────────────────────────────────────────────────
@@ -128,18 +113,7 @@ QtObject {
             return
         root.groundProcess.command = [root.script, "push-terminal-ground",
                                       SettingsService.terminalGround]
-        if (root.groundProcess.running)
-            root.groundAgain = true
-        else
-            root.groundProcess.running = true
-    }
-
-    property bool groundAgain: false
-    readonly property Process groundProcess: Process {
-        onExited: if (root.groundAgain) {
-            root.groundAgain = false
-            root.pushTerminalGround()
-        }
+        root.groundProcess.running = true
     }
 
     // Also pushed at startup, once the settings are read: before that they
@@ -177,28 +151,17 @@ QtObject {
     readonly property string greetingScript: Quickshell.shellPath("scripts/greeting.py")
     readonly property string greeting: SettingsService.greeting
 
-    onGreetingChanged: root.pushGreeting()
+    readonly property bool greetingOnOpen: SettingsService.greetingOnOpen
 
-    // A running Process ignores being started again, so queue the latest
-    // pick.
-    property bool greetingPending: false
+    onGreetingChanged: root.pushGreeting()
+    onGreetingOnOpenChanged: root.pushGreeting()
 
     function pushGreeting(): void {
-        if (root.greetingProcess.running) {
-            root.greetingPending = true
+        if (!SettingsService.arrived)
             return
-        }
-        root.greetingProcess.command = [root.greetingScript, "choose", SettingsService.greeting]
+        root.greetingProcess.command = [root.greetingScript, "choose", SettingsService.greeting,
+            SettingsService.greetingOnOpen ? "open" : "ask"]
         root.greetingProcess.running = true
-    }
-
-    readonly property Process greetingProcess: Process {
-        onExited: {
-            if (root.greetingPending) {
-                root.greetingPending = false
-                root.pushGreeting()
-            }
-        }
     }
 
     // Written by `greeting.py` once every scene is redrawn. The settings
@@ -218,17 +181,14 @@ QtObject {
     function pushTerminal(colors: var): void {
         if (!colors)
             return
-        if (root.terminalProcess.running) {
-            root.pendingColors = colors
-            return
-        }
+        // The applications to write, as the shell holds them, ahead of the
+        // settings file's next write. Given here: a binding would still hold
+        // the old list while a change of it is what pushes.
+        root.terminalProcess.environment = ({ IMPASTO_THEME_TARGETS: root.themeTargets })
         root.terminalProcess.command = [root.script, "push-terminal-palette",
                                         JSON.stringify(colors)]
         root.terminalProcess.running = true
     }
-
-    // A push asked for while one runs, sent when it ends.
-    property var pendingColors: null
 
     // The colours on screen, for a push that is not a change of palette.
     function currentColors(): var {

@@ -42,11 +42,12 @@ Singleton {
 
     // The brightness page, reached only with more than one screen to dim:
     // declared, since the island takes its size before the panel exists — a
-    // heading and a level for each screen.
+    // header and a level for each screen.
     readonly property bool several: root.dimmable.length > 1
-    readonly property int panelWidth: 440
-    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
-        + Theme.detailSection(root.dimmable.length)
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailLead
+        + Math.max(0, root.dimmable.length * (Theme.centreLevel + Theme.panelGap) - Theme.panelGap)
+        + (SunsetService.available ? Theme.detailLevels(1) + Theme.panelGap + Theme.segmentHeight : 0)
 
     function iconFor(percent: int): string {
         if (percent < 34)

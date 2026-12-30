@@ -15,27 +15,32 @@ import "../../theme"
 import "../../services"
 import "../../components"
 
-// The list behind the Wi-Fi tile. A known network connects on click; a new
-// one opens a password field in place.
+// The page behind the Wi-Fi tile: the network in use on a card with the
+// radio's switch, then the others in range. A known network connects on
+// click; a new one opens a password field under its row.
 ColumnLayout {
     id: root
 
     signal back()
-
-    // No back arrow when opened from the bar, where there is nothing to go
-    // back to.
-    property bool backable: true
-
-    property string expanded: ""
     signal pageRequested(string panel)
 
-    // The password field keeps Tab while it is open.
-    Keys.onPressed: event => event.accepted = root.expanded === "" && tabs.handle(event, index => root.activate(index))
+    // Off when opened from the bar, with nothing to go back to.
+    property bool backable: true
 
-    // The Nth network: connect a known or open one, disconnect the active
-    // one, or ask for the password of a secured new one.
+    // The network whose password is being asked for.
+    property string expanded: ""
+
+    readonly property var current: NetworkService.networks.find(network => network.active) ?? null
+    readonly property var others: NetworkService.networks.filter(network => !network.active)
+
+    // The password field keeps Tab while it is open.
+    Keys.onPressed: event => event.accepted = root.expanded === ""
+        && heading.handle(event, index => root.activate(index))
+
+    // The Nth of the others: connect a known or open one, or ask for the
+    // password of a secured new one. -1 leaves the one in use.
     function activate(index: int): void {
-        const network = NetworkService.networks[index]
+        const network = index < 0 ? root.current : root.others[index]
         if (!network)
             return
         if (network.active)
@@ -43,255 +48,190 @@ ColumnLayout {
         else if (network.known || !network.secure)
             NetworkService.connect(network.ssid)
         else
-            root.expanded = network.ssid
+            root.expanded = root.expanded === network.ssid ? "" : network.ssid
     }
 
-    spacing: Theme.cardGap
+    spacing: 0
 
     Component.onCompleted: {
         NetworkService.scan(false)
         // Focus on open, or Tab goes to whatever had the keyboard before.
-        if (tabs.visible)
+        if (root.backable)
             root.forceActiveFocus()
     }
 
-    // Only in the island: the module card has no panel to switch to.
-    ConnectivityTabs {
-        id: tabs
+    DetailHeading {
+        id: heading
 
-        visible: root.backable
+        backable: root.backable
         page: "wifi"
+        onBack: root.back()
         onPageRequested: panel => root.pageRequested(panel)
     }
 
-    // The heading a module's card has (`ModuleCard`), with the back arrow in
-    // front of it when there is somewhere to go back to.
-    RowLayout {
+    Rise {
+        implicitWidth: 0
+        implicitHeight: 0
+        order: 1
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.cardMark
-        spacing: 12
+        Layout.preferredHeight: Theme.detailHero
+        Layout.topMargin: Theme.detailGap
 
-        IconButton {
-            icon: "󰅁"
-            iconSize: 14
-            visible: root.backable
-            onClicked: root.back()
+        DetailHero {
+            anchors.fill: parent
+            icon: NetworkService.wiredConnected ? "wifi" : NetworkService.icon
+            on: NetworkService.radioOn
+            title: root.current ? root.current.ssid : "Wi-Fi"
+            detail: !NetworkService.radioOn ? Tr.t("Radio off")
+                : root.current && NetworkService.busySsid === root.current.ssid ? Tr.t("Working…")
+                : root.current ? Tr.t("Connected")
+                : NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName
+            action: root.current ? Tr.t("Disconnect") : ""
+            onActed: root.activate(-1)
+            onToggled: NetworkService.setWifi(!NetworkService.radioOn)
         }
+    }
 
-        RingIndicator {
-            Layout.preferredWidth: Theme.cardMark
-            Layout.preferredHeight: Theme.cardMark
-            thickness: 3
-            progress: 0
-            trackColor: Theme.indicatorDim
+    Rise {
+        implicitWidth: 0
+        implicitHeight: 0
+        order: 2
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.detailTitle
 
-            Text {
-                anchors.centerIn: parent
-                text: NetworkService.icon
-                font.family: Theme.fontMono
-                font.pixelSize: 18
-                color: NetworkService.radioOn ? Theme.indicator : Theme.textMuted
-            }
-        }
+        DetailSection {
+            title: root.current ? Tr.t("Other networks") : Tr.t("Networks")
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-
-            Text {
-                Layout.fillWidth: true
-                text: "Wi-Fi"
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: NetworkService.radioOn
-                    ? (NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName)
-                    : Tr.t("Radio off")
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.textMuted
-            }
-        }
-
-        Text {
-            visible: NetworkService.radioOn
-            text: Tr.t("Rescan")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            color: rescanMouse.containsMouse ? Theme.accent : Theme.textMuted
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-            MouseArea {
-                id: rescanMouse
-                anchors.fill: parent
-                anchors.margins: -6
-                hoverEnabled: true
+            aside: TextAction {
+                visible: NetworkService.radioOn
                 enabled: !NetworkService.scanning
-                cursorShape: Qt.PointingHandCursor
+                spinning: NetworkService.scanning
+                icon: "refresh"
+                text: Tr.t("Rescan")
                 onClicked: NetworkService.scan(true)
             }
         }
-
-        ToggleSwitch {
-            checked: NetworkService.radioOn
-            onToggled: checked => NetworkService.setWifi(checked)
-        }
     }
 
-    Text {
+    Rise {
+        implicitWidth: 0
+        implicitHeight: 0
+        order: 3
         Layout.fillWidth: true
         Layout.fillHeight: true
-        visible: NetworkService.networks.length === 0
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        text: NetworkService.radioOn
-            ? Tr.t(NetworkService.scanning ? "Looking for networks…" : "Nothing in range")
-            : Tr.t("Turn Wi-Fi on to see what is around")
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.textMuted
-    }
 
-    ListView {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: NetworkService.networks.length > 0
-        clip: true
-        spacing: 4
-        model: ScriptModel {
-            values: NetworkService.networks
-            objectProp: "ssid"
+        Text {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -Theme.detailTitle / 2
+            visible: root.others.length === 0
+            text: !NetworkService.radioOn ? Tr.t("Turn Wi-Fi on to see what is around")
+                : Tr.t(NetworkService.scanning ? "Looking for networks…" : "Nothing in range")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.textMuted
         }
-        boundsBehavior: Flickable.StopAtBounds
 
-        delegate: Rectangle {
-            id: entry
+        ListView {
+            id: list
 
-            required property var modelData
-            readonly property bool open: root.expanded === entry.modelData.ssid
-            readonly property bool busy: NetworkService.busySsid === entry.modelData.ssid
-
-            width: ListView.view.width
-            height: entry.open ? 88 : 48
-            radius: Theme.radiusMedium
-            color: entry.modelData.active || entryMouse.containsMouse || entry.open
-                ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-            border.color: entry.modelData.active ? Theme.accent : Theme.borderIn(QsWindow.window)
-            border.width: 1
+            anchors.fill: parent
+            visible: root.others.length > 0
             clip: true
-
-            Behavior on height {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
+            spacing: Theme.joinGap
+            boundsBehavior: Flickable.StopAtBounds
+            model: ScriptModel {
+                values: root.others
+                objectProp: "ssid"
             }
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 10
-                spacing: 8
+            delegate: Column {
+                id: entry
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 28
-                    spacing: 10
+                required property var modelData
+                required property int index
 
-                    Text {
-                        text: NetworkService.strengthIcon(entry.modelData.signal)
-                        font.family: Theme.fontMono
-                        font.pixelSize: 15
-                        color: entry.modelData.active ? Theme.accent : Theme.textMuted
-                    }
+                readonly property bool open: root.expanded === entry.modelData.ssid
+                readonly property bool busy: NetworkService.busySsid === entry.modelData.ssid
+                readonly property bool last: entry.index === list.count - 1
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
+                width: ListView.view.width
+                spacing: Theme.joinGap
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: entry.modelData.ssid
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.weight: entry.modelData.active ? Font.DemiBold : Font.Normal
-                            color: entry.modelData.active ? Theme.accent : Theme.text
-                        }
+                ChoiceRow {
+                    first: entry.index === 0
+                    last: entry.last && !entry.open
+                    icon: "wifi"
+                    iconLevel: entry.modelData.signal / 100
+                    title: entry.modelData.ssid
+                    note: entry.busy ? Tr.t("Working…")
+                        : entry.modelData.known ? Tr.t("Saved")
+                        : entry.modelData.secure ? "" : Tr.t("Open network")
+                    onClicked: root.activate(entry.index)
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: {
-                                if (entry.busy) return Tr.t("Working…")
-                                if (entry.modelData.active) return Tr.t("Connected")
-                                const bits = [`${entry.modelData.signal}%`]
-                                if (entry.modelData.secure) bits.push(Tr.t("secured"))
-                                if (entry.modelData.known) bits.push(Tr.t("saved"))
-                                return bits.join(" · ")
-                            }
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 9
-                            color: Theme.textMuted
-                        }
-                    }
-
-                    Text {
-                        visible: entry.modelData.secure && !entry.modelData.active
-                        text: "󰌾"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 11
-                        color: Theme.textMuted
-                    }
-
-                    Text {
-                        visible: entry.modelData.active
-                        text: "󰄬"
-                        font.family: Theme.fontMono
-                        font.pixelSize: 13
-                        color: Theme.accent
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: entry.modelData.secure
+                        name: "lock"
+                        size: Theme.iconBar
+                        color: Theme.textFaint
                     }
                 }
 
-                // Only drawn once the row has opened for it.
-                RowLayout {
-                    Layout.fillWidth: true
+                // The password, joined to the row that asks for it.
+                Rectangle {
+                    width: parent.width
+                    height: Theme.rowTall
                     visible: entry.open
-                    spacing: 8
+                    topLeftRadius: Theme.radiusJoin
+                    topRightRadius: Theme.radiusJoin
+                    bottomLeftRadius: entry.last ? Theme.radiusMedium : Theme.radiusJoin
+                    bottomRightRadius: bottomLeftRadius
+                    color: Theme.surfaceIn(QsWindow.window)
+
+                    onVisibleChanged: {
+                        if (visible) {
+                            password.clear()
+                            password.forceActiveFocus()
+                            list.positionViewAtIndex(entry.index, ListView.Contain)
+                        }
+                    }
 
                     Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 30
+                        anchors.left: parent.left
+                        anchors.right: connect.left
+                        anchors.margins: Theme.panelGap
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: Theme.controlHeight
                         radius: Theme.radiusSmall
-                        color: Theme.island
-                        border.color: password.activeFocus ? Theme.accent : Theme.borderIn(QsWindow.window)
-                        border.width: 1
+                        color: Theme.surfaceHoverIn(QsWindow.window)
 
                         TextInput {
                             id: password
 
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            verticalAlignment: TextInput.AlignVCenter
-                            echoMode: TextInput.Password
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.text
-                            selectionColor: Theme.accent
-                            selectedTextColor: Theme.accentText
-                            selectByMouse: true
-
-                            onAccepted: {
+                            function send(): void {
                                 NetworkService.connect(entry.modelData.ssid, password.text)
                                 root.expanded = ""
+                                root.forceActiveFocus()
                             }
-                            Keys.onEscapePressed: root.expanded = ""
+
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            clip: true
+                            echoMode: TextInput.Password
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeRegular
+                            color: Theme.text
+                            selectionColor: Theme.accentFill
+                            selectedTextColor: Theme.accentOn
+                            selectByMouse: true
+
+                            onAccepted: password.send()
+                            Keys.onEscapePressed: {
+                                root.expanded = ""
+                                root.forceActiveFocus()
+                            }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -303,30 +243,16 @@ ColumnLayout {
                         }
                     }
 
-                    PillButton {
-                        text: Tr.t("Connect")
-                        active: true
-                        onClicked: {
-                            NetworkService.connect(entry.modelData.ssid, password.text)
-                            root.expanded = ""
-                        }
-                    }
-                }
-            }
+                    RoundButton {
+                        id: connect
 
-            MouseArea {
-                id: entryMouse
-                anchors.fill: parent
-                anchors.bottomMargin: entry.open ? 44 : 0
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (entry.modelData.active) {
-                        NetworkService.disconnect(entry.modelData.ssid)
-                    } else if (entry.modelData.known || !entry.modelData.secure) {
-                        NetworkService.connect(entry.modelData.ssid)
-                    } else {
-                        root.expanded = entry.open ? "" : entry.modelData.ssid
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.panelGap + 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "arrowright"
+                        active: password.text !== ""
+                        ground: Theme.surfaceHoverIn(QsWindow.window)
+                        onClicked: password.send()
                     }
                 }
             }

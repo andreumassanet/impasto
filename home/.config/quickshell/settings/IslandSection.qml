@@ -24,14 +24,6 @@ SettingsSection {
     // The visible part; set by `SettingsPanel`.
     property string tab: ""
 
-    // A live clock, so the format tiles show the real time in the real
-    // typeface.
-    SystemClock {
-        id: clock
-
-        precision: SystemClock.Seconds
-    }
-
     // ── THE ISLAND ──────────────────────────────────────────────────────────
 
     ColumnLayout {
@@ -40,48 +32,35 @@ SettingsSection {
         visible: root.tab === "island"
 
         SettingGroup {
-            title: Tr.t("The island")
-            note: Tr.t("Where the island meets the top edge, and what opens it.")
-            hint: Tr.t("A notch cuts the island into the top edge, and the bar's top margin no longer applies to it.")
-
             SettingTiles {
-                label: Tr.t("Position")
+                subject: Tr.t("Position")
                 locked: SettingsService.barStyle === "bezel"
                 reason: Tr.t("The bezel is always cut into the top edge")
-                reading: SettingsService.notched
-                    ? Tr.t("Cut into the top edge")
-                    : Tr.t("Floating below the top edge")
 
-                PreviewTile {
-                    caption: Tr.t("Floating")
-                    selected: !SettingsService.islandAttached
-                    onPicked: SettingsService.set("islandAttached", false)
+                Repeater {
+                    model: [{ id: false, label: Tr.t("Floating") }, { id: true, label: Tr.t("Notch") }]
 
-                    BarPreview {
-                        anchors.centerIn: parent
-                        attached: false
-                        barStyle: SettingsService.barStyle
-                    }
-                }
+                    PreviewTile {
+                        id: placeTile
 
-                PreviewTile {
-                    caption: Tr.t("Notch")
-                    selected: SettingsService.islandAttached
-                    onPicked: SettingsService.set("islandAttached", true)
+                        required property var modelData
 
-                    BarPreview {
-                        anchors.centerIn: parent
-                        attached: true
-                        barStyle: SettingsService.barStyle
+                        beside: true
+                        caption: placeTile.modelData.label
+                        selected: SettingsService.islandAttached === placeTile.modelData.id
+                        onPicked: SettingsService.set("islandAttached", placeTile.modelData.id)
+
+                        BarPreview {
+                            ink: placeTile.ink
+                            attached: placeTile.modelData.id
+                            barStyle: SettingsService.barStyle
+                        }
                     }
                 }
             }
 
             SettingRow {
                 label: Tr.t("A glance on hover")
-                reading: SettingsService.islandSummary
-                    ? Tr.t("Resting the pointer on the island opens it")
-                    : Tr.t("Only a click opens anything")
 
                 ToggleSwitch {
                     checked: SettingsService.islandSummary
@@ -90,8 +69,7 @@ SettingsSection {
             }
 
             SettingRow {
-                label: Tr.t("Music on the resting island")
-                reading: SettingsService.islandSpectrum ? Tr.t("Moving with the sound") : Tr.t("A still note")
+                label: Tr.t("Sound bars while music plays")
 
                 ToggleSwitch {
                     checked: SettingsService.islandSpectrum
@@ -104,42 +82,20 @@ SettingsSection {
 
         SettingGroup {
             title: Tr.t("Clock")
-            note: Tr.t("Shown on the resting island, and larger in the glance.")
-            hint: Tr.t("Seconds make the clock repaint sixty times as often.")
 
-            SettingTiles {
+            SettingRow {
                 label: Tr.t("Clock format")
 
-                Repeater {
-                    model: SettingsService.clockFormats
-
-                    PreviewTile {
-                        id: formatTile
-
-                        required property var modelData
-
-                        caption: Tr.t(formatTile.modelData.label)
-                        selected: SettingsService.clockFormat === formatTile.modelData.id
-                        onPicked: SettingsService.set("clockFormat", formatTile.modelData.id)
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: Tr.date(clock.date, SettingsService.clockShowsSeconds
-                                ? formatTile.modelData.id.replace("mm", "mm:ss")
-                                : formatTile.modelData.id)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLarge
-                            font.weight: Font.DemiBold
-                            color: Theme.text
-                        }
-                    }
+                SegmentedControl {
+                    options: SettingsService.clockFormats.map(
+                        entry => ({ id: entry.id, label: Tr.t(entry.label) }))
+                    current: SettingsService.clockFormat
+                    onSelected: id => SettingsService.set("clockFormat", id)
                 }
             }
 
             SettingRow {
                 label: Tr.t("Show the date")
-                reading: SettingsService.clockShowsDate
-                    ? Tr.t("Beside the time") : Tr.t("The time alone")
 
                 ToggleSwitch {
                     checked: SettingsService.clockShowsDate
@@ -163,8 +119,7 @@ SettingsSection {
 
         SettingGroup {
             title: Tr.t("Beside the time")
-            note: Tr.t("What is running sits either side of the time, two at most.")
-            hint: Tr.t("A recording is always there and comes first; click its dot to stop it. Then the microphone, camera or screen in use, a countdown and media, which still work from their chips on the bar when kept off the island. The workspace comes last, for a bar without the strip; click it for the overview.")
+            note: Tr.t("Shown while they run, two at most and in this order. A recording always is, and comes first; click its dot to stop it.")
 
             Repeater {
                 model: SettingsService.besideChoices
@@ -174,23 +129,10 @@ SettingsSection {
 
                     required property string modelData
 
-                    readonly property bool privacy: besideRow.modelData === "privacy"
-                    readonly property bool workspace: besideRow.modelData === "workspace"
-                    readonly property bool machine: besideRow.modelData === "machine"
-                    readonly property bool on: SettingsService.beside(besideRow.modelData)
-
-                    label: besideRow.privacy ? Tr.t("Privacy")
-                        : besideRow.workspace ? Tr.t("Workspace")
-                        : besideRow.machine ? Tr.t("Virtual machines")
+                    label: besideRow.modelData === "privacy" ? Tr.t("Microphone, camera and screen in use")
+                        : besideRow.modelData === "workspace" ? Tr.t("Workspace")
+                        : besideRow.modelData === "machine" ? Tr.t("Virtual machines")
                         : Tr.t(ModuleService.entry(besideRow.modelData).name)
-                    reading: besideRow.privacy
-                        ? (besideRow.on ? Tr.t("What uses the microphone, camera or screen") : Tr.t("Not shown"))
-                        : besideRow.workspace
-                            ? (besideRow.on ? Tr.t("The one you are on") : Tr.t("Not shown"))
-                        : besideRow.machine
-                            ? (besideRow.on ? Tr.t("On the island while one runs") : Tr.t("Not shown"))
-                        : besideRow.on
-                            ? Tr.t("On the island while it runs") : Tr.t("Only where its chip is put")
 
                     ToggleSwitch {
                         checked: SettingsService.beside(besideRow.modelData)
@@ -206,13 +148,10 @@ SettingsSection {
 
     SettingGroup {
         visible: root.tab === "notifications"
-        title: Tr.t("Notifications")
-        note: Tr.t("New notifications appear briefly in the island.")
-        hint: Tr.t("The shell is the notification daemon: notifications without their own timeout use the time below, and critical ones stay until dismissed. Do not disturb only keeps them off the screen; they still collect in the control centre until the shell restarts.")
 
         // Locked while Do not disturb is on, since nothing is shown.
         SettingSlider {
-            label: Tr.t("How long one stays")
+            label: Tr.t("Time on screen")
             value: SettingsService.notificationTimeout / 1000
             from: 2
             to: 15
@@ -226,8 +165,7 @@ SettingsSection {
         SettingRow {
             label: Tr.t("Do not disturb")
             reading: NotificationService.doNotDisturb
-                ? Tr.t("Nothing takes the screen")
-                : Tr.t("Everything is shown")
+                ? Tr.t("Kept in the control centre meanwhile") : ""
 
             ToggleSwitch {
                 checked: NotificationService.doNotDisturb
@@ -236,18 +174,31 @@ SettingsSection {
         }
 
         SettingRow {
-            label: Tr.t("Kept")
-            reading: NotificationService.history.length > 0
-                ? `${NotificationService.history.length} ${Tr.t("in this session")}`
-                : Tr.t("Nothing kept")
+            label: Tr.t("Volume and brightness")
 
-            PillButton {
-                text: Tr.t("Clear")
-                icon: "󰜉"
-                implicitWidth: 92
-                implicitHeight: 30
-                enabled: NotificationService.history.length > 0
-                onClicked: NotificationService.clearHistory()
+            SegmentedControl {
+                options: [
+                    { id: "island", label: Tr.t("On the island") },
+                    { id: "edge", label: Tr.t("On the side") },
+                    { id: "off", label: Tr.t("Off") }
+                ]
+                current: OsdService.levelStyle
+                onSelected: id => OsdService.chooseLevels(id)
+            }
+        }
+
+        SettingRow {
+            label: Tr.t("Other changes")
+            reading: Tr.t("Microphone, Wi-Fi, Caps Lock, the charger…")
+
+            SegmentedControl {
+                options: [
+                    { id: "island", label: Tr.t("On the island") },
+                    { id: "edge", label: Tr.t("On the side") },
+                    { id: "off", label: Tr.t("Off") }
+                ]
+                current: OsdService.noticeStyle
+                onSelected: id => SettingsService.set("osdNotices", id)
             }
         }
     }
@@ -256,9 +207,7 @@ SettingsSection {
     SettingGroup {
         visible: root.tab === "notifications" && appRules.count > 0
         title: Tr.t("Per application")
-        note: Tr.t("What each application's notifications do.")
 
-        // The applications that have notified, and any with a rule.
         Repeater {
             id: appRules
 
@@ -282,7 +231,7 @@ SettingsSection {
                 reading: appRow.rule === "mute" ? Tr.t("Closed unseen")
                     : appRow.rule === "silent" ? Tr.t("Kept in the control centre, never shown")
                     : appRow.rule === "popup" ? Tr.t("Shown, never kept")
-                    : Tr.t("Shown and kept, as any other")
+                    : ""
 
                 SegmentedControl {
                     options: [
@@ -301,29 +250,6 @@ SettingsSection {
                         SettingsService.set("notificationRules", rules)
                     }
                 }
-            }
-        }
-    }
-
-    // ── CHANGES OF STATE ────────────────────────────────────────────────────
-
-    SettingGroup {
-        visible: root.tab === "notifications"
-        title: Tr.t("Changes of state")
-        note: Tr.t("Say what changed when the microphone, a radio, a lock key or the like is switched.")
-        hint: Tr.t("On the island is the readout that also shows the volume and brightness. As a notification, the changes without a level come as notifications and the volume and brightness stay on the island; Do not disturb silences them. Off also hides the volume, brightness and charging readouts.")
-
-        SettingRow {
-            label: Tr.t("Shown")
-
-            SegmentedControl {
-                options: [
-                    { id: "island", label: Tr.t("On the island") },
-                    { id: "notification", label: Tr.t("As a notification") },
-                    { id: "off", label: Tr.t("Off") }
-                ]
-                current: SettingsService.osdStyle
-                onSelected: id => SettingsService.set("osdStyle", id)
             }
         }
     }

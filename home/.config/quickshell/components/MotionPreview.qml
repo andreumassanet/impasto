@@ -9,13 +9,12 @@
 
 import QtQuick
 
-import Quickshell
 import "../theme"
 
 // A window arriving on a tiny screen with the preset's curve and duration:
 // popping in for popin presets, sliding for slide presets, appearing
 // instantly for "None". Opacity never animates, since every preset disables
-// `fadeIn`.
+// `fadeIn`. It comes and goes while `playing`, and otherwise stands open.
 //
 // Qt's bezier easing needs the end point spelled out, hence the trailing 1, 1.
 Item {
@@ -23,6 +22,8 @@ Item {
 
     // A row from `Motion.presets`.
     property var preset: null
+    property bool playing: false
+    property color ink: Theme.textMuted
 
     readonly property bool still: !root.preset || !root.preset.curve
     readonly property bool slides:
@@ -38,56 +39,42 @@ Item {
     implicitHeight: 46
 
     Rectangle {
-        id: screen
+        id: win
 
-        anchors.fill: parent
-        radius: 5
-        color: Theme.island
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
-        clip: true
+        property bool shown: true
 
-        Rectangle {
-            id: win
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (parent.height - height) / 2 + (root.slides && !win.shown ? 12 : 0)
+        width: Math.min(parent.width - 20, 84)
+        height: parent.height - 14
+        radius: Theme.radiusJoin
+        color: root.ink
+        scale: root.slides ? 1 : (win.shown ? 1 : 0.8)
+        opacity: win.shown ? 1 : 0
 
-            property bool shown: false
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: (parent.height - height) / 2
-                + (root.slides && !win.shown ? 12 : 0)
-            width: parent.width - 20
-            height: parent.height - 16
-            radius: 4
-            color: Theme.accent
-            scale: root.slides ? 1 : (win.shown ? 1 : 0.8)
-            // Scale or slide only; presets disable fadeIn.
-            opacity: win.shown ? 1 : 0
-
-            Behavior on scale {
-                enabled: !root.still
-                NumberAnimation {
-                    duration: root.span
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: root.bezier
-                }
-            }
-
-            Behavior on y {
-                enabled: !root.still
-                NumberAnimation {
-                    duration: root.span
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: root.bezier
-                }
-            }
-
-            Timer {
-                interval: 1300
-                running: true
-                repeat: true
-                triggeredOnStart: true
-                onTriggered: win.shown = !win.shown
-            }
+        Behavior on scale {
+            enabled: !root.still
+            Arrival {}
         }
+
+        Behavior on y {
+            enabled: !root.still
+            Arrival {}
+        }
+
+        Timer {
+            interval: 1000
+            running: root.playing
+            repeat: true
+            triggeredOnStart: true
+            onTriggered: win.shown = !win.shown
+            onRunningChanged: if (!running) win.shown = true
+        }
+    }
+
+    component Arrival: NumberAnimation {
+        duration: root.span
+        easing.type: Easing.Bezier
+        easing.bezierCurve: root.bezier
     }
 }

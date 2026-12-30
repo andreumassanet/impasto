@@ -12,24 +12,22 @@ import QtQuick.Layouts
 
 import "../theme"
 
-// One reading in three lines: a small-caps label, the number, and a note.
-// The number is monospaced so digits do not shift as it changes.
+// One reading in three lines: a label, the number, and a note. Tabular digits,
+// so nothing shifts as it changes.
 ColumnLayout {
     id: root
 
     property string label: ""
     property string value: ""
     property string note: ""
-    property color valueColor: Theme.text
 
     spacing: 1
 
     Text {
         text: root.label
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLabel
+        font.pixelSize: Theme.fontSizeSmall
         font.weight: Font.DemiBold
-        font.letterSpacing: 0.6
         color: Theme.textMuted
     }
 
@@ -37,10 +35,11 @@ ColumnLayout {
         Layout.fillWidth: true
         text: root.value
         elide: Text.ElideRight
-        font.family: Theme.fontMono
+        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLarge
+        font.features: ({ "tnum": 1 })
         font.weight: Font.DemiBold
-        color: root.valueColor
+        color: Theme.text
     }
 
     Text {
@@ -49,7 +48,7 @@ ColumnLayout {
         text: root.note
         elide: Text.ElideRight
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeLabel
+        font.pixelSize: Theme.fontSizeSmall
         color: Theme.textMuted
     }
 }

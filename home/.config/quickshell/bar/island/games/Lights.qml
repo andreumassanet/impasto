@@ -25,7 +25,7 @@ FocusScope {
 
     property int score: 0
     property bool over: false
-    property color tint: Theme.accent
+    property color tint: Theme.accentFill
 
     signal finished(int score)
 
@@ -96,6 +96,9 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        // The panel's keys once the round is over.
+        if (root.over)
+            return
         let column = root.selected % root.size
         let row = Math.floor(root.selected / root.size)
         switch (event.key) {
@@ -120,8 +123,6 @@ FocusScope {
         height: width
         radius: Theme.radiusMedium
         color: Theme.surfaceIn(QsWindow.window)
-        border.color: Theme.borderIn(QsWindow.window)
-        border.width: 1
 
         // The model is the count, not the array: given the array, the Repeater
         // would rebuild every light on each press, and a Behavior never fires
@@ -169,12 +170,11 @@ FocusScope {
                     anchors.fill: parent
                     radius: width / 2
                     color: light.lit ? root.tint : Theme.surfaceHoverIn(QsWindow.window)
-                    border.color: light.lit ? Qt.lighter(root.tint, 1.4) : Theme.borderIn(QsWindow.window)
-                    border.width: 1
+                    border.color: Qt.lighter(root.tint, 1.4)
+                    border.width: light.lit ? 1 : 0
                     scale: 1
 
-                    Behavior on color        { ColorAnimation { duration: Theme.durationFast } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
                     // A bulb settles when it is switched.
                     NumberAnimation {

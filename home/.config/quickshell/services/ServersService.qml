@@ -14,6 +14,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import "../theme"
+
 // The servers `servers.py` finds, read only while the panel is open: on
 // opening, and every few seconds after, so one started meanwhile appears.
 Singleton {
@@ -24,15 +26,17 @@ Singleton {
     property var servers: []
     property bool loaded: false
 
-    readonly property int exposed: root.servers.filter(server => server.network).length
-
     // The last thing that went wrong, said once on the panel.
     property string error: ""
 
     // Declared for the island, which is sized before the panel exists.
-    readonly property int panelWidth: 620
-    readonly property int rowHeight: 76
-    readonly property int panelHeight: 81 + Math.max(2, Math.min(6, root.servers.length)) * (root.rowHeight + 8)
+    // The words there are when nothing is listening take two rows.
+    readonly property int panelWidth: Theme.panelWidth
+    readonly property int rowHeight: 64
+    readonly property int shownRows: root.servers.length === 0 ? 2 : Math.min(6, root.servers.length)
+    readonly property int panelHeight: Theme.panelTop
+        + (root.error !== "" ? Theme.panelHeader + Theme.panelGap : 0)
+        + root.shownRows * (root.rowHeight + Theme.joinGap) - Theme.joinGap + Theme.panelPadding
 
     property int watchers: 0
 

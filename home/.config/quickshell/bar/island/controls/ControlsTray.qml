@@ -8,14 +8,16 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
+import Quickshell
 
 import "../../../theme"
 import "../../../services"
 import "../../../components"
 
-// The card of blocks, on the bar's surface while the grid is being arranged,
-// so a block can be dragged from it onto the island within one window. It
-// starts under the island.
+// The card of what is off the control centre, on the bar's surface while it is
+// being arranged, so a piece can be dragged from it onto the island within one
+// window: the top row's buttons first, then the blocks. A click puts one in
+// the first place there is.
 //
 // Every block at the smallest size it offers, which is the size it is added
 // at, packed in the grid's own cells; it grows on the grid.
@@ -34,8 +36,25 @@ EditTray {
     property real room: 0
     property real tall: 0
 
-    // The block being dragged out of the card, or empty.
+    // The block, or the row's button, being dragged out of the card.
     property string pulling: ""
+    property string pullingTop: ""
+
+    title: Tr.t("Control centre")
+    actions: [
+        PillButton {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Tr.t("Reset")
+            confirm: true
+            onClicked: ControlsService.restore()
+        },
+        PillButton {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Tr.t("Done")
+            active: true
+            onClicked: ControlsService.edit(false)
+        }
+    ]
 
     // What a block is for, in the order the card shows them.
     groups: [
@@ -44,7 +63,7 @@ EditTray {
         { id: "personal", label: "Personal" }
     ]
     readonly property var groupOf: ({
-        toggles: "controls", volume: "controls", brightness: "controls", media: "controls",
+        connectivity: "controls", toggles: "controls", volume: "controls", brightness: "controls", media: "controls",
         appearance: "controls", session: "controls", shortcuts: "controls",
         clock: "glance", calendar: "glance", weather: "glance", notifications: "glance",
         notes: "personal", tasks: "personal", pet: "personal", games: "personal", impasto: "personal"
@@ -60,17 +79,20 @@ EditTray {
     unitGap: Theme.centreGutter
     // A block is drawn denser than a desktop widget, so it is shown larger
     // than the desktop's three quarters: at nine tenths, six across and five
-    // down, the card opens at the desktop card's size.
+    // down, the card opens at the desktop card's size. Beside a panel on a
+    // narrow screen it shrinks until the widest block fits.
     readonly property bool beside: root.homeLeft >= 0
     startColumns: root.beside
         ? Math.max(1, Math.floor((root.room - 2 * root.pad + root.street) / root.strideX)) : 6
     startRows: 5
-    factor: 0.9
+    leastFactor: 0.6
+    factor: root.beside ? Math.min(0.9, (root.room - 2 * root.pad) / root.widestSpan) : 0.9
     homeX: root.beside ? root.homeLeft : (root.width - root.card.width) / 2
     homeY: root.homeTop
     fixed: true
     fixedHeight: root.beside ? root.tall : 0
-    receiving: ControlsService.dragging !== "" && ControlsService.landing === null
+    receiving: (ControlsService.dragging !== "" && ControlsService.landing === null)
+        || (ControlsService.topHeld !== "" && ControlsService.topLanding === null && root.pullingTop === "")
 
     function smallest(id: string): string {
         return ControlsService.sizesFor(id)[0] ?? "2x2"
@@ -88,6 +110,144 @@ EditTray {
     Component.onDestruction: {
         ControlsService.tray = null
         ControlsService.landing = null
+    }
+
+    // ── BUTTONS ─────────────────────────────────────────────────────────────
+
+    preface: Column {
+        width: parent?.width ?? 0
+        spacing: 0
+
+        Item {
+            width: parent.width
+            height: root.headingHeight
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.t("The top row")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Font.DemiBold
+                color: Theme.textMuted
+            }
+        }
+
+        Flow {
+            width: parent.width
+            spacing: Theme.panelGap
+
+            Repeater {
+                model: ScriptModel {
+                    values: ControlsService.topSpare.map(entry => entry.id)
+                }
+
+                Rectangle {
+                    id: button
+
+                    required property string modelData
+
+                    readonly property var entry: ControlsService.topEntry(button.modelData)
+
+                    width: Theme.controlHeight
+                    height: width
+                    radius: width / 2
+                    z: buttonHover.hovered ? 1 : 0
+                    color: buttonHover.hovered ? Theme.islandSurfaceHover : Theme.islandSurface
+                    opacity: root.pullingTop === button.modelData ? 0.3 : 1
+
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                    Icon {
+                        anchors.centerIn: parent
+                        name: button.entry?.icon ?? ""
+                        size: Theme.iconMedium
+                    }
+
+                    // What it is, over it.
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.top
+                        anchors.bottomMargin: 6
+                        visible: buttonHover.hovered && root.pullingTop === ""
+                        width: tip.implicitWidth + 20
+                        height: tip.implicitHeight + 10
+                        radius: height / 2
+                        color: Theme.islandRaised
+
+                        Text {
+                            id: tip
+
+                            anchors.centerIn: parent
+                            text: Tr.t(button.entry?.label ?? "")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.DemiBold
+                            color: Theme.text
+                        }
+                    }
+
+                    HoverHandler {
+                        id: buttonHover
+
+                        cursorShape: root.pullingTop !== "" ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    }
+
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: ControlsService.placeTop(button.modelData, "right",
+                            ControlsService.topRow.right.length)
+                    }
+
+                    DragHandler {
+                        id: lift
+
+                        target: null
+
+                        onActiveChanged: {
+                            if (lift.active) {
+                                root.pullingTop = button.modelData
+                                ControlsService.topHeld = button.modelData
+                                root.aimTop(lift.centroid.scenePosition)
+                                return
+                            }
+                            root.pullingTop = ""
+                            ControlsService.dropTop()
+                        }
+                        onCentroidChanged: {
+                            if (lift.active)
+                                root.aimTop(lift.centroid.scenePosition)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function aimTop(scene: point): void {
+        const at = root.host.mapFromItem(null, scene.x, scene.y)
+        carried.x = at.x - carried.width / 2
+        carried.y = at.y - carried.height / 2
+        ControlsService.topStrip?.aim(scene)
+    }
+
+    Rectangle {
+        id: carried
+
+        parent: root.host
+        z: 100
+        visible: root.pullingTop !== ""
+        width: Theme.controlHeight
+        height: width
+        radius: width / 2
+        color: Theme.accentFill
+
+        Icon {
+            anchors.centerIn: parent
+            name: ControlsService.topEntry(root.pullingTop)?.icon ?? ""
+            size: Theme.iconMedium
+            active: true
+            color: Theme.accentOn
+        }
     }
 
     // ── PIECE ───────────────────────────────────────────────────────────────
@@ -114,19 +274,12 @@ EditTray {
             scale: tile.factor
             transformOrigin: Item.TopLeft
 
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.radiusMedium
-                color: "transparent"
-                border.color: tile.pulled ? Theme.accent : "transparent"
-                border.width: 2 / tile.factor
-            }
-
             BlockFace {
                 anchors.fill: parent
                 blockId: tile.blockId
                 size: tile.size
                 enabled: false
+                opacity: tile.pulled ? 0.3 : 1
             }
         }
 
@@ -203,11 +356,9 @@ EditTray {
 
         Rectangle {
             anchors.fill: parent
-            anchors.margins: -6
-            radius: Theme.radiusLarge
+            anchors.margins: -8
+            radius: Theme.radiusMedium + 8
             color: Theme.island
-            border.color: Theme.accent
-            border.width: 2
         }
 
         BlockFace {

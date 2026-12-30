@@ -37,12 +37,12 @@ RingIndicator {
 
     Behavior on fillColor { ColorAnimation { duration: Theme.durationMedium } }
 
-    Text {
+    // The ring carries the level; the icon says what is measured.
+    Icon {
         anchors.centerIn: parent
-        text: BatteryService.icon
-        font.family: Theme.fontMono
-        font.pixelSize: Math.round(root.size * 0.38)
-        // The ring carries the level; the glyph only says what is measured.
+        name: BatteryService.charging ? "bolt" : BatteryService.icon
+        size: Math.round(root.size * 0.5)
+        active: true
         color: root.glyphColor
     }
 }

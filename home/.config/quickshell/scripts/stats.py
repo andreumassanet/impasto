@@ -24,6 +24,7 @@ import fcntl
 import glob
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -78,8 +79,8 @@ def network_bytes():
     return received, transmitted
 
 
-def route():
-    """The interface the default route leaves by, and its IPv4 address."""
+def address():
+    """The IPv4 address the default route leaves by, or "" when offline."""
     for line in read("/proc/net/route").splitlines()[1:]:
         fields = line.split()
         if len(fields) > 1 and fields[1] == "00000000":
@@ -89,10 +90,10 @@ def route():
                     # SIOCGIFADDR: the address, without parsing `ip`.
                     packed = fcntl.ioctl(probe.fileno(), 0x8915,
                                          struct.pack("256s", name[:15].encode()))
-                return {"interface": name, "address": socket.inet_ntoa(packed[20:24])}
+                return socket.inet_ntoa(packed[20:24])
             except OSError:
-                return {"interface": name, "address": ""}
-    return {"interface": "", "address": ""}
+                return ""
+    return ""
 
 
 def memory():
@@ -117,33 +118,47 @@ def memory():
     }
 
 
+def mounted_from():
+    """The device behind every mount point."""
+    devices = {}
+    for line in read("/proc/self/mounts").splitlines():
+        fields = line.split()
+        if len(fields) > 1:
+            # A space in a path is written \040.
+            target = re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), fields[1])
+            devices[target] = fields[0]
+    return devices
+
+
 def disks():
     if not shutil.which("df"):
         return []
     try:
         result = subprocess.run(
-            ["df", "-B1", "--output=target,size,used,fstype"],
+            ["df", "-B1", "--output=size,used,fstype,target"],
             capture_output=True, text=True, timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return []
 
     skip = {"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs"}
-    entries = []
+    devices = mounted_from()
+    entries = {}
     for line in result.stdout.splitlines()[1:]:
-        fields = line.split()
+        # The mount point last, since it can hold spaces.
+        fields = line.split(None, 3)
         if len(fields) < 4:
             continue
-        target, size, used, fstype = fields[0], fields[1], fields[2], fields[3]
-        if fstype in skip or not size.isdigit() or int(size) == 0:
+        size, used, fstype, target = fields
+        if fstype in skip or not size.isdigit() or int(size) == 0 or not used.isdigit():
             continue
-        entries.append({
-            "target": target,
-            "total": int(size),
-            "used": int(used),
-        })
-    entries.sort(key=lambda entry: -entry["total"])
-    return entries[:4]
+        # Every btrfs subvolume reports the whole disk: one line a device,
+        # under its shortest path.
+        device = devices.get(target, target)
+        if device in entries and len(entries[device]["target"]) <= len(target):
+            continue
+        entries[device] = {"target": target, "total": int(size), "used": int(used)}
+    return sorted(entries.values(), key=lambda entry: -entry["total"])
 
 
 def temperature():
@@ -171,8 +186,8 @@ def counters():
 
 def slow_readings():
     """The parts worth re-reading rarely: what is mounted, how hot it is, and
-    the route out."""
-    return {"disks": disks(), "temperature": temperature(), "route": route()}
+    the address."""
+    return {"disks": disks(), "temperature": temperature(), "address": address()}
 
 
 def report(before, after, slow=None):
@@ -208,9 +223,7 @@ def report(before, after, slow=None):
         "network": {
             "down": max(0, int((second_net[0] - first_net[0]) / span)),
             "up": max(0, int((second_net[1] - first_net[1]) / span)),
-            "received": second_net[0],
-            "sent": second_net[1],
-            **slow["route"],
+            "address": slow["address"],
         },
         "temperature": slow["temperature"],
         "uptime": int(float(uptime[0])) if uptime else 0,

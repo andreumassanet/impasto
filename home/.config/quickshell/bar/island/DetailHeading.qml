@@ -13,45 +13,70 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../components"
 
-// The top of a page the control centre opens into: the way back, the page's
-// name, and under it what it is set to now.
+// The top of a page the control centre opens into: the way back, then the
+// page's name and what it is set to now, or the strip between Wi-Fi and
+// Bluetooth on those two.
 RowLayout {
     id: root
 
     property string title: ""
     property string detail: ""
+    // "wifi" or "bluetooth" for the strip.
+    property string page: ""
+
+    // Off when the page was opened from the bar, with nothing to go back to.
+    property bool backable: true
 
     signal back()
+    signal pageRequested(string panel)
+
+    // For the page's own Keys handler (`ConnectivityTabs.handle`).
+    function handle(event: var, activate: var): bool {
+        return tabs.handle(event, activate)
+    }
 
     Layout.fillWidth: true
+    Layout.fillHeight: false
     Layout.preferredHeight: Theme.detailHeader
     spacing: 10
 
-    IconButton {
-        icon: "󰅁"
-        iconSize: 14
+    RoundButton {
+        visible: root.backable
+        icon: "left"
         onClicked: root.back()
     }
 
-    ColumnLayout {
-        spacing: 1
+    ConnectivityTabs {
+        id: tabs
 
-        Text {
-            text: root.title
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Font.DemiBold
-            color: Theme.text
-        }
-
-        Text {
-            visible: text !== ""
-            text: root.detail
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeLabel
-            color: Theme.textMuted
-        }
+        visible: root.page !== ""
+        page: root.page
+        onPageRequested: panel => root.pageRequested(panel)
     }
 
-    Item { Layout.fillWidth: true }
+    Text {
+        id: name
+
+        visible: root.page === ""
+        Layout.leftMargin: 2
+        text: root.title
+        font.family: Theme.fontDisplay
+        font.pixelSize: Theme.fontSizeTitle
+        font.weight: Font.DemiBold
+        color: Theme.text
+    }
+
+    Text {
+        visible: root.page === ""
+        Layout.fillWidth: true
+        Layout.topMargin: 5
+        Layout.leftMargin: 2
+        text: root.detail
+        elide: Text.ElideRight
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+        font.weight: Font.Medium
+        font.features: ({ "tnum": 1 })
+        color: Theme.textMuted
+    }
 }

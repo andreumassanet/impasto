@@ -32,7 +32,7 @@ TOOLS = ("songrec", "parec")
 
 def notify(title, body="", urgency="normal"):
     """Through the shell's own notification daemon, so it lands on the island."""
-    subprocess.run(["notify-send", "-u", urgency, title, body],
+    subprocess.run(["notify-send", "-a", "impasto", "-i", "impasto-music", "-u", urgency, "--", title, body],
                    stdin=subprocess.DEVNULL, check=False)
 
 

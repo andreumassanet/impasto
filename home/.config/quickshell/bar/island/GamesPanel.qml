@@ -16,12 +16,12 @@ import "../../services"
 import "../../components"
 import "./games"
 
-// The arcade: a shelf of cards (the appearance panel's strip, one game per
-// tile; Left and Right slide, Enter plays). Opening a game morphs the island
-// to that game's size. Escape goes back to the shelf, then closes.
+// The arcade: a shelf of tiles, one per game with its best (the arrows move,
+// Enter plays, a click plays). Opening a game morphs the island to that game's
+// size. Escape goes back to the shelf, then closes.
 //
-// The frame around each game lives here: score and best, the game-over
-// overlay, and R to restart. The games themselves know nothing about bests.
+// The frame around each game lives here: score and best, the way back, the
+// game-over overlay, and R to restart. The games themselves know nothing about bests.
 FocusScope {
     id: root
 
@@ -58,126 +58,139 @@ FocusScope {
         Item {
             id: page
 
-            readonly property var chosen: GamesService.catalogue[strip.current] ?? null
+            readonly property int count: GamesService.catalogue.length
 
-            // The game last opened. An initial value for `current` rather than
-            // a later call, so the shelf opens there instead of sliding from
-            // the first tile.
-            readonly property int opening: Math.max(0, GamesService.catalogue.findIndex(
+            // At the declared size, not the island's, which is still growing.
+            readonly property int roomWidth: GamesService.shelfWidth - 2 * Theme.panelPadding
+            readonly property int tileWidth: Math.floor((page.roomWidth
+                - (GamesService.shelfColumns - 1) * Theme.panelGap) / GamesService.shelfColumns)
+
+            // The game the keyboard is on: the one last opened, to begin with.
+            property int current: Math.max(0, GamesService.catalogue.findIndex(
                 item => item.id === GamesService.lastOpened))
 
             // Explicit: `focus: true` down the chain does not reach an item
             // inside a Loader.
             Component.onCompleted: page.forceActiveFocus()
 
-            function play(): void {
-                if (page.chosen)
-                    GamesService.open(page.chosen.id)
+            function goTo(index: int): void {
+                page.current = Math.max(0, Math.min(page.count - 1, index))
             }
 
-            Keys.onLeftPressed: strip.step(-1)
-            Keys.onRightPressed: strip.step(1)
+            function play(): void {
+                const chosen = GamesService.catalogue[page.current]
+                if (chosen)
+                    GamesService.open(chosen.id)
+            }
+
+            Keys.onLeftPressed: page.goTo(page.current - 1)
+            Keys.onRightPressed: page.goTo(page.current + 1)
+            Keys.onUpPressed: {
+                if (page.current >= GamesService.shelfColumns)
+                    page.goTo(page.current - GamesService.shelfColumns)
+            }
+            Keys.onDownPressed: page.goTo(page.current + GamesService.shelfColumns)
             Keys.onReturnPressed: page.play()
             Keys.onEnterPressed: page.play()
             Keys.onSpacePressed: page.play()
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Home)
-                    strip.goTo(0)
+                    page.goTo(0)
                 else if (event.key === Qt.Key_End)
-                    strip.goTo(strip.count - 1)
+                    page.goTo(page.count - 1)
                 else
                     return
                 event.accepted = true
             }
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: GamesService.stripGap
+            Grid {
+                y: Theme.panelTop - Theme.panelPadding
+                columns: GamesService.shelfColumns
+                spacing: Theme.panelGap
 
-                Carousel {
-                    id: strip
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    current: page.opening
+                Repeater {
                     model: GamesService.catalogue
-                    onActivated: page.play()
 
-                    delegate: CarouselTile {
-                        id: card
+                    Rise {
+                        id: slot
 
-                        readonly property color tint: GamesService.tintOf(card.modelData.id)
+                        required property int index
+                        required property var modelData
+
+                        readonly property bool chosen: slot.index === page.current
+                        readonly property color tint: GamesService.tintOf(slot.modelData.id)
+
+                        order: Math.floor(slot.index / GamesService.shelfColumns)
+                            + slot.index % GamesService.shelfColumns
+                        width: page.tileWidth
+                        height: GamesService.tileHeight
 
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radiusMedium
-                            color: card.hovered ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-                            // Ringed in the game's own tint, which its board
-                            // also uses.
-                            border.color: card.centred ? card.tint : Theme.borderIn(QsWindow.window)
-                            border.width: card.centred ? 2 : 1
+                            color: slot.chosen ? Theme.accentTint
+                                : press.containsMouse ? Theme.surfaceHoverIn(QsWindow.window)
+                                : Theme.surfaceIn(QsWindow.window)
+                            scale: press.pressed ? Theme.pressed : 1
 
                             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+                            Behavior on scale { Move { duration: Theme.durationMedium } }
 
                             Column {
                                 anchors.centerIn: parent
-                                spacing: 8
+                                width: parent.width - 12
 
-                                // The glyph on a tile of its own colour, like
-                                // a launcher icon: the tint at a fifth, the
-                                // glyph at full.
-                                Rectangle {
+                                // The drawing in the tint its board is in.
+                                Icon {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 44
-                                    height: 44
-                                    radius: 11
-                                    color: Qt.rgba(card.tint.r, card.tint.g, card.tint.b, 0.2)
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: card.modelData.icon
-                                        font.family: Theme.fontMono
-                                        font.pixelSize: 22
-                                        color: card.tint
-                                    }
+                                    name: slot.modelData.icon
+                                    size: 34
+                                    active: true
+                                    color: slot.tint
                                 }
 
+                                Item { width: 1; height: 9 }
+
                                 Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: card.modelData.name
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: slot.modelData.name
+                                    elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
-                                    font.weight: card.centred ? Font.DemiBold : Font.Normal
-                                    color: card.centred ? Theme.text : Theme.textMuted
+                                    font.weight: Font.DemiBold
+                                    color: Theme.text
+                                }
+
+                                Item { width: 1; height: 2 }
+
+                                Text {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: GamesService.played(slot.modelData.id)
+                                        ? Tr.t("Best %1").arg(GamesService.bestText(slot.modelData.id))
+                                        : Tr.tIn("games", "New")
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeLabel
+                                    font.features: ({ "tnum": 1 })
+                                    color: slot.chosen ? Theme.accentInk
+                                        : GamesService.played(slot.modelData.id) ? Theme.textMuted : Theme.textFaint
+                                }
+                            }
+
+                            MouseArea {
+                                id: press
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    page.current = slot.index
+                                    page.play()
                                 }
                             }
                         }
-                    }
-                }
-
-                // The middle game's best, and where in the shelf it is.
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: GamesService.stripGap
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: !page.chosen ? ""
-                            : GamesService.played(page.chosen.id)
-                                ? Tr.t("Best %1").arg(GamesService.bestOf(page.chosen.id))
-                                : Tr.t("Not played yet")
-                        elide: Text.ElideRight
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
-                    }
-
-                    Text {
-                        text: strip.count === 0 ? "" : `${strip.current + 1}/${strip.count}`
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textMuted
                     }
                 }
             }
@@ -199,7 +212,13 @@ FocusScope {
             readonly property var played: board.game
             readonly property bool over: round.played ? round.played.over : false
             readonly property int score: round.played ? round.played.score : 0
-            readonly property bool byMoves: root.game ? root.game.lower : false
+            // A puzzle is solved, or lost if it has a way to be; the rest just
+            // end.
+            readonly property bool solved: root.game !== null && root.game.lower
+                && !(round.played && round.played.lost === true)
+            readonly property string unit: ({
+                moves: Tr.t("Moves"), seconds: Tr.t("Time")
+            })[root.game ? root.game.unit : ""] ?? Tr.t("Score")
 
             spacing: GamesService.stripGap
 
@@ -211,7 +230,10 @@ FocusScope {
 
             // R restarts at any time. Enter and Space do too once the round
             // is over; while it runs they belong to the game. No game uses R.
+            // A key still held from the round does not start the next one.
             Keys.onPressed: event => {
+                if (event.isAutoRepeat)
+                    return
                 const again = event.key === Qt.Key_R
                     || (round.over && (event.key === Qt.Key_Return
                         || event.key === Qt.Key_Enter || event.key === Qt.Key_Space))
@@ -229,54 +251,98 @@ FocusScope {
                 }
             }
 
-            RowLayout {
+            // The way back, the score and the best, and a new round. No name
+            // and no key hints.
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 Layout.preferredHeight: GamesService.stripHeight
-                spacing: 10
 
-                // Just the score and the best: no name, no key hints, and no
-                // buttons for what a key already does.
-                Item { Layout.fillWidth: true }
+                RoundButton {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: tally.verticalCenter
+                    icon: "left"
+                    onClicked: GamesService.leave()
+                }
 
-                // The score beats when it changes, so every game has one
-                // piece of feedback the frame gives it for free.
-                Text {
+                Row {
                     id: tally
 
-                    text: Tr.t(round.byMoves ? "Moves %1" : "Score %1").arg(round.score)
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: Font.DemiBold
-                    color: Theme.text
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    height: Theme.panelHeader
+                    spacing: 32
 
-                    Connections {
-                        target: round
+                    // One figure over its name. The score's beats when it
+                    // changes, so every game has one piece of feedback the
+                    // frame gives it for free.
+                    component Reading: Column {
+                        id: reading
 
-                        function onScoreChanged(): void {
-                            if (round.score !== 0)
-                                beat.restart()
+                        property string label: ""
+                        property int value: 0
+                        property bool leads: false
+                        property bool beats: false
+
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        onValueChanged: if (reading.beats && reading.value !== 0) beat.restart()
+
+                        Text {
+                            id: figure
+
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: GamesService.say(root.playing, reading.value)
+                            font.family: Theme.fontDisplay
+                            font.pixelSize: Theme.fontSizeTitle
+                            font.weight: Font.DemiBold
+                            font.features: ({ "tnum": 1 })
+                            color: reading.leads ? Theme.text : Theme.textMuted
+
+                            Move {
+                                id: beat
+
+                                target: figure
+                                property: "scale"
+                                from: 1.22
+                                to: 1
+                                duration: Theme.durationMedium
+                            }
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: reading.label
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeLabel
+                            color: Theme.textMuted
                         }
                     }
 
-                    NumberAnimation {
-                        id: beat
+                    Reading {
+                        label: round.unit
+                        value: round.score
+                        leads: true
+                        // A clock would beat every second.
+                        beats: root.game !== null && root.game.unit !== "seconds"
+                    }
 
-                        target: tally
-                        property: "scale"
-                        from: 1.22
-                        to: 1
-                        duration: 220
-                        easing.type: Easing.OutBack
+                    Reading {
+                        visible: GamesService.played(root.playing)
+                        label: Tr.t("Best")
+                        value: GamesService.bestOf(root.playing)
                     }
                 }
 
-                Text {
-                    visible: GamesService.played(root.playing)
-                    text: Tr.t("Best %1").arg(GamesService.bestOf(root.playing))
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.textMuted
+                RoundButton {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: tally.verticalCenter
+                    icon: "restart"
+                    onClicked: {
+                        round.again()
+                        if (round.played)
+                            round.played.forceActiveFocus()
+                    }
                 }
             }
 
@@ -302,7 +368,7 @@ FocusScope {
                     color: Theme.scrim
 
                     Behavior on opacity {
-                        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+                        Fade {}
                     }
 
                     // A beaten best throws a ring behind the card.
@@ -333,45 +399,62 @@ FocusScope {
                         id: card
 
                         anchors.centerIn: parent
-                        width: ending.implicitWidth + 56
-                        height: ending.implicitHeight + 36
-                        radius: Theme.radiusLarge
+                        width: Math.max(220, ending.implicitWidth + 56)
+                        height: ending.implicitHeight + 44
+                        radius: Theme.radiusMedium
                         color: Theme.surfaceIn(QsWindow.window)
-                        border.color: round.beaten ? Theme.indicatorWarn : Theme.borderIn(QsWindow.window)
-                        border.width: 1
-                        scale: round.over ? 1 : 0.92
+                        scale: round.over ? 1 : Theme.pressed
 
-                        Behavior on scale {
-                            NumberAnimation { duration: 260; easing.type: Easing.OutBack }
-                        }
+                        Behavior on scale { Move {} }
 
                         Column {
                             id: ending
 
                             anchors.centerIn: parent
-                            spacing: 10
+                            Icon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                name: round.beaten ? "star" : root.game ? root.game.icon : ""
+                                size: 40
+                                active: true
+                                color: round.beaten ? Theme.indicatorWarn : board.tint
+                            }
+
+                            Item { width: 1; height: 10 }
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: Tr.t(round.byMoves ? "Solved" : "Game over")
+                                text: round.beaten ? Tr.t("New best")
+                                    : round.solved ? Tr.t("Solved") : Tr.t("Game over")
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeLarge
+                                font.pixelSize: Theme.fontSizeMedium
                                 font.weight: Font.DemiBold
                                 color: Theme.text
                             }
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: round.beaten
-                                    ? `★ ${Tr.t("New best")} · ${round.score}`
-                                    : Tr.t(round.byMoves ? "Moves %1" : "Score %1").arg(round.score)
-                                font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizeMedium
-                                color: round.beaten ? Theme.indicatorWarn : Theme.textMuted
+                                text: GamesService.say(root.playing, round.score)
+                                font.family: Theme.fontDisplay
+                                font.pixelSize: Theme.fontSizeFigure
+                                font.weight: Font.DemiBold
+                                font.features: ({ "tnum": 1 })
+                                color: round.beaten ? Theme.indicatorWarn : Theme.text
                             }
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: round.unit
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.textMuted
+                            }
+
+                            Item { width: 1; height: 16 }
 
                             PillButton {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                implicitHeight: Theme.controlHeight
+                                horizontalPadding: 20
                                 text: Tr.t("Play again")
                                 active: true
                                 onClicked: round.again()

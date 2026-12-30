@@ -30,27 +30,27 @@ QtObject {
     // (`SettingsService.launcherPrefixDefaults`).
     readonly property var modes: [
         { id: "calculate", prefix: SettingsService.launcherPrefix("calculate"),
-          label: Tr.t("Calculate"), icon: "󰃬",
+          label: Tr.t("Calculate"), icon: "calculator",
           hint: Tr.t("Work something out"), empty: Tr.t("An expression — 12 * 34, (5 + 5) / 2") },
         { id: "desk",      prefix: SettingsService.launcherPrefix("desk"),
-          label: Tr.t("Desk"), icon: "󰍜",
+          label: Tr.t("Desk"), icon: "menu",
           hint: Tr.t("Open a panel or an action"),
           empty: Tr.t("Nothing on the desk by that name") },
         { id: "windows",   prefix: SettingsService.launcherPrefix("windows"),
-          label: Tr.t("Windows"), icon: "󰖯",
+          label: Tr.t("Windows"), icon: "window",
           hint: Tr.t("Find an open window"), empty: Tr.t("No window by that name is open") },
         { id: "timer",     prefix: SettingsService.launcherPrefix("timer"),
-          label: Tr.t("Timer"), icon: "󰔟",
+          label: Tr.t("Timer"), icon: "timer",
           hint: Tr.t("Start a countdown"), empty: Tr.t("A duration — 25m, 90s, 1:30") },
         { id: "clipboard", prefix: SettingsService.launcherPrefix("clipboard"),
-          label: Tr.t("Clipboard"), icon: "󰅍",
+          label: Tr.t("Clipboard"), icon: "clipboard",
           hint: Tr.t("Copy something again"),
           empty: ClipboardService.entries.length === 0
               ? Tr.t("Nothing has been copied yet") : Tr.t("Nothing copied says that") },
         { id: "emoji",     prefix: SettingsService.launcherPrefix("emoji"),
-          label: Tr.t("Emoji"), icon: "󰇲",
+          label: Tr.t("Emoji"), icon: "emoji",
           hint: Tr.t("Copy an emoji"), empty: Tr.t("No emoji by that name") },
-        { id: "apps",      prefix: "",  label: Tr.t("Apps"), icon: "󰀻",
+        { id: "apps",      prefix: "",  label: Tr.t("Apps"), icon: "search",
           hint: Tr.t("Search applications"),
           empty: Tr.t("No application matches. Type %1 for what the shell itself can do.").arg(SettingsService.launcherPrefix("desk")) }
     ]
@@ -105,13 +105,12 @@ QtObject {
     }
 
     // Panel metrics, shared with the layout so the height math stays in sync.
-    readonly property int fieldHeight: 34
-    readonly property int rowHeight: 48
-    readonly property int rowSpacing: 2
-    readonly property int gap: 12
+    readonly property int fieldHeight: Theme.searchHeight
+    readonly property int rowHeight: Theme.resultHeight
+    readonly property int gap: 10
 
     // The emoji mode's row of groups, under the field.
-    readonly property int stripHeight: 30
+    readonly property int stripHeight: Theme.segmentHeight
     readonly property bool showsStrip: root.modeFor(root.query).id === "emoji"
 
     // The emoji mode is a grid of glyphs rather than rows: square cells, as
@@ -120,9 +119,9 @@ QtObject {
     readonly property int emojiColumns:
         Math.floor((root.panelWidth - 2 * Theme.panelPadding) / root.emojiCell)
 
-    // Field, divider, and the gap on either side of the divider, plus the
-    // strip and its gap when it shows.
-    readonly property int chromeHeight: root.fieldHeight + 2 * root.gap + 1
+    // The field and the gap under it, plus the strip and its gap when it
+    // shows, and the room above.
+    readonly property int chromeHeight: Theme.panelTop + root.fieldHeight + root.gap
         + (root.showsStrip ? root.stripHeight + root.gap : 0)
 
     // At least one row, for the "no results" line. The grid counts lines of
@@ -132,26 +131,23 @@ QtObject {
                                root.maxResults))
         : Math.max(1, Math.min(root.results.length, root.maxResults))
 
-    function listHeight(rows: int): int {
-        return rows * root.rowHeight + (rows - 1) * root.rowSpacing
-    }
-
     // A full grid stops where a full list does, strip included, so the two
     // modes open to one height; the grid scrolls under its last partial line.
     function heightFor(rows: int): int {
         const list = root.showsStrip
             ? Math.min(rows * root.emojiCell,
-                       root.listHeight(root.maxResults) - root.stripHeight - root.gap)
-            : root.listHeight(rows)
-        return root.chromeHeight + list + 2 * Theme.panelPadding
+                       root.maxResults * root.rowHeight - root.stripHeight - root.gap)
+            : rows * root.rowHeight
+        return root.chromeHeight + list + Theme.panelPadding
     }
 
-    readonly property int panelWidth: 560
+    readonly property int panelWidth: Theme.panelWidth
 
-    // Fixed height with a scrolling list, or (`launcherFits`) sized to the
-    // results up to `maxResults` rows.
-    readonly property int panelHeight:
-        SettingsService.launcherFits ? root.heightFor(root.rows) : 520
+    // `maxResults` rows with a scrolling list, or (`launcherFits`) only as
+    // many as there are results.
+    readonly property int panelHeight: SettingsService.launcherFits ? root.heightFor(root.rows)
+        : Theme.panelTop + root.fieldHeight + root.gap + root.maxResults * root.rowHeight
+            + Theme.panelPadding
 
     // Whitelist: the expression is passed to a JavaScript evaluator.
     readonly property var arithmetic: /^[0-9+\-*/(). %]+$/
@@ -291,19 +287,19 @@ QtObject {
         const searchHost = (searchUrl.match(/^https?:\/\/([^\/?#]+)/) ?? [])[1] ?? ""
         const rows = []
         if (root.addressPattern.test(query))
-            rows.push({ kind: "command", id: "open", icon: "󰖟",
+            rows.push({ kind: "command", id: "open", icon: "globe",
                         name: Tr.t("Open %1").arg(query), subtitle: Tr.t("In the browser"),
                         argv: ["xdg-open", /^https?:\/\//.test(query) ? query : `https://${query}`] })
-        rows.push({ kind: "command", id: "web", icon: "󰜏",
+        rows.push({ kind: "command", id: "web", icon: "search",
                     name: Tr.t("Search the web for “%1”").arg(query),
                     subtitle: searchHost || Tr.t("Web search"),
                     argv: ["xdg-open", searchUrl + encodeURIComponent(query)] })
-        rows.push({ kind: "command", id: "run", icon: "󰆍",
+        rows.push({ kind: "command", id: "run", icon: "bolt",
                     name: Tr.t("Run %1").arg(query), subtitle: Tr.t("As a command, in the background"),
                     argv: ["sh", "-c", query] })
         // The command is an argument, never part of the script; `--hold`
         // keeps the window and its output once it ends.
-        rows.push({ kind: "command", id: "terminal", icon: "󰞷",
+        rows.push({ kind: "command", id: "terminal", icon: "terminal",
                     name: Tr.t("Run %1 in a terminal").arg(query), subtitle: Tr.t("Stays open at the end"),
                     argv: ["kitty", "--hold", "sh", "-c", query] })
         return rows
@@ -355,9 +351,11 @@ QtObject {
         const value = root.evaluate(expression)
         if (value === null)
             return []
+        // To the digits a double is good for: 0.1 + 0.2 is 0.3.
+        const said = Number.isInteger(value) ? value : parseFloat(value.toPrecision(15))
         return [{
-            kind: "calculation", id: "", icon: "󰃬",
-            name: `${value}`, subtitle: Tr.t("%1  ·  Enter copies it").arg(expression)
+            kind: "calculation", id: "", icon: "calculator",
+            name: `${said}`, subtitle: Tr.t("%1  ·  Enter copies it").arg(expression)
         }]
     }
 
@@ -427,7 +425,7 @@ QtObject {
         if (milliseconds <= 0)
             return []
         return [{
-            kind: "timer", id: "", icon: "󰔟",
+            kind: "timer", id: "", icon: "timer",
             name: Tr.t("Start a %1 timer").arg(root.spell(milliseconds)),
             subtitle: Tr.t("Counts down on the island"),
             milliseconds: milliseconds
@@ -439,7 +437,7 @@ QtObject {
         const found = []
         for (const entry of ClipboardService.search(term, root.maxResults)) {
             found.push({
-                kind: "clip", id: entry.key, icon: "󰅍",
+                kind: "clip", id: entry.key, icon: "clipboard",
                 name: ClipboardService.title(entry),
                 subtitle: ClipboardService.describe(entry),
                 // Images show a thumbnail instead of a glyph, and can be
@@ -474,7 +472,7 @@ QtObject {
             if (term !== "" && !title.includes(term) && !cls.includes(term))
                 continue
             found.push({
-                kind: "window", id: client.address, icon: "󰖯",
+                kind: "window", id: client.address, icon: "window",
                 name: client.title || client.class,
                 subtitle: Tr.t("%1  ·  workspace %2").arg(client.class).arg(client.workspace.id)
             })

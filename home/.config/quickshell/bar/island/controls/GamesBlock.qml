@@ -16,11 +16,13 @@ import "../../../services"
 import "../../../components"
 
 // Arcade block. One row: the mark, the last best and Play. Two rows: the last
-// three games.
+// four games under it, each opened where it is pressed.
 Card {
     id: root
 
     property int rows: 1
+
+    padding: root.rows >= 2 ? 14 : 12
 
     signal panelRequested(string panel)
 
@@ -29,25 +31,19 @@ Card {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: 12
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: root.rows < 2
             spacing: 12
 
-            Rectangle {
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: 34
-                radius: 10
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2)
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰊗"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 17
-                    color: Theme.accent
-                }
+            Icon {
+                Layout.leftMargin: 2
+                name: "game"
+                size: Theme.iconLarge
+                active: true
+                color: Theme.accentInk
             }
 
             ColumnLayout {
@@ -65,7 +61,7 @@ Card {
                 Text {
                     Layout.fillWidth: true
                     text: root.lastEntry
-                        ? Tr.t("%1 · best %2").arg(root.lastEntry.name).arg(GamesService.bestOf(root.last))
+                        ? Tr.t("%1 · best %2").arg(root.lastEntry.name).arg(GamesService.bestText(root.last))
                         : Tr.t("Nothing played yet")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -76,54 +72,60 @@ Card {
 
             PillButton {
                 text: Tr.t("Play")
-                implicitHeight: 26
                 onClicked: root.panelRequested("games")
             }
         }
 
-        Repeater {
-            model: ScriptModel {
-                values: root.rows >= 2 ? GamesService.ranked.slice(0, 3) : []
-            }
-
-            RowLayout {
-                id: row
-
-                required property var modelData
-
-                Layout.fillWidth: true
-                spacing: 10
-
-                Text {
-                    Layout.preferredWidth: 18
-                    horizontalAlignment: Text.AlignHCenter
-                    text: row.modelData.icon
-                    font.family: Theme.fontMono
-                    font.pixelSize: 13
-                    color: GamesService.tintOf(row.modelData.id)
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: row.modelData.name
-                    elide: Text.ElideRight
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.text
-                }
-
-                Text {
-                    text: `${GamesService.bestOf(row.modelData.id)}`
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeLabel
-                    color: Theme.textMuted
-                }
-            }
-        }
-
-        Item {
+        RowLayout {
+            Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.rows >= 2
+            spacing: Theme.panelGap
+
+            Repeater {
+                model: ScriptModel {
+                    values: GamesService.recent.slice(0, 4)
+                }
+
+                Rectangle {
+                    id: tile
+
+                    required property var modelData
+
+                    readonly property color tint: GamesService.tintOf(tile.modelData.id)
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    // Equal shares, whatever each holds.
+                    Layout.preferredWidth: 1
+                    radius: Theme.radiusSmall
+                    color: Qt.alpha(tile.tint, press.containsMouse ? 0.3 : 0.2)
+                    scale: press.pressed ? Theme.pressed : 1
+
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    Behavior on scale { Move { duration: Theme.durationMedium } }
+
+                    Icon {
+                        anchors.centerIn: parent
+                        name: tile.modelData.icon
+                        size: Theme.iconHuge
+                        active: true
+                        color: tile.tint
+                    }
+
+                    MouseArea {
+                        id: press
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            GamesService.open(tile.modelData.id)
+                            root.panelRequested("games")
+                        }
+                    }
+                }
+            }
         }
     }
 }

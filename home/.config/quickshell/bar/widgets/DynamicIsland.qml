@@ -13,7 +13,6 @@ import Quickshell
 import "../../theme"
 import "../../services"
 import "../island"
-import "../modules"
 import "../../components"
 
 // One capsule that changes shape to fit whatever it shows. IslandState picks
@@ -39,12 +38,8 @@ Rectangle {
     readonly property bool paper: islandState.openPanel === "notes" && NotesService.opened !== ""
     readonly property var paperNote: NotesService.entry(NotesService.opened)
     readonly property color paperColor: NotesService.paperOf(root.paperNote ? root.paperNote.tint : "yellow")
-    // A module detail brings its own margins.
-    readonly property int panelPad: root.paper
-        ? 0 : (islandState.openPanel === "module" ? Theme.cardInset : Theme.panelPadding)
+    readonly property int panelPad: root.paper ? 0 : Theme.panelPadding
 
-    // For the bar: attached, the notch fillets have to light with the island.
-    readonly property bool hovered: hover.hovered
     // Lit where a click does something: the clock at rest. Not at rest in the
     // one-capsule style, where the band and the island are one shape and
     // cannot light separately; not the glance, which is drawn on the black
@@ -52,15 +47,9 @@ Rectangle {
     // own controls; and not while `landing` from one.
     readonly property bool lit: hover.hovered && !root.landing
         && islandState.layer === islandState.layerModules && !root.hosted
-    // Solid, a floating island at rest is a shade off the black; on glass it
-    // is the capsules' ground, since a lighter veil reads as another material.
-    readonly property color surfaceColor: {
-        if (!Theme.solid)
-            return root.lit ? Theme.islandGroundLit : Theme.islandGround
-        if (root.lit)
-            return Theme.islandSurfaceHover
-        return SettingsService.notched ? Theme.islandGround : Theme.islandSurface
-    }
+    // The capsules' ground, a step up under the pointer.
+    readonly property color surfaceColor: !root.lit ? Theme.islandGround
+        : Theme.solid ? Theme.islandSurface : Theme.islandGroundLit
 
     // ── HOSTED ──────────────────────────────────────────────────────────────
     //
@@ -70,24 +59,15 @@ Rectangle {
     // (`Bar.islandTaken`).
     property bool hosted: false
 
+    // Readouts a capsule tall, where the band has no room to grow for one.
+    property bool slim: false
+
     // Width left between the bar's ends (`Bar.panelRoom`). Unconstrained by
     // default, so an island without a bar gets the size it asks for.
     property int roomForPanel: 100000
 
-    readonly property int overviewRows: Math.max(1, Math.min(HyprlandService.overviewRows, HyprlandService.overviewRowsShown))
-    // The scratchpad tiles under the strip: a row of them and the gap before it
-    // for every five.
-    readonly property int overviewPadHeight: {
-        const count = HyprlandService.overviewPads.length
-        if (count === 0)
-            return 0
-        const rows = Math.ceil(count / HyprlandService.overviewColumns)
-        return rows * HyprlandService.overviewRowHeight + 10
-    }
-    // The dashboard's height follows its tab (`DashboardPanel.heightWanted`).
-    property int dashboardHeight: 560
-    // The tab the dashboard opens on ("overview", "monitor", "system", "weather"), or "".
-    property string dashboardStart: ""
+    // The screen the island is on, whose shape the overview's cells take.
+    readonly property var screen: root.QsWindow.window?.screen ?? null
 
     // ── PANEL SIZES ─────────────────────────────────────────────────────────
     //
@@ -97,31 +77,31 @@ Rectangle {
         controls:   { width: ControlsService.panelWidth, height: ControlsService.panelHeight },
         appearance: root.appearanceSize,
         palette:    root.appearanceSize,
-        stats:      { width: 940,  height: 614 },
+        stats:      { width: Theme.panelWide, height: 538 },
         // Depends on the results when `launcherFits` is on.
         launcher:   { width: LauncherService.panelWidth,
                       height: LauncherService.panelHeight },
-        wifi:       { width: 420,  height: 500 + root.connectivityTabsHeight },
+        wifi:       root.wifiSize,
         // The control centre's volume, opened out.
-        sound:      { width: AudioService.panelWidth,
-                      height: AudioService.panelHeight + root.connectivityTabsHeight },
-        microphone: { width: AudioService.panelWidth, height: AudioService.microphoneHeight },
-        nightlight: { width: SunsetService.panelWidth, height: SunsetService.panelHeight },
+        sound:      root.soundSize,
+        microphone: root.soundSize,
+        nightlight: root.brightnessSize,
         power:      { width: SystemService.panelWidth, height: SystemService.panelHeight },
         record:     { width: RecorderService.panelWidth, height: RecorderService.panelHeight },
-        brightness: { width: BrightnessService.panelWidth, height: BrightnessService.panelHeight },
-        bluetooth:  { width: 420,  height: 500 + root.connectivityTabsHeight },
-        session:    { width: 720,  height: 180 },
+        brightness: root.brightnessSize,
+        bluetooth:  root.bluetoothSize,
+        session:    { width: Theme.panelWidth, height: Theme.panelTop + 62 + Theme.panelPadding },
         // A program asking for root (`PolkitService`).
-        auth:       { width: 460,  height: 236 },
-        machines:   { width: 860,  height: 580 },
+        auth:       { width: Theme.panelWidth, height: 236 },
+        machines:   { width: 860, height: VmService.panelHeight },
         // A row per server, from two to six before it scrolls.
         servers:    { width: ServersService.panelWidth, height: ServersService.panelHeight },
-        screentime: { width: 940,  height: 614 },
+        screentime: { width: Theme.panelWide, height: ScreenTimeService.panelHeight },
         camera:     { width: CameraService.panelWidth, height: CameraService.panelHeight },
-        player:     { width: 980,  height: 330 },
-        // A row per creature, plus one for the next egg.
-        pet:        { width: 560,  height: 205 + 62 * PetService.family.length },
+        player:     MediaService.available ? { width: Theme.panelWide, height: 330 }
+            : { width: Theme.panelWidth, height: 160 },
+        // Three rows, whatever the family has: the module's detail is it too.
+        pet:        { width: PetService.panelWidth, height: PetService.panelHeight },
         // The shelf of cards, or the game being played at its own size.
         games:      GamesService.playing !== ""
             ? GamesService.panelSize(GamesService.playing)
@@ -135,20 +115,49 @@ Rectangle {
         module:     root.moduleSize,
         // A tray item's menu, a row per entry.
         tray:       { width: TrayService.menuWidth, height: TrayService.menuHeight },
-        overview:   { width: 1560, height: 72 + root.overviewRows * HyprlandService.overviewRowHeight
-                                      + root.overviewPadHeight }
+        // The cells take the screen's shape, and the scratchpads' shelf comes
+        // and goes under them.
+        overview:   { width: HyprlandService.overviewWidth,
+                      height: HyprlandService.overviewHeight(root.screen?.name ?? "", root.screen?.width ?? 1920) }
     })
 
-    // The strip over Bluetooth, Wi-Fi and Sound (`ConnectivityTabs`): the
-    // tab and the gap under it. Each of the three keeps its own size.
-    readonly property int connectivityTabsHeight: Theme.segmentHeight + Theme.detailGap
+    // Wi-Fi's page and Bluetooth's: the header, the radio's card, and a list
+    // of three rows to seven before it scrolls.
+    function radioHeight(rows: int): int {
+        return Theme.detailBase + Theme.detailGap + Theme.detailHero
+            + Theme.detailRows(Math.max(3, Math.min(7, rows)), Theme.rowHeight)
+    }
+
+    readonly property var wifiSize: ({
+        width: Theme.panelWidth,
+        height: root.radioHeight(NetworkService.networks.length - (NetworkService.wifiConnected ? 1 : 0))
+    })
+    readonly property var bluetoothSize: ({
+        width: Theme.panelWidth,
+        height: root.radioHeight(BluetoothService.devices.length)
+            + (BluetoothService.unnamedCount > 0 ? Theme.fontSizeSmall + 14 : 0)
+    })
+
+    readonly property var soundSize: ({ width: AudioService.panelWidth, height: AudioService.panelHeight })
+    readonly property var brightnessSize: ({
+        width: BrightnessService.panelWidth, height: BrightnessService.panelHeight })
 
     // One panel under two names (its two strips), so switching between them
     // slides instead of rebuilding. Fits five strip tiles and the large one.
-    readonly property var appearanceSize: ({ width: 940, height: 196 })
+    readonly property var appearanceSize: ({ width: 940, height: 206 })
 
-    // A module's detail, sized from the catalogue.
-    readonly property var moduleSize: ModuleService.openSize(ModuleService.openId)
+    // From the bar a page has no way back, and so no header.
+    function headless(size: var): var {
+        return { width: size.width, height: size.height - Theme.detailLead }
+    }
+
+    // A module's detail, or the page it opens (`DetailFace`).
+    readonly property var moduleSize: ({
+        network: root.wifiSize,
+        bluetooth: root.bluetoothSize,
+        volume: root.headless(root.soundSize),
+        brightness: root.headless(root.brightnessSize)
+    })[ModuleService.openId] ?? ModuleService.openSize(ModuleService.openId)
 
     readonly property var panelSize:
         root.panelSizes[islandState.openPanel] ?? root.panelSizes.controls
@@ -164,7 +173,9 @@ Rectangle {
         summary:      { width: ModuleService.summaryWidth,
                         height: ModuleService.summaryHeight,
                         padding: 0 },
-        osd:          { width: 260, height: Theme.capsuleHeight, padding: 10 },
+        osd:          { width: root.slim ? Theme.osdSlim : Theme.osdWidth,
+                        height: root.slim ? Theme.capsuleHeight : Theme.osdHeight,
+                        padding: 0 },
         // Taller when the notification brings buttons.
         notification: { width: NotificationService.toastWidth,
                         height: NotificationService.toastHeight,
@@ -182,6 +193,9 @@ Rectangle {
     // their padding, so nothing already drawn moves.
     readonly property int notchPad: SettingsService.notched ? Theme.barTopMargin : 0
 
+    // Panels built ahead of being opened.
+    readonly property var kept: ["controls", "overview", "launcher", "session"]
+
     readonly property var layerComponents: ({
         modules: restLayer,
         summary: summaryLayer,
@@ -196,8 +210,8 @@ Rectangle {
         launcher: launcherPanel,
         wifi: networkDetail,
         sound: soundDetail,
-        microphone: microphoneDetail,
-        nightlight: nightLightDetail,
+        microphone: soundDetail,
+        nightlight: brightnessDetail,
         power: powerDetail,
         record: recordDetail,
         brightness: brightnessDetail,
@@ -225,6 +239,13 @@ Rectangle {
         // A card in the island asking for its piece's detail.
         if (panel === "media" || panel === "weather") {
             ModuleService.activate(panel)
+            return
+        }
+        // Not a panel of its own: the control centre, being edited. After it
+        // is built, since the one it replaces ends the editing as it goes.
+        if (panel === "arrange") {
+            islandState.open("controls")
+            Qt.callLater(() => ControlsService.edit(true))
             return
         }
         islandState.open(panel)
@@ -369,10 +390,9 @@ Rectangle {
     // True once the morph has reached its target size.
     readonly property bool settled: root.width === root.size.width
         && root.height === root.size.height + root.notchPad
-    // A pill at capsule height, a rounded card once a module makes it taller.
-    radius: islandState.expanded && islandState.openPanel !== "module"
-        ? Theme.radiusLarge
-        : Math.min(root.height / 2, Theme.radiusLarge + 4)
+    // A pill at rest, a rounded card once it is taller than one. From the
+    // size it is going to, so it has one clock.
+    radius: Math.min(root.size.height / 2, Theme.radiusLarge)
 
     // In one capsule the band behind is the ground and covers the island
     // whole; a see-through island painted over it would double the glass.
@@ -385,26 +405,25 @@ Rectangle {
     }
     border.color: Theme.islandRim
 
-    // No hairline in the one-capsule style: at rest the island's edges run
-    // through the band's interior, and while growing the band is the outer
-    // edge. `Bar.qml` draws the outline over both. Attached, `Bar.qml` draws
-    // it too, down the fillets and open along the screen edge.
-    readonly property bool inBand: root.hosted
-    border.width: root.paper || root.inBand || SettingsService.notched ? 0 : 1
+    // The glass's rim; solid black has none. Nor in the one-capsule style: at
+    // rest the island's edges run through the band's interior, and while
+    // growing the band is the outer edge. `Bar.qml` draws the outline over
+    // both. Attached, `Bar.qml` draws it too, down the fillets and open along
+    // the screen edge.
+    border.width: Theme.solid || root.paper || root.hosted || SettingsService.notched ? 0 : 1
     clip: true
 
     // Attached, the upper corners go square: the curve is added outside the
     // island by NotchFillet, flaring away from it rather than cutting into it.
-    topLeftRadius: SettingsService.notched ? 0 : root.radius
-    topRightRadius: SettingsService.notched ? 0 : root.radius
+    // The share is what moves, never the corner: `radius` is already moving,
+    // and a corner chasing it would land after the rest of the island.
+    property real rounded: SettingsService.notched ? 0 : 1
+    topLeftRadius: root.radius * root.rounded
+    topRightRadius: root.radius * root.rounded
 
-    Behavior on topLeftRadius {
+    Behavior on rounded {
         enabled: root.animated
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
-    }
-    Behavior on topRightRadius {
-        enabled: root.animated
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
 
     Component.onCompleted: root.animated = true
@@ -415,15 +434,15 @@ Rectangle {
     // on every change and settles late.
     Behavior on width {
         enabled: root.animated
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
+        Move {}
     }
     Behavior on height {
         enabled: root.animated
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
+        Move {}
     }
     Behavior on radius {
         enabled: root.animated
-        NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        Move {}
     }
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
@@ -440,7 +459,7 @@ Rectangle {
 
         Behavior on opacity {
             enabled: root.animated
-            NumberAnimation { duration: 110; easing.type: Theme.easing }
+            Fade { duration: Theme.durationFast }
         }
 
         // Declared before the layer so the layer's own controls (the media
@@ -476,14 +495,12 @@ Rectangle {
 
                 onSourceComponentChanged: fade.restart()
 
-                NumberAnimation {
+                Fade {
                     id: fade
                     target: collapsedLoader
                     property: "opacity"
                     from: 0
                     to: 1
-                    duration: Theme.durationFast
-                    easing.type: Theme.easing
                 }
             }
         }
@@ -505,21 +522,61 @@ Rectangle {
 
         Keys.onEscapePressed: root.close()
 
-        Loader {
-            id: panelLoader
-
-            anchors.fill: parent
-            anchors.topMargin: root.panelPad + root.notchPad
-            anchors.leftMargin: root.panelPad
-            anchors.rightMargin: root.panelPad
-            anchors.bottomMargin: root.panelPad
-            active: islandState.expanded
+        PanelSlot {
+            y: root.panelPad + root.notchPad
+            animated: root.animated
+            shown: islandState.expanded && !root.kept.includes(islandState.openPanel)
+            width: root.panelWidth - 2 * root.panelPad
+            height: root.panelHeight - 2 * root.panelPad
+            active: shown
             sourceComponent: root.panelComponents[islandState.openPanel] ?? controlsPanel
-            opacity: islandState.expanded ? 1 : 0
+        }
 
-            Behavior on opacity {
-                enabled: root.animated
-                NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+        // The ones a key opens all day are built before they are asked for, so
+        // they are there from the island's first frame. Hidden, a panel reads
+        // nothing (`Presence`), and a used one is replaced once the island is
+        // back at rest, so each opens as new.
+        Repeater {
+            model: root.kept
+
+            PanelSlot {
+                id: keptSlot
+
+                y: root.panelPad + root.notchPad
+                animated: root.animated
+
+                required property string modelData
+
+                readonly property var size: root.panelSizes[keptSlot.modelData]
+                property bool warm: false
+
+                shown: islandState.openPanel === keptSlot.modelData
+                width: Math.min(keptSlot.size.width, root.roomForPanel) - 2 * root.panelPad
+                height: keptSlot.size.height - 2 * root.panelPad
+                active: keptSlot.shown || (keptSlot.warm && root.active)
+                sourceComponent: root.panelComponents[keptSlot.modelData]
+
+                onShownChanged: {
+                    if (keptSlot.shown)
+                        renewal.stop()
+                    else
+                        renewal.restart()
+                }
+
+                Timer {
+                    id: renewal
+
+                    interval: 2 * Theme.durationIslandGone
+                    running: true
+                    onTriggered: {
+                        if (root.expanded) {
+                            renewal.restart()
+                            return
+                        }
+                        keptSlot.warm = false
+                        Qt.callLater(() => keptSlot.warm = true)
+                    }
+                }
             }
         }
     }
@@ -569,6 +626,7 @@ Rectangle {
             icon: islandState.transientIcon
             label: islandState.transientLabel
             progress: islandState.transientProgress
+            slim: root.slim
         }
     }
 
@@ -623,25 +681,12 @@ Rectangle {
 
     Component {
         id: soundDetail
-        SoundDetail {
-            onBack: root.open("controls")
-            onPageRequested: panel => root.open(panel)
-        }
-    }
-
-    Component {
-        id: microphoneDetail
-        MicrophoneDetail { onBack: root.open("controls") }
+        SoundDetail { onBack: root.open("controls") }
     }
 
     Component {
         id: brightnessDetail
         BrightnessDetail { onBack: root.open("controls") }
-    }
-
-    Component {
-        id: nightLightDetail
-        NightLightDetail { onBack: root.open("controls") }
     }
 
     Component {

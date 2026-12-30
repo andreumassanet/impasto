@@ -9,7 +9,6 @@
 
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 
 import "../../theme"
 import "../../services"
@@ -76,7 +75,7 @@ Item {
         width: ModuleService.overflowWidth - 6
         height: 18
         radius: height / 2
-        color: Theme.islandSurface
+        color: Theme.islandSurfaceHover
 
         Text {
             anchors.centerIn: parent
@@ -190,7 +189,8 @@ Item {
 
             Text {
                 text: RecorderService.display
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.DemiBold
                 color: Theme.text
@@ -208,17 +208,17 @@ Item {
 
                 Repeater {
                     model: [
-                        { on: PrivacyService.microphone, glyph: "󰍬", tint: Theme.privacyMicrophone },
-                        { on: PrivacyService.cameraOn,   glyph: "󰄀", tint: Theme.privacyCamera },
-                        { on: PrivacyService.screen,     glyph: "󰍹", tint: Theme.privacyScreen }
+                        { on: PrivacyService.microphone, icon: "mic", tint: Theme.privacyMicrophone },
+                        { on: PrivacyService.cameraOn,   icon: "camera", tint: Theme.privacyCamera },
+                        { on: PrivacyService.screen,     icon: "monitor", tint: Theme.privacyScreen }
                     ].filter(kind => kind.on)
 
-                    Text {
+                    Icon {
                         required property var modelData
 
-                        text: modelData.glyph
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizeRegular + 1
+                        name: modelData.icon
+                        size: Theme.iconBar
+                        active: true
                         color: modelData.tint
                     }
                 }
@@ -246,9 +246,9 @@ Item {
             id: timerMark
 
             RingIndicator {
-                width: 16
-                height: 16
-                thickness: 2
+                width: Theme.iconBar
+                height: Theme.iconBar
+                thickness: 2.5
                 progress: TimerService.progress
                 trackColor: Theme.indicatorDim
                 fillColor: TimerService.tint
@@ -260,7 +260,8 @@ Item {
 
             Text {
                 text: TimerService.display
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.DemiBold
                 color: TimerService.paused ? Theme.textMuted : Theme.text
@@ -307,10 +308,9 @@ Item {
         Component {
             id: mediaNote
 
-            Text {
-                text: MediaService.playing ? "󰝚" : "󰏤"
-                font.family: Theme.fontMono
-                font.pixelSize: 14
+            Icon {
+                name: MediaService.playing ? "music" : "pause"
+                size: Theme.iconBar
                 color: Theme.indicator
             }
         }
@@ -322,10 +322,9 @@ Item {
         Component {
             id: machineMark
 
-            Text {
-                text: VmService.mark(VmService.running[0]?.os ?? "")
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeMedium
+            Icon {
+                name: VmService.mark(VmService.running[0]?.os ?? "")
+                size: Theme.iconBar
                 color: VmService.running[0]?.paused ? Theme.textMuted : Theme.text
             }
         }
@@ -336,9 +335,10 @@ Item {
             Text {
                 width: Math.min(implicitWidth, ModuleService.activitySide - 2 * ModuleService.activityInset)
                 elide: Text.ElideRight
-                text: VmService.running.length > 1 ? `${VmService.running.length} ${Tr.t("running")}`
-                    : VmService.uptime(VmService.running[0]?.started ?? 0)
-                font.family: Theme.fontMono
+                text: VmService.running.length > 1 ? VmService.running.length
+                    : VmService.clock(VmService.running[0]?.started ?? 0)
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.DemiBold
                 color: Theme.text
@@ -353,10 +353,9 @@ Item {
         Component {
             id: workspaceMark
 
-            Text {
-                text: "󰕰"
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeRegular + 1
+            Icon {
+                name: "grid"
+                size: Theme.iconBar
                 color: Theme.textMuted
             }
         }
@@ -374,15 +373,9 @@ Item {
                     ? QsWindow.window.screen.name : ""
                 readonly property int number: HyprlandService.activeOn(shown.screenName)
                     || HyprlandService.activeId
-                readonly property string label: {
-                    const found = HyprlandService.named.find(workspace => workspace.id === shown.number)
-                    const name = found && typeof found.name === "string" ? found.name : ""
-                    return name !== "" && name !== `${shown.number}` ? name
-                        : `${HyprlandService.numberOn(shown.number, shown.screenName)}`
-                }
+                readonly property string label: shown.labelOf(shown.number)
 
                 property int was: 0
-                property string settled: ""
                 property string leaving: ""
                 property real travel: 0
 
@@ -391,29 +384,33 @@ Item {
                 height: incoming.implicitHeight
                 clip: true
 
+                function labelOf(number: int): string {
+                    const found = HyprlandService.named.find(workspace => workspace.id === number)
+                    const name = found && typeof found.name === "string" ? found.name : ""
+                    return name !== "" && name !== `${number}` ? name
+                        : `${HyprlandService.numberOn(number, shown.screenName)}`
+                }
+
+                // `label` has not caught up with `number` here, so the old one
+                // is asked for by its number.
                 onNumberChanged: {
                     const forward = shown.number > shown.was
-                    shown.leaving = shown.settled
-                    shown.settled = shown.label
+                    shown.leaving = shown.was > 0 ? shown.labelOf(shown.was) : ""
                     shown.was = shown.number
                     slide.stop()
                     shown.travel = forward ? 1 : -1
                     slide.start()
                 }
 
-                Component.onCompleted: {
-                    shown.was = shown.number
-                    shown.settled = shown.label
-                }
+                Component.onCompleted: shown.was = shown.number
 
-                NumberAnimation {
+                Move {
                     id: slide
 
                     target: shown
                     property: "travel"
                     to: 0
                     duration: Theme.durationMedium
-                    easing.type: Theme.easing
                 }
 
                 Text {

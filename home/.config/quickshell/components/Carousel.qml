@@ -40,9 +40,7 @@ Item {
     // Fractional while sliding.
     property real position: root.current
 
-    Behavior on position {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on position { Move {} }
 
     implicitHeight: Math.ceil(root.tileHeight * root.centreScale)
     clip: true

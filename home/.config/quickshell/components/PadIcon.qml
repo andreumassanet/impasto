@@ -16,7 +16,7 @@ import "../theme"
 // What a scratchpad's icon field holds, drawn: the path of an image (`/…`,
 // `~/…` or `file://…`), else the name of an icon in the icon theme (an
 // application's, `firefox`), else the text itself, which is a glyph of the
-// icon font.
+// icon font (`Icon`).
 Item {
     id: root
 
@@ -38,9 +38,9 @@ Item {
     }
     // Empty when the theme has no icon of that name; a glyph is never one.
     readonly property string themed: root.isPath || root.trimmed === ""
-        ? "" : Quickshell.iconPath(root.trimmed, true)
+        ? "" : Theme.appIcon(root.trimmed)
 
-    implicitWidth: root.pathSource !== "" || root.themed !== "" ? root.size : glyph.implicitWidth
+    implicitWidth: root.size
     implicitHeight: root.size
 
     Image {
@@ -58,14 +58,13 @@ Item {
         source: root.themed
     }
 
-    Text {
+    Icon {
         id: glyph
 
         anchors.centerIn: parent
         visible: root.pathSource === "" && root.themed === ""
-        text: root.trimmed
-        font.family: Theme.fontMono
-        font.pixelSize: root.size - 2
+        name: visible ? root.trimmed : ""
+        size: root.size
         color: root.color
     }
 }

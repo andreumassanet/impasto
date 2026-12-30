@@ -164,14 +164,14 @@ PanelWindow {
             }
         }
 
-        // In screen mode the selection is the whole screen; a wash at the edges
+        // In screen mode the selection is the whole screen; a ring at the edges
         // shows that a click will take it.
         Rectangle {
             anchors.fill: parent
             visible: root.whole
             color: "transparent"
-            border.color: Theme.accent
-            border.width: 3
+            border.color: Theme.accentInk
+            border.width: 2
         }
 
         // ── OUTLINE ─────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ PanelWindow {
             width: root.selection.width
             height: root.selection.height
             color: "transparent"
-            border.color: Theme.accent
+            border.color: Theme.accentInk
             border.width: 2
         }
 
@@ -198,19 +198,18 @@ PanelWindow {
             y: root.selection.y > height + 8
                 ? root.selection.y - height - 8
                 : root.selection.y + 8
-            width: readingText.implicitWidth + 20
-            height: 28
+            width: readingText.implicitWidth + 24
+            height: Theme.controlSmall
             radius: height / 2
             color: Theme.island
-            border.color: Theme.islandBorder
-            border.width: 1
 
             Text {
                 id: readingText
 
                 anchors.centerIn: parent
                 text: `${Math.round(root.selection.width)} × ${Math.round(root.selection.height)}`
-                font.family: Theme.fontMono
+                font.family: Theme.fontFamily
+                font.features: ({ "tnum": 1 })
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Font.DemiBold
                 color: Theme.text
@@ -287,9 +286,7 @@ PanelWindow {
             z: 5
             opacity: root.dragging ? 0 : 1
 
-            Behavior on opacity {
-                NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-            }
+            Behavior on opacity { Fade { duration: Theme.durationFast } }
         }
     }
 

@@ -11,6 +11,7 @@ import QtQuick
 
 import "../theme"
 import "../services"
+import "../components"
 
 // Power off and restart on the lock screen, matching the login screen. No
 // suspend: it already has a shortcut and a button in the session panel.
@@ -22,7 +23,7 @@ Row {
 
     property string armed: ""
 
-    spacing: 8
+    spacing: Theme.panelGap
 
     readonly property Timer disarm: Timer {
         interval: 3000
@@ -38,41 +39,30 @@ Row {
 
         readonly property bool isArmed: root.armed === chip.action
 
-        width: chip.isArmed ? name.implicitWidth + Theme.capsuleHeight + 16
-                            : Theme.capsuleHeight
-        height: Theme.capsuleHeight
-        radius: Theme.radiusPill
+        width: chip.isArmed ? name.implicitWidth + Theme.controlHeight + 20
+                            : Theme.controlHeight
+        height: Theme.controlHeight
+        radius: height / 2
+        scale: area.pressed ? Theme.pressed : 1
 
-        // Pure black, like the clock's chip and the greeter's buttons. Hover
-        // lifts the fill and the outline stays fixed: animating `islandBorder`
-        // to `hairline` passes through a brighter 50% white and flashes.
+        // Pure black, like the island: opaque over a photograph.
         color: {
             if (chip.isArmed)
                 return Theme.indicatorBad
             return area.containsMouse ? Theme.islandSurfaceHover : Theme.island
         }
-        border.width: 1
-        border.color: chip.isArmed ? Theme.indicatorBad : Theme.islandBorder
 
-        Behavior on width {
-            NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-        }
+        Behavior on width { Move {} }
+        Behavior on scale { Move { duration: Theme.durationMedium } }
         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
         Row {
             anchors.centerIn: parent
-            spacing: 7
+            spacing: 8
 
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: chip.glyph
-                font.family: Theme.fontMono
-                font.pixelSize: 15
-                color: Theme.text
-                opacity: chip.isArmed || area.containsMouse ? 1 : 0.75
-
-                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+                name: chip.glyph
             }
 
             Text {
@@ -109,13 +99,13 @@ Row {
 
     Chip {
         action: "reboot"
-        glyph: "󰜉"
+        glyph: "restart"
         caption: Tr.t("Restart")
     }
 
     Chip {
         action: "shutdown"
-        glyph: "󰐥"
+        glyph: "power"
         caption: Tr.t("Shut down")
     }
 }

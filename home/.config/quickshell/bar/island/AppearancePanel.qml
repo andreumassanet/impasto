@@ -25,8 +25,8 @@ import "../../components"
 // and plays in the middle. Ctrl+D marks a wallpaper as a favourite, and the
 // favourites are the page above. Typing searches the whole collection, or the
 // favourites, by name; Escape clears the search. Up and Down move between the three pages,
-// the second shortcut opens on the palettes, and the chevrons in the footer
-// do it with the pointer.
+// the second shortcut opens on the palettes, and the switcher in the footer
+// does it with the pointer.
 //
 // The wallpaper directories are rescanned whenever the panel opens, so there
 // is no refresh button.
@@ -108,6 +108,14 @@ FocusScope {
         target: WallpaperService
         function onCollectionChanged(): void { root.settle() }
         function onChosenChanged(): void { root.settle() }
+    }
+
+    // Taking the last favourite out leaves the strip on the one before it.
+    onFavViewChanged: Qt.callLater(root.holdFavourite)
+
+    function holdFavourite(): void {
+        if (favourites.count > 0 && favourites.current >= favourites.count)
+            favourites.goTo(favourites.count - 1)
     }
 
     function apply(): void {
@@ -212,9 +220,12 @@ FocusScope {
     // island, so its name follows; the favourites are this panel's own.
     function turn(delta: int): void {
         const index = root.shownIndex + delta
-        if (index < 0 || index >= root.pages.length)
-            return
-        root.shown = root.pages[index]
+        if (index >= 0 && index < root.pages.length)
+            root.turnTo(root.pages[index])
+    }
+
+    function turnTo(name: string): void {
+        root.shown = name
         if (root.shown !== "favourites")
             root.panelRequested(root.shown === "palette" ? "palette" : "appearance")
     }
@@ -289,8 +300,8 @@ FocusScope {
                 gap: root.gap
                 onActivated: root.apply()
 
-                Behavior on y { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
-                Behavior on opacity { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
+                Behavior on y { Move {} }
+                Behavior on opacity { Fade {} }
 
                 delegate: WallTile {}
             }
@@ -325,8 +336,8 @@ FocusScope {
                 gap: root.gap
                 onActivated: root.apply()
 
-                Behavior on y { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
-                Behavior on opacity { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
+                Behavior on y { Move {} }
+                Behavior on opacity { Fade {} }
 
                 delegate: WallTile {}
             }
@@ -346,8 +357,8 @@ FocusScope {
                 gap: root.gap
                 onActivated: root.apply()
 
-                Behavior on y { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
-                Behavior on opacity { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
+                Behavior on y { Move {} }
+                Behavior on opacity { Fade {} }
 
                 delegate: CarouselTile {
                     id: card
@@ -358,11 +369,10 @@ FocusScope {
                         anchors.fill: parent
                         radius: Theme.radiusMedium
                         color: card.hovered ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-                        border.color: card.centred ? Theme.accent : Theme.borderIn(QsWindow.window)
-                        border.width: card.centred ? 2 : 1
+                        border.color: Theme.accentInk
+                        border.width: card.centred ? 2 : 0
 
                         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                        Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
                         Column {
                             anchors.centerIn: parent
@@ -382,8 +392,6 @@ FocusScope {
                                         height: root.daub
                                         radius: width / 2
                                         color: modelData
-                                        border.color: Theme.hairline
-                                        border.width: 1
 
                                         Behavior on color { ColorAnimation { duration: Theme.paletteTransition } }
                                     }
@@ -395,7 +403,7 @@ FocusScope {
                                 text: Tr.t(card.modelData.name)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
-                                font.weight: card.centred ? Font.DemiBold : Font.Normal
+                                font.weight: card.centred ? Font.DemiBold : Font.Medium
                                 color: card.centred ? Theme.text : Theme.textMuted
                             }
                         }
@@ -415,7 +423,8 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 visible: !root.typing
-                text: root.onPalette ? Tr.t(root.centredPalette?.badge ?? "")
+                text: root.strip.count === 0 && WallpaperService.scanning ? Tr.t("Scanning…")
+                    : root.onPalette ? Tr.t(root.centredPalette?.badge ?? "")
                     : root.onFavourites ? root.labelOf(root.centredFavourite, "")
                     : root.labelOf(root.centredWallpaper, root.folder)
                 elide: Text.ElideRight
@@ -431,11 +440,10 @@ FocusScope {
                 visible: root.typing
                 spacing: 8
 
-                Text {
-                    text: "󰍉"
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.accent
+                Icon {
+                    name: "search"
+                    size: Theme.iconSmall
+                    color: Theme.accentInk
                 }
 
                 TextInput {
@@ -445,8 +453,8 @@ FocusScope {
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Font.DemiBold
                     color: Theme.text
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
+                    selectionColor: Theme.accentFill
+                    selectedTextColor: Theme.accentOn
                     onTextChanged: {
                         root.query = search.text
                         // Emptied by Backspace: the keys are the strip's again.
@@ -486,53 +494,16 @@ FocusScope {
                 }
             }
 
-            // Position in the strip; the tile's mark already shows what is
-            // applied.
-            Text {
-                text: root.strip.count === 0
-                    ? (WallpaperService.scanning ? Tr.t("Scanning…") : "")
-                    : `${root.strip.current + 1}/${root.strip.count}`
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.textMuted
+            SegmentedControl {
+                onCard: false
+                current: root.shown
+                options: [
+                    { id: "favourites", icon: "star", label: Tr.t("Favourites") },
+                    { id: "wallpaper", icon: "image", label: Tr.t("Wallpapers") },
+                    { id: "palette", icon: "palette", label: Tr.t("Palettes") }
+                ]
+                onSelected: id => root.turnTo(id)
             }
-
-            // Switch pages with the pointer: up, and down, where there is one.
-            Door {
-                glyph: "󰅃"
-                visible: root.shownIndex > 0
-                onClicked: root.turn(-1)
-            }
-
-            Door {
-                glyph: "󰅀"
-                visible: root.shownIndex < root.pages.length - 1
-                onClicked: root.turn(1)
-            }
-        }
-    }
-
-    component Door: Text {
-        id: door
-
-        property string glyph: ""
-        signal clicked()
-
-        text: door.glyph
-        font.family: Theme.fontMono
-        font.pixelSize: Theme.fontSizeRegular
-        color: doorMouse.containsMouse ? Theme.text : Theme.textMuted
-
-        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-
-        MouseArea {
-            id: doorMouse
-
-            anchors.fill: parent
-            anchors.margins: -6
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: door.clicked()
         }
     }
 
@@ -554,10 +525,8 @@ FocusScope {
             contentUnderBorder: true
             radius: Theme.radiusMedium
             color: Theme.surfaceIn(QsWindow.window)
-            border.color: tile.centred ? Theme.accent : Theme.borderIn(QsWindow.window)
-            border.width: tile.centred ? 2 : 1
-
-            Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            border.color: Theme.accentInk
+            border.width: tile.centred ? 2 : 0
 
             Image {
                 anchors.fill: parent
@@ -593,8 +562,8 @@ FocusScope {
                 anchors.margins: 6
                 spacing: 4
 
-                Badge { visible: tile.video; glyph: "󰐊" }
-                Badge { visible: tile.favourite; glyph: "󰓎" }
+                Badge { visible: tile.video; icon: "play" }
+                Badge { visible: tile.favourite; icon: "star" }
             }
 
             AppliedMark { visible: tile.applied }
@@ -602,19 +571,20 @@ FocusScope {
     }
 
     component Badge: Rectangle {
-        property string glyph: ""
+        property alias icon: badgeIcon.name
 
-        width: 18
-        height: 18
+        width: 20
+        height: 20
         radius: width / 2
         color: Theme.scrim
 
-        Text {
+        Icon {
+            id: badgeIcon
+
             anchors.centerIn: parent
-            text: parent.glyph
-            font.family: Theme.fontMono
-            font.pixelSize: 10
-            color: Theme.text
+            size: 12
+            active: true
+            color: Theme.scrimText
         }
     }
 
@@ -639,11 +609,10 @@ FocusScope {
             anchors.centerIn: parent
             spacing: 2
 
-            Text {
+            Icon {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: face.entry.kind === "up" ? "󰁝" : "󰉋"
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeWidget
+                name: face.entry.kind === "up" ? "arrowup" : "folder"
+                size: Theme.iconHuge
                 color: face.entry.kind === "up" ? Theme.textMuted : Theme.text
             }
 
@@ -667,17 +636,16 @@ FocusScope {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 6
-        width: 18
-        height: 18
+        width: 20
+        height: 20
         radius: width / 2
-        color: Theme.accent
+        color: Theme.accentFill
 
-        Text {
+        Icon {
             anchors.centerIn: parent
-            text: "󰄬"
-            font.family: Theme.fontMono
-            font.pixelSize: 10
-            color: Theme.accentText
+            name: "check"
+            size: 13
+            color: Theme.accentOn
         }
     }
 }

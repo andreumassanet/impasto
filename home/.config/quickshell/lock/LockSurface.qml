@@ -12,7 +12,7 @@ import QtQuick.Effects
 
 import "../theme"
 import "../services"
-import "../bar/widgets"
+import "../components"
 
 // One screen of the lock: the desktop blurred behind, the island where the
 // bar has it, the clock, and the battery in its corner; while music plays,
@@ -46,18 +46,14 @@ Item {
     // with it.
     property real awake: LockService.awake ? 1 : 0
 
-    Behavior on awake {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on awake { Move {} }
 
     // 1 while something is playing and the lock is set to show it: the clock
     // steps up and small, and the player takes the middle.
     readonly property bool music: SettingsService.lockMusic !== "off" && MediaService.available
     property real musical: root.music ? 1 : 0
 
-    Behavior on musical {
-        NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
-    }
+    Behavior on musical { Move {} }
 
     // A screen put back to rest takes its half-typed password with it.
     Connections {
@@ -143,11 +139,14 @@ Item {
         scale: 10
         transformOrigin: Item.TopLeft
         visible: opacity > 0
-        opacity: cover.status === Image.Ready ? root.musical * root.held : 0
+        opacity: wash.shown * root.musical * root.held
         layer.enabled: true
         layer.smooth: true
 
-        Behavior on opacity {
+        // The cover's own share of the opacity; the other two move by themselves.
+        property real shown: cover.status === Image.Ready ? 1 : 0
+
+        Behavior on shown {
             NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing }
         }
 
@@ -184,47 +183,71 @@ Item {
 
     // ── STATUS ──────────────────────────────────────────────────────────────
 
-    // A ring chip as on the bar, in the bar's corner: pure black with no
-    // border, since the ring is the outline.
+    // The charge, on a black pill in the bar's corner. The login screen draws
+    // the same one.
     Rectangle {
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: Theme.barTopMargin + 6
         anchors.top: parent.top
         anchors.topMargin: Theme.barTopMargin
-        width: Theme.capsuleHeight
+        width: charge.width + 24
         height: Theme.capsuleHeight
-        radius: Theme.radiusPill
+        radius: height / 2
         color: Theme.island
         visible: BatteryService.available
         opacity: root.held
 
-        BatteryWidget {
+        Row {
+            id: charge
+
             anchors.centerIn: parent
-            size: Theme.capsuleHeight
+            spacing: 8
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "battery"
+                size: Theme.iconBar
+                level: BatteryService.percent / 100
+                charging: BatteryService.charging
+                color: BatteryService.tint
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: `${BatteryService.percent}%`
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Font.DemiBold
+                font.features: ({ "tnum": 1 })
+                color: Theme.text
+            }
         }
     }
 
     LockIsland {
+        id: island
+
         held: root.held
     }
 
     // ── CLOCK ───────────────────────────────────────────────────────────────
     //
     // Just above the middle at rest; awake, it rises under the island and
-    // steps back a little for the account. Shadowed rather than dimming the
+    // steps back a little for the account; on a short screen it comes down
+    // instead, clear of the island opened for a face. Shadowed rather than dimming the
     // background, which would hide the desktop.
 
     Item {
         id: face
 
         readonly property real restY: Math.round((root.height - clock.height) / 2 - 40)
-        readonly property real awakeY: Math.min(face.restY, 170)
+        readonly property real awakeY: Math.max(island.openBottom + 16, Math.min(face.restY, 170))
         readonly property real plainY: face.restY + (face.awakeY - face.restY) * root.awake
         readonly property real plainScale: 1 - 0.1 * root.awake
-        // With music, where it is awake whether awake or not — below the
-        // island opened for a face — and no taller than 380.
+        // With music, where it is awake whether awake or not, no taller than
+        // 380 nor than a third of the screen, which leaves the player its room.
         readonly property real musicY: face.awakeY
-        readonly property real musicScale: Math.min(0.9, 380 / Math.max(1, clock.height))
+        readonly property real musicScale: Math.min(0.9, Math.min(380, root.height * 0.36) / Math.max(1, clock.height))
 
         anchors.horizontalCenter: parent.horizontalCenter
         y: face.plainY + (face.musicY - face.plainY) * root.musical

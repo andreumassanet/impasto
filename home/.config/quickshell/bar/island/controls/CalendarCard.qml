@@ -20,7 +20,9 @@ import "../../../components"
 //
 // Days with tasks due or calendar events (khal, `AgendaService`) get a dot.
 // Clicking one turns the card into that day's list, events and then tasks,
-// with a way back in the corner. A task row opens the task on the board.
+// with a way back in the corner. `roomy`, a click picks the day and its list
+// goes under the month, with the hours a word away. A task row opens the task
+// on the board.
 Card {
     id: root
 
@@ -29,12 +31,18 @@ Card {
     // The day shown instead of the month, as a day key; "" for the month.
     property string picked: ""
 
+    property bool roomy: false
+    // The day listed under a roomy month: today until another is clicked.
+    readonly property string listed: AgendaService.listed
+
+    onPickedChanged: if (root.roomy) AgendaService.hourly = root.picked !== ""
+
     // Weeks start on Monday; JavaScript counts from Sunday, hence the shift
     // wherever a weekday index is used.
     // One key, split: the letters repeat, so they cannot be keys one by one.
     readonly property var weekdays: Tr.t("M T W T F S S").split(" ")
 
-    // Ticks at midnight; nothing here changes sooner.
+    // By the minute, for the line at now in a day's hours.
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -61,13 +69,18 @@ Card {
     // Today is only marked in its own month.
     readonly property bool showingThisMonth: root.offsetMonths === 0
 
-    // Reset to the current month whenever the card is rebuilt.
-    Component.onCompleted: {
-        root.offsetMonths = 0
-        AgendaService.show(root.shown)
-        AgendaService.subscribe()
+    // Back on the current month whenever the card comes up.
+    Presence {
+        service: AgendaService
+        onBegan: {
+            root.offsetMonths = 0
+            if (root.roomy) {
+                AgendaService.chosen = ""
+                AgendaService.hourly = false
+            }
+            AgendaService.show(root.shown)
+        }
     }
-    Component.onDestruction: AgendaService.release()
     onShownChanged: AgendaService.show(root.shown)
 
     // ── DAY ─────────────────────────────────────────────────────────────────
@@ -85,13 +98,10 @@ Card {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 8
 
             IconButton {
-                icon: "󰁍"
-                iconSize: 13
-                implicitWidth: 26
-                implicitHeight: 24
+                icon: "left"
                 onClicked: root.picked = ""
             }
 
@@ -99,60 +109,112 @@ Card {
                 Layout.fillWidth: true
                 text: dayPage.date ? Tr.date(dayPage.date, "dddd d MMMM") : ""
                 elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
+                font.family: root.roomy ? Theme.fontDisplay : Theme.fontFamily
+                font.pixelSize: root.roomy ? Theme.fontSizeTitle : Theme.fontSizeRegular
                 font.weight: Font.DemiBold
                 color: Theme.text
             }
+        }
 
-            Text {
-                text: {
-                    const n = dayPage.due.length
-                    const left = dayPage.due.filter(task => task.state !== "done").length
-                    const parts = []
-                    if (dayPage.events.length > 0)
-                        parts.push(dayPage.events.length === 1 ? Tr.t("1 event")
-                            : Tr.t("%1 events").arg(dayPage.events.length))
-                    if (n > 0)
-                        parts.push(Tr.t("%1 of %2").arg(left).arg(n))
-                    return parts.join(" · ")
+        // The week around it, a press away.
+        Row {
+            id: week
+
+            readonly property var monday: {
+                const date = dayPage.date
+                return date ? new Date(date.getFullYear(), date.getMonth(),
+                    date.getDate() - (date.getDay() + 6) % 7) : null
+            }
+
+            visible: root.roomy
+            Layout.fillWidth: true
+            Layout.preferredHeight: 54
+            Layout.bottomMargin: 4
+
+            Repeater {
+                model: week.monday ? 7 : 0
+
+                Item {
+                    id: weekday
+
+                    required property int index
+
+                    readonly property date date: new Date(week.monday.getFullYear(),
+                        week.monday.getMonth(), week.monday.getDate() + weekday.index)
+                    readonly property string key: TasksService.dayKey(weekday.date)
+                    readonly property bool chosen: weekday.key === root.picked
+                    readonly property bool isToday: weekday.key === TasksService.todayKey
+
+                    width: week.width / 7
+                    height: week.height
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.weekdays[weekday.index]
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.weight: Font.DemiBold
+                        color: Theme.textFaint
+                    }
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: 34
+                        height: 34
+                        radius: height / 2
+                        color: weekday.chosen ? Theme.accentFill
+                            : dayMouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : "transparent"
+
+                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: weekday.date.getDate()
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeRegular
+                            font.weight: weekday.chosen || weekday.isToday ? Font.DemiBold : Font.Medium
+                            font.features: ({ "tnum": 1 })
+                            color: weekday.chosen ? Theme.accentOn
+                                : weekday.isToday ? Theme.accentInk : Theme.text
+                        }
+                    }
+
+                    MouseArea {
+                        id: dayMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.picked = weekday.key
+                    }
                 }
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSizeLabel
-                color: Theme.textMuted
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.hairline
-        }
-
-        // All-day events, one line each, above the hours.
+        // All-day events, a pill each, above the hours.
         Repeater {
             model: dayPage.events.filter(event => event.allDay)
 
-            RowLayout {
+            Rectangle {
+                id: whole
+
                 required property var modelData
 
                 Layout.fillWidth: true
-                Layout.preferredHeight: 20
-                spacing: 8
-
-                Rectangle {
-                    Layout.preferredWidth: 3
-                    Layout.fillHeight: true
-                    radius: 1.5
-                    color: Theme.accent
-                }
+                Layout.preferredHeight: 26
+                radius: height / 2
+                color: Theme.accentTintHigh
 
                 Text {
-                    Layout.fillWidth: true
-                    text: `${modelData.title}  ·  ${Tr.t("All day")}`
+                    x: 12
+                    width: parent.width - 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${whole.modelData.title}  ·  ${Tr.t("All day")}`
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Font.DemiBold
                     color: Theme.text
                 }
             }
@@ -177,11 +239,9 @@ Card {
             readonly property int first: 0
             readonly property int last: 24 * 60
             // Room above midnight and below the end of the day for their labels.
-            readonly property int pad: 7
-            readonly property real perMinute: 44 / 60
-            readonly property int gutter: 34
-            // An hour label every hour, or every two when they would crowd.
-            readonly property int every: 1
+            readonly property int pad: 10
+            readonly property real perMinute: 48 / 60
+            readonly property int gutter: 50
 
             // Each event's column, and how many columns its overlapping
             // neighbours make.
@@ -246,17 +306,18 @@ Card {
 
                     width: hours.width
                     y: hours.yOf(minutes)
-                    visible: (minutes / 60) % hours.every === 0
 
                     Text {
                         y: -height / 2
-                        width: hours.gutter - 6
+                        width: hours.gutter - 10
+                        // Out of the way of the time it is now.
+                        visible: !hours.today || Math.abs(parent.minutes - hours.now) > 16
                         horizontalAlignment: Text.AlignRight
                         text: `${String(Math.floor(parent.minutes / 60)).padStart(2, "0")}:00`
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSizeLabel - 1
-                        font.features: { "tnum": 1 }
-                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.textFaint
                     }
 
                     Rectangle {
@@ -268,6 +329,7 @@ Card {
                 }
             }
 
+            // Filled while it is on, tinted before, faint once over.
             Repeater {
                 model: hours.lanes
 
@@ -276,77 +338,99 @@ Card {
 
                     required property var modelData
 
-                    readonly property bool past: hours.today && block.modelData.to <= hours.now
-                    readonly property real lane: (hours.width - hours.gutter - 2) / block.modelData.lanes
+                    z: 1
 
-                    x: hours.gutter + 2 + block.modelData.lane * block.lane
+                    readonly property bool past: hours.today ? block.modelData.to <= hours.now
+                        : root.picked < TasksService.todayKey
+                    readonly property bool on: hours.today && !block.past && block.modelData.from <= hours.now
+                    readonly property real lane: (hours.width - hours.gutter) / block.modelData.lanes
+                    readonly property bool tall: block.height >= 40
+
+                    x: hours.gutter + block.modelData.lane * block.lane
                     y: hours.yOf(block.modelData.from) + 1
-                    width: block.lane - 2
-                    height: Math.max(14, (block.modelData.to - block.modelData.from) * hours.perMinute - 2)
-                    radius: Theme.radiusSmall - 2
-                    color: Qt.alpha(Theme.accent, block.past ? 0.12 : 0.24)
+                    width: block.lane - (block.modelData.lane + 1 < block.modelData.lanes ? 3 : 0)
+                    height: Math.max(20, (block.modelData.to - block.modelData.from) * hours.perMinute - 2)
+                    radius: Math.min(Theme.radiusSmall, height / 2)
+                    color: block.on ? Theme.accentFill : block.past ? Theme.accentTint : Theme.accentTintHigh
                     clip: true
 
-                    Rectangle {
-                        width: 3
-                        height: parent.height
-                        color: block.past ? Theme.textMuted : Theme.accent
-                    }
-
                     Column {
-                        x: 7
-                        y: 2
-                        width: parent.width - 10
-                        spacing: 0
+                        x: 12
+                        y: block.tall ? 8 : (block.height - height) / 2
+                        width: parent.width - 24
+                        spacing: 1
 
                         Text {
                             width: parent.width
                             text: block.modelData.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel
+                            font.pixelSize: Theme.fontSizeSmall
                             font.weight: Font.DemiBold
-                            color: block.past ? Theme.textMuted : Theme.text
+                            color: block.on ? Theme.accentOn : block.past ? Theme.textMuted : Theme.text
+                        }
+
+                        // The hours are the block's own place; where it is, is not.
+                        Text {
+                            width: parent.width
+                            visible: block.tall && text !== ""
+                            text: block.modelData.location
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeLabel
+                            color: block.on ? Theme.accentOn : Theme.textMuted
+                            opacity: block.on ? 0.8 : 1
                         }
 
                         Text {
                             width: parent.width
-                            visible: block.height > 26
-                            text: block.modelData.location !== ""
-                                ? `${block.modelData.time}–${block.modelData.endTime}  ·  ${block.modelData.location}`
-                                : `${block.modelData.time}–${block.modelData.endTime}`
+                            visible: block.height >= 62
+                            text: `${block.modelData.time} – ${block.modelData.endTime}`
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeLabel - 1
-                            font.features: { "tnum": 1 }
-                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontSizeLabel
+                            font.features: ({ "tnum": 1 })
+                            color: block.on ? Theme.accentOn : Theme.textMuted
+                            opacity: block.on ? 0.8 : 1
                         }
                     }
                 }
             }
 
-            // Now, on today.
+            // Now, on today, under the event it crosses.
             Item {
                 visible: hours.today
                 // On a whole pixel, or the thin line blurs into grey.
                 y: Math.round(hours.yOf(hours.now))
-                z: 1
                 width: hours.width
-
-                Rectangle {
-                    x: hours.gutter - 3
-                    y: -3
-                    width: 7
-                    height: 7
-                    radius: 3.5
-                    color: Theme.red
-                }
 
                 Rectangle {
                     x: hours.gutter
                     width: hours.width - hours.gutter
                     height: 2
-                    color: Theme.red
+                    radius: 1
+                    color: Theme.redFill
+                }
+
+                Rectangle {
+                    x: hours.gutter - width
+                    y: 1 - height / 2
+                    width: nowText.implicitWidth + 12
+                    height: 18
+                    radius: height / 2
+                    color: Theme.redFill
+
+                    Text {
+                        id: nowText
+
+                        anchors.centerIn: parent
+                        text: Qt.formatDateTime(root.today, "HH:mm")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.accentOn
+                    }
                 }
             }
         }
@@ -378,187 +462,324 @@ Card {
 
     // ── MONTH ───────────────────────────────────────────────────────────────
 
-    ColumnLayout {
-        anchors.fill: parent
+    Item {
+        id: head
+
+        width: parent.width
+        height: root.roomy ? Theme.panelHeader : Theme.controlSmall
         visible: root.picked === ""
-        spacing: 9
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
+        Text {
+            id: name
 
-            Text {
-                text: Tr.date(root.shown, "MMMM")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.DemiBold
-                color: Theme.text
-            }
+            x: root.roomy ? 6 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            text: Tr.date(root.shown, "MMMM")
+            font.family: Theme.fontDisplay
+            font.pixelSize: root.roomy ? Theme.fontSizeTitle : Theme.fontSizeLarge
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
 
-            Text {
-                text: root.year
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeMedium
-                color: Theme.textMuted
-            }
+        Text {
+            anchors.left: name.right
+            anchors.leftMargin: 8
+            anchors.baseline: name.baseline
+            text: root.year
+            font.family: Theme.fontFamily
+            font.pixelSize: root.roomy ? Theme.fontSizeMedium : Theme.fontSizeSmall
+            font.features: ({ "tnum": 1 })
+            color: Theme.textMuted
+        }
 
-            Item { Layout.fillWidth: true }
+        Row {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: root.roomy ? 6 : 0
 
-            // Today's weekday while showing the current month, otherwise a way
-            // back to it.
-            Text {
-                text: Tr.date(root.today, "dddd")
-                visible: root.showingThisMonth
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.accent
-            }
-
+            // The way back, only once away.
             PillButton {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: !root.showingThisMonth
                 text: Tr.t("Today")
-                implicitHeight: 22
-                horizontalPadding: 9
                 onClicked: root.offsetMonths = 0
             }
 
-            IconButton {
-                icon: "󰅁"
-                iconSize: 12
-                implicitWidth: 24
-                implicitHeight: 22
+            RoundButton {
+                size: root.roomy ? Theme.controlHeight : Theme.controlSmall
+                iconSize: root.roomy ? Theme.iconMedium : Theme.iconSmall
+                quiet: !root.roomy
+                icon: "left"
                 onClicked: root.offsetMonths -= 1
             }
 
-            IconButton {
-                icon: "󰅂"
-                iconSize: 12
-                implicitWidth: 24
-                implicitHeight: 22
+            RoundButton {
+                size: root.roomy ? Theme.controlHeight : Theme.controlSmall
+                iconSize: root.roomy ? Theme.iconMedium : Theme.iconSmall
+                quiet: !root.roomy
+                icon: "right"
                 onClicked: root.offsetMonths += 1
+            }
+
+            // A task on the day listed, opened on the board to be written.
+            RoundButton {
+                visible: root.roomy
+                icon: "plus"
+                onClicked: {
+                    TasksService.setDue(TasksService.create(), root.listed)
+                    root.panelRequested("board")
+                }
+            }
+        }
+    }
+
+    Item {
+        id: grid
+
+        readonly property int weekHeader: root.roomy ? 28 : 20
+        readonly property real cellWidth: grid.width / 7
+        readonly property real cellHeight: root.roomy ? Theme.calendarWeek : (grid.height - grid.weekHeader) / 6
+        // Weeks too short for a dot under the figure carry it beside.
+        readonly property bool tight: !root.roomy && grid.cellHeight < 26
+        // A pill as wide as the week allows, or a disc in a taller block.
+        readonly property real pillHeight: root.roomy ? grid.cellHeight - 4 : Math.min(grid.cellWidth, grid.cellHeight, 36)
+        readonly property real pillWidth: root.roomy || grid.tight ? grid.cellWidth - 8 : grid.pillHeight
+
+        y: head.height + (root.roomy ? 0 : 4)
+        width: parent.width
+        height: root.roomy ? grid.weekHeader + 6 * Theme.calendarWeek : parent.height - y
+        visible: root.picked === ""
+
+        // The wheel pages the month, one a notch: a touchpad sends many small
+        // turns, added up to the 120 of one.
+        property real turned: 0
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                grid.turned += event.angleDelta.y
+                const notches = Math.trunc(grid.turned / 120)
+                grid.turned -= notches * 120
+                root.offsetMonths -= notches
             }
         }
 
-        GridLayout {
-            id: grid
+        Repeater {
+            model: root.weekdays
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            columns: 7
-            rowSpacing: 2
-            columnSpacing: 2
+            Text {
+                required property string modelData
+                required property int index
 
-            // Wheel pages the month. A WheelHandler, not a MouseArea: a
-            // GridLayout would give an Item child a cell and shift every day by
-            // one.
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    root.offsetMonths += event.angleDelta.y < 0 ? 1 : -1
-                }
+                x: index * grid.cellWidth
+                width: grid.cellWidth
+                height: grid.weekHeader
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: modelData
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Font.DemiBold
+                color: Theme.textFaint
             }
+        }
 
-            Repeater {
-                model: root.weekdays
+        // The day listed, sliding to the one clicked; today has its own.
+        Rectangle {
+            readonly property var date: TasksService.dateOf(root.listed)
+            readonly property int at: date ? root.leadingBlanks + date.getDate() - 1 : 0
+            readonly property bool here: date !== null && date.getMonth() === root.month
+                && date.getFullYear() === root.year
 
-                Text {
-                    required property string modelData
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 16
-                    horizontalAlignment: Text.AlignHCenter
-                    text: modelData
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLabel
-                    font.weight: Font.DemiBold
-                    color: Theme.textMuted
+            x: at % 7 * grid.cellWidth + (grid.cellWidth - width) / 2
+            y: grid.weekHeader + Math.floor(at / 7) * grid.cellHeight + (grid.cellHeight - height) / 2
+            width: grid.pillWidth
+            height: grid.pillHeight
+            radius: height / 2
+            color: Theme.accentTintHigh
+            opacity: root.roomy && here && root.listed !== TasksService.todayKey ? 1 : 0
+
+            Behavior on x { Move {} }
+            Behavior on y { Move {} }
+            Behavior on opacity { Fade {} }
+        }
+
+        // Always 42 cells, so the height doesn't change between five- and
+        // six-row months.
+        Repeater {
+            model: 42
+
+            Item {
+                id: cell
+
+                required property int index
+
+                readonly property int offset: cell.index - root.leadingBlanks
+                readonly property bool inMonth: cell.offset >= 0 && cell.offset < root.daysInMonth
+                readonly property int day: {
+                    if (cell.offset < 0)
+                        return root.daysInPrevious + cell.offset + 1
+                    if (cell.offset >= root.daysInMonth)
+                        return cell.offset - root.daysInMonth + 1
+                    return cell.offset + 1
                 }
-            }
+                readonly property bool isToday: cell.inMonth
+                    && root.showingThisMonth
+                    && cell.day === root.today.getDate()
 
-            // Always 42 cells, so the card height doesn't change between five-
-            // and six-row months.
-            Repeater {
-                model: 42
+                // Tasks due that day, for days in the month shown.
+                readonly property string key: cell.inMonth
+                    ? TasksService.dayKey(new Date(root.year, root.month, cell.day)) : ""
+                readonly property int tasks: cell.key !== "" ? TasksService.countOn(cell.key) : 0
+                readonly property int pending: cell.key !== "" ? TasksService.pendingOn(cell.key) : 0
+                readonly property int events: cell.key !== "" ? AgendaService.on(cell.key).length : 0
+                readonly property bool marked: cell.tasks > 0 || cell.events > 0
+                // In the block only a day with something on it opens.
+                readonly property bool live: root.roomy ? cell.inMonth : cell.marked
 
-                Item {
-                    id: cell
+                x: cell.index % 7 * grid.cellWidth
+                y: grid.weekHeader + Math.floor(cell.index / 7) * grid.cellHeight
+                width: grid.cellWidth
+                height: grid.cellHeight
 
-                    required property int index
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: grid.pillWidth
+                    height: grid.pillHeight
+                    radius: height / 2
+                    color: cell.isToday ? Theme.accentFill
+                        : cellHover.hovered && root.listed !== cell.key ? Theme.surfaceHoverIn(QsWindow.window)
+                        : "transparent"
 
-                    readonly property int offset: cell.index - root.leadingBlanks
-                    readonly property bool inMonth: cell.offset >= 0 && cell.offset < root.daysInMonth
-                    readonly property int day: {
-                        if (cell.offset < 0)
-                            return root.daysInPrevious + cell.offset + 1
-                        if (cell.offset >= root.daysInMonth)
-                            return cell.offset - root.daysInMonth + 1
-                        return cell.offset + 1
-                    }
-                    readonly property bool isToday: cell.inMonth
-                        && root.showingThisMonth
-                        && cell.day === root.today.getDate()
+                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 
-                    // Tasks due that day, for days in the month shown.
-                    readonly property string key: cell.inMonth
-                        ? TasksService.dayKey(new Date(root.year, root.month, cell.day)) : ""
-                    readonly property int tasks: cell.key !== "" ? TasksService.countOn(cell.key) : 0
-                    readonly property int pending: cell.key !== "" ? TasksService.pendingOn(cell.key) : 0
-                    readonly property int events: cell.key !== "" ? AgendaService.on(cell.key).length : 0
-                    readonly property bool marked: cell.tasks > 0 || cell.events > 0
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    Rectangle {
+                    Text {
+                        id: figure
                         anchors.centerIn: parent
-                        // No larger than a day needs, however big the card.
-                        width: Math.min(parent.width, parent.height, 34)
+                        anchors.verticalCenterOffset: cell.marked && !grid.tight ? -2 : 0
+                        text: cell.day
+                        font.family: Theme.fontFamily
+                        font.pixelSize: root.roomy ? Theme.fontSizeMedium : Theme.fontSizeSmall
+                        font.weight: cell.isToday ? Font.DemiBold : Font.Medium
+                        font.features: ({ "tnum": 1 })
+                        color: cell.isToday ? Theme.accentOn
+                            : cell.inMonth ? Theme.text : Theme.textFaint
+                        // Days from the neighbouring months are dimmed.
+                        opacity: cell.inMonth ? 1 : 0.6
+                    }
+
+                    // Tasks due or events: accent while a task is open or an
+                    // event is on, muted once every task is done.
+                    Rectangle {
+                        x: grid.tight ? figure.x + figure.width + 2 : (parent.width - width) / 2
+                        y: grid.tight ? (parent.height - height) / 2
+                            : parent.height - height - (root.roomy ? 5 : 3)
+                        visible: cell.marked
+                        width: root.roomy ? 5 : 4
                         height: width
                         radius: width / 2
-                        color: cell.isToday ? Theme.accent : "transparent"
+                        color: cell.isToday ? Theme.accentOn
+                            : (cell.pending > 0 || cell.events > 0 ? Theme.accentInk : Theme.textMuted)
+                    }
+                }
 
-                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                HoverHandler {
+                    id: cellHover
+                    enabled: cell.live
+                    cursorShape: Qt.PointingHandCursor
+                }
 
-                        Text {
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: cell.marked ? -1 : 0
-                            text: cell.day
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.weight: cell.isToday ? Font.DemiBold : Font.Normal
-                            color: {
-                                if (cell.isToday)
-                                    return Theme.accentText
-                                return cell.inMonth ? Theme.text : Theme.textMuted
-                            }
-                            // Days from the neighbouring months are dimmed.
-                            opacity: cell.inMonth ? 1 : 0.35
-                        }
+                TapHandler {
+                    enabled: cell.live
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: {
+                        if (root.roomy)
+                            AgendaService.chosen = cell.key
+                        else
+                            root.picked = cell.key
+                    }
+                }
+            }
+        }
+    }
 
-                        // Tasks due or events: accent while a task is open or
-                        // an event is on, muted once every task is done.
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 3
-                            visible: cell.marked
-                            width: 3
-                            height: 3
-                            radius: 1.5
-                            color: cell.isToday ? Theme.accentText
-                                : (cell.pending > 0 || cell.events > 0 ? Theme.accent : Theme.textMuted)
-                        }
+    // ── LISTED DAY ──────────────────────────────────────────────────────────
 
-                        // Only days with tasks or events are clickable.
-                        HoverHandler {
-                            enabled: cell.marked
-                            cursorShape: Qt.PointingHandCursor
-                        }
+    Item {
+        id: agenda
 
-                        TapHandler {
-                            enabled: cell.marked
-                            gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: root.picked = cell.key
-                        }
+        readonly property var date: TasksService.dateOf(root.listed)
+        readonly property var events: AgendaService.on(root.listed)
+        readonly property var rows: agenda.events.map(event => ({ event: event, task: null }))
+            .concat(TasksService.on(root.listed).map(task => ({ event: null, task: task })))
+
+        y: grid.y + grid.height + Theme.panelGap
+        width: parent.width
+        height: Math.max(0, parent.height - y)
+        visible: root.roomy && root.picked === ""
+
+        CardHeading {
+            text: !agenda.date ? "" : root.listed === TasksService.todayKey
+                ? `${Tr.t("Today")} · ${Tr.date(agenda.date, "dddd d")}` : Tr.date(agenda.date, "dddd d MMMM")
+            action: agenda.events.some(event => !event.allDay) ? Tr.t("Hours") : ""
+            onActed: root.picked = root.listed
+        }
+
+        JoinedRow {
+            y: Theme.cardTitled
+            width: parent.width
+            visible: agenda.rows.length === 0
+            interactive: false
+            icon: "calendar"
+            title: Tr.t("Nothing on this day")
+        }
+
+        ListView {
+            id: rows
+
+            y: Theme.cardTitled
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            visible: agenda.rows.length > 0
+            clip: true
+            spacing: Theme.joinGap
+            boundsBehavior: Flickable.StopAtBounds
+            model: agenda.rows
+
+            delegate: Item {
+                id: slot
+
+                required property var modelData
+                required property int index
+
+                width: rows.width
+                height: Theme.rowHeight
+
+                JoinedRow {
+                    readonly property var event: slot.modelData.event
+
+                    anchors.fill: parent
+                    visible: event !== null
+                    interactive: false
+                    first: slot.index === 0
+                    last: slot.index === agenda.rows.length - 1
+                    icon: "calendar"
+                    iconColor: Theme.accentInk
+                    title: event?.title ?? ""
+                    detail: !event ? "" : (event.allDay ? [Tr.t("All day")] : [`${event.time}–${event.endTime}`])
+                        .concat(event.location ? [event.location] : []).join(" · ")
+                }
+
+                TaskLine {
+                    anchors.fill: parent
+                    visible: slot.modelData.task !== null
+                    first: slot.index === 0
+                    last: slot.index === agenda.rows.length - 1
+                    task: slot.modelData.task
+                    dated: false
+                    onOpened: {
+                        TasksService.open(slot.modelData.task.key)
+                        root.panelRequested("board")
                     }
                 }
             }

@@ -9,12 +9,11 @@
 
 import QtQuick
 import Quickshell
-import QtQuick.Layouts
 
 import "../theme"
 
-// Capsule action button. `active` fills it with the accent, which is how the
-// Quick Controls show a radio or profile that is currently on.
+// Every button with words on it. `active` fills it with the accent: the one
+// thing to do here, or a choice that is on.
 Rectangle {
     id: root
 
@@ -22,48 +21,64 @@ Rectangle {
     property string icon: ""
     property bool active: false
     property bool enabled: true
-    property int horizontalPadding: 10
+    // For what cannot be undone: red under the pointer.
+    property bool warn: false
+    // For what would throw something away: the first press asks, in red, and
+    // the second within three seconds does it.
+    property bool confirm: false
+    property int horizontalPadding: 14
 
     signal clicked()
 
-    readonly property bool filled: root.active
-    readonly property color foreground: root.filled ? Theme.accentText : Theme.text
+    property bool armed: false
 
-    implicitHeight: 28
+    Timer {
+        id: disarm
+
+        interval: 3000
+        onTriggered: root.armed = false
+    }
+
+    readonly property bool filled: root.active || root.armed
+    readonly property color foreground: root.filled ? Theme.accentOn
+        : root.warn && mouse.containsMouse ? Theme.red : Theme.text
+
+    implicitHeight: Theme.controlSmall
     implicitWidth: layout.implicitWidth + root.horizontalPadding * 2
-    radius: Theme.radiusPill
-    opacity: root.enabled ? 1 : 0.4
+    radius: height / 2
+    opacity: root.enabled ? 1 : Theme.disabled
+    scale: mouse.pressed ? 0.96 : 1
 
-    color: root.filled
-        ? (mouse.containsMouse ? Theme.accentHover : Theme.accent)
-        : (mouse.containsMouse ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window))
-    border.color: root.filled ? Theme.accent
-        : (mouse.containsMouse ? Theme.accent : Theme.borderIn(QsWindow.window))
-    border.width: 1
+    color: root.armed ? Theme.redFill : root.filled
+        ? (mouse.containsMouse ? Qt.lighter(Theme.accentFill, 1.12) : Theme.accentFill)
+        : (mouse.containsMouse ? Theme.surfaceRaisedIn(QsWindow.window) : Theme.surfaceHoverIn(QsWindow.window))
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-    Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+    Behavior on opacity { Fade { duration: Theme.durationFast } }
+    Behavior on scale { Move { duration: Theme.durationMedium } }
 
-    RowLayout {
+    Row {
         id: layout
-        anchors.centerIn: parent
-        spacing: 6
 
-        Text {
+        anchors.centerIn: parent
+        spacing: 7
+
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.icon !== ""
-            text: root.icon
-            font.family: Theme.fontMono
-            font.pixelSize: 12
-            color: root.filled ? Theme.accentText : Theme.accent
+            name: root.icon
+            size: Theme.iconSmall
+            active: root.filled
+            color: root.foreground
         }
 
         Text {
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.text !== ""
-            text: root.text
+            text: root.armed ? Tr.t("%1?").arg(root.text) : root.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
-            font.weight: root.filled ? Font.DemiBold : Font.Normal
+            font.weight: root.filled ? Font.DemiBold : Font.Medium
             color: root.foreground
         }
     }
@@ -74,6 +89,15 @@ Rectangle {
         hoverEnabled: true
         enabled: root.enabled
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onClicked: {
+            if (root.confirm && !root.armed) {
+                root.armed = true
+                disarm.restart()
+                return
+            }
+            root.armed = false
+            disarm.stop()
+            root.clicked()
+        }
     }
 }

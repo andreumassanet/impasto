@@ -9,7 +9,6 @@
 
 import QtQuick
 
-import Quickshell
 import "../theme"
 import "../services"
 import "../components"
@@ -38,6 +37,14 @@ EditTray {
     property string pulling: ""
 
     // Packed in squares: a 2×2 face is one unit, a 4×2 face two.
+    title: Tr.t("Widgets")
+    actions: PillButton {
+        anchors.verticalCenter: parent.verticalCenter
+        text: Tr.t("Done")
+        active: true
+        onClicked: DesktopService.edit(false)
+    }
+
     entries: DesktopService.offerable.map(entry => {
         const shape = DesktopService.family(root.smallest(entry.id))
         return { id: entry.id, name: entry.name, cols: shape.cols / 2, rows: shape.rows / 2 }
@@ -113,7 +120,7 @@ EditTray {
         width: tile.modelData.width
         height: tile.modelData.height
 
-        // The real face, scaled to the mosaic, on the island's black.
+        // The real face, scaled to the mosaic, a step up from the card.
         Item {
             width: tile.box.width
             height: tile.box.height
@@ -122,10 +129,10 @@ EditTray {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.desktopRadius
-                color: Theme.island
-                border.color: tile.pulled ? Theme.accent : Theme.borderIn(QsWindow.window)
-                border.width: (tile.pulled ? 2 : 1) / tile.factor
+                radius: Theme.widgetRadius
+                color: over.hovered ? Theme.islandSurfaceHover : Theme.islandSurface
+
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
             }
 
             Face {
@@ -138,6 +145,7 @@ EditTray {
         }
 
         HoverHandler {
+            id: over
             cursorShape: tile.pulled ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         }
 
@@ -232,10 +240,8 @@ EditTray {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.desktopRadius
+            radius: Theme.widgetRadius
             color: Theme.island
-            border.color: Theme.accent
-            border.width: 2
         }
 
         Face {

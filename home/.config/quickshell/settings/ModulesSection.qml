@@ -14,7 +14,6 @@ import Quickshell
 import "../theme"
 import "../services"
 import "../components"
-import "../desktop"
 
 // The modules' own settings: read by a chip on the bar, a widget on the
 // desktop and a panel alike, so they belong to none of those pages.
@@ -30,8 +29,6 @@ SettingsSection {
 
     SettingGroup {
         title: Tr.t("Weather")
-        note: Tr.t("A city, a postcode or an airport code.")
-        hint: Tr.t("Left empty, wttr.in guesses from your connection's IP address, which can be far off. A city, postcode or airport code is more reliable, and the bar uses the same place.")
 
         // wttr.in answers an unknown place with prose and the widget
         // keeps its last reading, so the error is shown here.
@@ -40,7 +37,7 @@ SettingsSection {
             reading: WeatherService.placeUnknown
                 ? Tr.t("No such place — the last reading is still showing") : ""
             alarm: WeatherService.placeUnknown
-            placeholder: Tr.t("Wherever the request comes from")
+            placeholder: Tr.t("City, postcode or airport")
             value: SettingsService.weatherPlace
             onEdited: value => SettingsService.set("weatherPlace", value.trim())
         }
@@ -62,8 +59,7 @@ SettingsSection {
     // The calendars the calendar card reads, by their iCalendar link.
     SettingGroup {
         title: Tr.t("Calendar")
-        note: Tr.t("Calendars whose events show on the calendar, by their link.")
-        hint: Tr.t("Google: Settings › your calendar › Secret address in iCal format. Outlook: Settings › Calendar › Shared calendars › Publish a calendar, then the ICS link. The link is private: anyone who has it can read the calendar. Events are read-only here and refreshed every fifteen minutes; calendars set up in khal show too.")
+        note: Tr.t("Google: Settings › your calendar › Secret address in iCal format. Outlook: Settings › Calendar › Shared calendars › Publish a calendar, then the ICS link. The link is private: anyone who has it can read the calendar. Events are read-only here and refreshed every fifteen minutes; calendars set up in khal show too.")
 
         Repeater {
             model: ScriptModel {
@@ -83,11 +79,11 @@ SettingsSection {
                     : `${Tr.t("Could not be read")} · ${linkRow.report.error}`
                 alarm: linkRow.report !== null && !linkRow.report.ok
 
-                IconButton {
-                    icon: "󰆴"
-                    iconSize: 14
-                    implicitWidth: 30
-                    implicitHeight: 28
+                RoundButton {
+                    icon: "trash"
+                    size: Theme.controlSmall
+                    quiet: true
+                    iconColor: Theme.textMuted
                     onClicked: AgendaService.removeLink(linkRow.modelData.url)
                 }
             }
@@ -98,14 +94,14 @@ SettingsSection {
                 Layout.fillWidth: true
                 spacing: 8
 
-                LinkField {
+                TextEntry {
                     id: linkName
 
-                    Layout.preferredWidth: 140
+                    Layout.preferredWidth: 180
                     placeholder: Tr.t("Name")
                 }
 
-                LinkField {
+                TextEntry {
                     id: linkUrl
 
                     Layout.fillWidth: true
@@ -121,12 +117,14 @@ SettingsSection {
                         if (!/^(https?|webcal):\/\//.test(url))
                             return
                         AgendaService.addLink(linkName.text.trim() || Tr.t("Calendar"), url)
-                        linkName.text = ""
-                        linkUrl.text = ""
+                        linkName.clear()
+                        linkUrl.clear()
                     }
 
                     text: Tr.t("Add")
-                    icon: "󰐕"
+                    icon: "plus"
+                    active: enabled
+                    implicitHeight: Theme.segmentHeight
                     enabled: /^(https?|webcal):\/\//.test(linkUrl.text.trim())
                     onClicked: linkAdd.add()
                 }
@@ -134,15 +132,15 @@ SettingsSection {
         }
     }
 
+    // What is read from somewhere else, by a name or a list.
     SettingGroup {
-        title: "GitHub"
-        note: Tr.t("Whose public contribution graph to draw.")
-        hint: Tr.t("The graph is read from the public profile page, so no token or account is needed. It stays empty until you enter a username.")
+        title: Tr.t("Online")
+        note: Tr.t("A coin alone is priced in US dollars and BTC/EUR in euros; two currencies, such as EUR/USD, follow the European Central Bank's daily rate. The bar shows the first one. Prices come from CoinGecko and Frankfurter, the graph from the public GitHub profile and the lyrics from lrclib.net, none of which needs an account.")
 
         // An unknown user returns a page with no calendar and the widget
         // keeps its last grid, so the error is shown here.
         SettingField {
-            label: Tr.t("Username")
+            label: Tr.t("GitHub username")
             reading: GithubService.userUnknown
                 ? Tr.t("No such profile — the last grid is still showing") : ""
             alarm: GithubService.userUnknown
@@ -151,17 +149,11 @@ SettingsSection {
             onEdited: value => SettingsService.set(
                 "githubUser", value.trim().replace(/^@/, ""))
         }
-    }
-
-    SettingGroup {
-        title: Tr.t("Markets")
-        note: Tr.t("The coins and currencies to follow, separated by commas.")
-        hint: Tr.t("A coin alone is priced in US dollars and BTC/EUR in euros; two currencies, such as EUR/USD, follow the European Central Bank's daily rate. Prices come from CoinGecko and Frankfurter, which see what you follow but need no account. The bar shows the first one.")
 
         // A symbol neither source knows is dropped from the widget, so
         // it is named here.
         SettingField {
-            label: Tr.t("Follow")
+            label: Tr.t("Markets")
             reading: MarketsService.unknown.length > 0
                 ? `${Tr.t("Not found:")} ${MarketsService.unknown.join(", ")}` : ""
             alarm: MarketsService.unknown.length > 0
@@ -169,19 +161,50 @@ SettingsSection {
             value: SettingsService.markets
             onEdited: value => SettingsService.set("markets", value.trim())
         }
+
+        SettingRow {
+            label: Tr.t("Look up lyrics")
+
+            ToggleSwitch {
+                checked: SettingsService.lyrics
+                onToggled: checked => SettingsService.set("lyrics", checked)
+            }
+        }
+    }
+
+    // A second account of either program lives in a folder of its own.
+    SettingGroup {
+        title: Tr.t("Claude and Codex")
+        note: Tr.t("The folder each one keeps its account in, for a second account or one kept elsewhere. Empty uses the usual one.")
+
+        SettingField {
+            label: Tr.t("Claude folder")
+            reading: SettingsService.claudeFolder.trim() !== "" && ClaudeService.missing
+                ? Tr.t("Nothing to read there") : ""
+            alarm: true
+            placeholder: "~/.claude"
+            value: SettingsService.claudeFolder
+            onEdited: value => SettingsService.set("claudeFolder", value.trim())
+        }
+
+        SettingField {
+            label: Tr.t("Codex folder")
+            reading: SettingsService.codexFolder.trim() !== "" && CodexService.missing
+                ? Tr.t("Nothing to read there") : ""
+            alarm: true
+            placeholder: "~/.codex"
+            value: SettingsService.codexFolder
+            onEdited: value => SettingsService.set("codexFolder", value.trim())
+        }
     }
 
     // The tiles draw the pet itself, one in each style, and blink while
     // the pointer is on them.
     SettingGroup {
         title: Tr.t("Pet")
-        note: Tr.t("How the creature is drawn, wherever it is drawn.")
-        hint: Tr.t("The species decides the colour and what the creature is; the style decides how it is drawn. The same drawing is used on the bar, in the pet's panel and on the desktop.")
 
         SettingTiles {
-            label: Tr.t("Style")
-            reading: Tr.t((PetService.styles.find(
-                entry => entry.id === SettingsService.petStyle) ?? { note: "" }).note)
+            subject: Tr.t("Pet")
 
             Repeater {
                 model: PetService.styles
@@ -211,31 +234,10 @@ SettingsSection {
     }
 
     SettingGroup {
-        title: Tr.t("Lyrics")
-        note: Tr.t("The words of whatever is playing, wherever they are shown.")
-        hint: Tr.t("Looked up on lrclib.net by title and artist, which needs no account. They show in the island's glance and its media card, in the desktop's lyrics widget and on the lock screen when it is set to show them.")
+        title: Tr.t("Media, notes and captures")
 
         SettingRow {
-            label: Tr.t("Look them up")
-            reading: SettingsService.lyrics
-                ? Tr.t("The playing track's lyrics are looked up on lrclib.net")
-                : Tr.t("No lyrics, and nothing is looked up")
-
-            ToggleSwitch {
-                checked: SettingsService.lyrics
-                onToggled: checked => SettingsService.set("lyrics", checked)
-            }
-        }
-    }
-
-    SettingGroup {
-        title: Tr.t("Media cover")
-        note: Tr.t("The picture of what is playing, in the control centre, the island, the media card and the lyrics.")
-
-        SettingRow {
-            label: Tr.t("Shape")
-            reading: SettingsService.mediaCover === "circle"
-                ? Tr.t("A round cover") : Tr.t("A rounded rectangle")
+            label: Tr.t("Media cover")
 
             SegmentedControl {
                 options: [
@@ -246,14 +248,18 @@ SettingsSection {
                 onSelected: id => SettingsService.set("mediaCover", id)
             }
         }
-    }
-
-    SettingGroup {
-        title: Tr.t("Captures")
-        note: Tr.t("The screenshots, recordings and camera photos the shell saves, named by the time they were taken.")
 
         SettingRow {
-            label: Tr.t("File names")
+            label: Tr.t("Notes in handwriting")
+
+            ToggleSwitch {
+                checked: SettingsService.notesHandwriting
+                onToggled: checked => SettingsService.set("notesHandwriting", checked)
+            }
+        }
+
+        SettingRow {
+            label: Tr.t("Capture file names")
             reading: SettingsService.captureNames === "time"
                 ? "2026-11-08-125800.png" : "2026-11-08-125800_impasto.png"
 
@@ -264,22 +270,6 @@ SettingsSection {
                 ]
                 current: SettingsService.captureNames
                 onSelected: id => SettingsService.set("captureNames", id)
-            }
-        }
-    }
-
-    SettingGroup {
-        title: Tr.t("Notes")
-        note: Tr.t("A note on the wallpaper is written the same way as one in the panel.")
-
-        SettingRow {
-            label: Tr.t("Handwriting")
-            reading: SettingsService.notesHandwriting
-                ? Tr.t("The signature's script") : Tr.t("The interface face")
-
-            ToggleSwitch {
-                checked: SettingsService.notesHandwriting
-                onToggled: checked => SettingsService.set("notesHandwriting", checked)
             }
         }
     }

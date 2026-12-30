@@ -9,70 +9,81 @@
 
 import QtQuick
 import Quickshell
-import QtQuick.Layouts
 
 import "../../theme"
+import "../../components"
 
-// One layer for every ephemeral event. Volume, brightness and battery differ
-// only in the icon, the reading and whether there is a level to draw.
-//
-// Centred as a group with a fixed-width track rather than stretched edge to
-// edge, which would push the icon and the reading out to the ends.
+// One layer for every ephemeral event: its icon, its level where it has one,
+// and its reading. The icon draws the level too, so a volume going up fills
+// its waves. In the one-capsule style it is `slim`, a capsule tall.
 Item {
     id: root
 
     property string icon: ""
     property string label: ""
     property real progress: -1
+    property bool slim: false
 
     readonly property bool hasLevel: root.progress >= 0
+    readonly property int inset: root.slim ? 14 : 22
+    readonly property int gap: root.slim ? 12 : 16
 
-    Row {
-        anchors.centerIn: parent
-        spacing: 12
+    Icon {
+        id: mark
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.icon
-            font.family: Theme.fontMono
-            font.pixelSize: 15
-            // The glyph identifies the control; the level carries the palette.
-            color: Theme.indicator
+        x: root.hasLevel ? root.inset : (root.width - width - 12 - reading.width) / 2
+        anchors.verticalCenter: parent.verticalCenter
+        name: root.icon
+        size: root.slim ? Theme.iconBar : 24
+        active: true
+        color: Theme.indicator
+
+        Binding on level {
+            when: root.hasLevel
+            value: Math.max(0, Math.min(1, root.progress))
         }
+    }
 
-        // The bar carries the magnitude; the number is only for confirming it.
+    Rectangle {
+        anchors.left: mark.right
+        anchors.leftMargin: root.gap
+        anchors.right: reading.left
+        anchors.rightMargin: root.gap
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.hasLevel
+        height: root.slim ? 6 : 10
+        radius: height / 2
+        color: Theme.surfaceRaisedIn(QsWindow.window)
+
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.hasLevel
-            width: 130
-            height: 6
+            // The share moves and not the width, which grows with the island.
+            property real share: Math.min(1, Math.max(0, root.progress))
+
+            width: Math.max(parent.height, parent.width * share)
+            height: parent.height
             radius: height / 2
-            color: Theme.surfaceHoverIn(QsWindow.window)
+            color: Theme.indicator
 
-            Rectangle {
-                width: Math.max(parent.height, parent.width * Math.min(1, Math.max(0, root.progress)))
-                height: parent.height
-                radius: height / 2
-                color: Theme.accent
-
-                Behavior on width {
-                    NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
-                }
-            }
+            Behavior on share { Move { duration: Theme.durationFast } }
         }
+    }
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            // Fixed width so the group does not shift as the reading goes from
-            // one digit to three, but never narrower than the text: some
-            // readings are not percentages (a picked colour, a new best).
-            width: Math.max(34, implicitWidth)
-            horizontalAlignment: Text.AlignRight
-            text: root.label
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-            font.weight: Font.DemiBold
-            color: Theme.text
-        }
+    Text {
+        id: reading
+
+        // Room for three digits, so the bar holds still; some readings are
+        // words (a picked colour, a new best).
+        x: root.hasLevel ? root.width - width - root.inset : mark.x + mark.width + 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.hasLevel ? Math.max(root.slim ? 36 : 44, implicitWidth)
+            : Math.min(implicitWidth, root.width - mark.width - 12 - 2 * root.inset)
+        horizontalAlignment: root.hasLevel ? Text.AlignRight : Text.AlignLeft
+        text: root.label
+        elide: Text.ElideRight
+        font.family: Theme.fontFamily
+        font.pixelSize: root.slim ? Theme.fontSizeSmall : Theme.fontSizeMedium
+        font.weight: Font.DemiBold
+        font.features: ({ "tnum": 1 })
+        color: Theme.indicator
     }
 }
