@@ -426,10 +426,12 @@ write_manifest() {
 }
 
 # Atomic (copy beside, then rename): Quickshell reloads on every write and
-# must never read half a file.
+# must never read half a file. The two modes git keeps, not the checkout's:
+# cloned under a strict umask, sddm and polkit could not read their own files.
 put() {
-    local src=$1 dst=$2
-    act $SUDO install -D -m "$(stat -c %a "$src")" "$src" "$dst.impasto-new"
+    local src=$1 dst=$2 mode=644
+    if [[ -x $src ]]; then mode=755; fi
+    act $SUDO install -D -m "$mode" "$src" "$dst.impasto-new"
     act $SUDO mv -f "$dst.impasto-new" "$dst"
 }
 
@@ -496,6 +498,11 @@ tidy() {
 deploy() {
     local tree=$1 target=$2 manifest=$3 shown=$4
     local rel src dst want have was said=0 declined=0
+    local -a files
+    mapfile -t files < <(files_in "$tree" | scoped "$tree" | sort)
+    # A checkout git cannot read lists nothing, and nothing would mean every
+    # installed file had left the repository.
+    (( ${#files[@]} )) || fail "$REPO/$tree lists no files — is the checkout damaged?"
     manifest_lock
     read_manifest "$manifest"
     AFTER=()
@@ -508,7 +515,7 @@ deploy() {
             shell_part "$rel" || AFTER[$rel]=${BEFORE[$rel]}
         done
     fi
-    while IFS= read -r rel; do
+    for rel in "${files[@]}"; do
         src=$REPO/$tree/$rel
         dst=$target/$rel
         if [[ $tree == home ]]; then unstow "$rel"; fi
@@ -541,7 +548,7 @@ deploy() {
                 say "kept     $shown$rel — edited here; the repository's is beside it as .new"; said=1
             fi
         fi
-    done < <(files_in "$tree" | scoped "$tree" | sort)
+    done
 
     for rel in "${!BEFORE[@]}"; do
         [[ -z ${AFTER[$rel]:-} ]] || continue
@@ -878,23 +885,22 @@ display_manager() {
 aur_helper() {
     local -a yes=()
     if (( NOCONFIRM )); then yes=(--noconfirm); fi
-    if [[ -z $HELPER ]]; then
-        for HELPER in yay paru; do
-            if command -v "$HELPER" >/dev/null; then return 0; fi
-        done
-        HELPER=yay
-    fi
-    if command -v "$HELPER" >/dev/null; then return 0; fi
+    local named=${HELPER:-yay}
+    for HELPER in "$named" yay paru; do
+        if command -v "$HELPER" >/dev/null; then return 0; fi
+    done
+    HELPER=$named
     if (( DRY )); then say "would build $HELPER-bin from the AUR"; return 0; fi
     if ! ask "neither yay nor paru is installed — build $HELPER-bin from the AUR?"; then
         say 'skipped: install these with an AUR helper'
         return 1
     fi
-    local tmp
+    local tmp built=1
     tmp=$(mktemp -d)
-    git clone -q --depth=1 "https://aur.archlinux.org/$HELPER-bin.git" "$tmp/$HELPER-bin"
-    (cd "$tmp/$HELPER-bin" && makepkg -si "${yes[@]}")
+    git clone -q --depth=1 "https://aur.archlinux.org/$HELPER-bin.git" "$tmp/$HELPER-bin" \
+        && (cd "$tmp/$HELPER-bin" && makepkg -si "${yes[@]}") || built=0
     rm -rf "$tmp"
+    (( built )) || refuse "$HELPER-bin did not build"
 }
 
 # One name a line, `#` starting a comment anywhere.
@@ -924,7 +930,10 @@ verb_packages() {
     if (( ! ${#missing[@]} )); then say "all ${#want[@]} installed"; return 0; fi
     say "missing: ${missing[*]}"
     aur_helper || return 0
-    act "$HELPER" -S --needed "${yes[@]}" "${missing[@]}"
+    # Nothing in this list is needed to start the desk, so one that does not
+    # build never stops an install.
+    act "$HELPER" -S --needed "${yes[@]}" "${missing[@]}" \
+        || refuse 'not every AUR package was installed' || return 0
 }
 
 # Creates the localised XDG folders (existing ones are never renamed). The
@@ -947,13 +956,19 @@ omz() {
     local omz=$HOME/.oh-my-zsh
     local plugins=$omz/custom/plugins
     if [[ ! -d $omz ]]; then
-        act git clone -q --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$omz"
+        if ! act git clone -q --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$omz"; then
+            say 'skipped  oh-my-zsh did not download — the next update tries again'
+            return 0
+        fi
         say 'cloned oh-my-zsh'
     fi
     local name
     for name in zsh-autosuggestions zsh-syntax-highlighting; do
         if [[ ! -d $plugins/$name ]]; then
-            act git clone -q --depth=1 "https://github.com/zsh-users/$name" "$plugins/$name"
+            if ! act git clone -q --depth=1 "https://github.com/zsh-users/$name" "$plugins/$name"; then
+                say "skipped  $name did not download — the next update tries again"
+                return 0
+            fi
             say "cloned $name"
         fi
     done
@@ -970,9 +985,9 @@ PLUGINS_PENDING=$STATE/plugins-pending
 # an empty line, which it takes as yes.
 plugin() {
     if ! hyprpm list 2>/dev/null | grep -q "$1"; then
-        act hyprpm add "$2" </dev/null
+        act hyprpm add "$2" </dev/null || return
     fi
-    act hyprpm enable "$1"
+    act hyprpm enable "$1" || return
     say "$1 ok"
 }
 
@@ -989,7 +1004,7 @@ hold_sudo() {
     printf '#!/bin/sh\n[ "$1" = -k ] && exit 0\nexec %s "$@"\n' "$(command -v sudo)" > "$SUDO_SHIM/sudo"
     chmod +x "$SUDO_SHIM/sudo"
     trap release_sudo EXIT
-    sudo -v
+    sudo -v || return
     while kill -0 $$ && sleep 60; do sudo -n -v || break; done 2>/dev/null &
     SUDO_KEEP=$!
     PATH=$SUDO_SHIM:$PATH
@@ -1008,6 +1023,21 @@ release_sudo() {
     SUDO_SHIM= SUDO_KEEP=
 }
 
+build_plugins() {
+    # The headers first, and a rebuild of what is there when Hyprland has
+    # changed under it, even by a package rebuild of the same version.
+    act hyprpm update || return
+    plugin dynamic-cursors https://github.com/virtcode/hypr-dynamic-cursors || return
+    plugin hyprglass https://github.com/hyprnux/hyprglass || return
+    act hyprpm reload || return
+    # hyprpm keys its headers on Hyprland's commit alone, so a rebuild of the
+    # same version against new libraries keeps stale ones and every plugin is
+    # refused, while `reload` still reports success. Only the list says so.
+    if (( ! DRY )) && hyprctl plugin list 2>/dev/null | grep -q '^no plugins loaded'; then
+        hyprpm update -f && hyprpm reload
+    fi
+}
+
 verb_plugins() {
     section 'hyprland plugins'
     if ! hyprctl version >/dev/null 2>&1; then
@@ -1016,21 +1046,10 @@ verb_plugins() {
         return 0
     fi
     say 'building shake to find and glass: your password, once'
-    if (( ! DRY )); then hold_sudo; fi
-    # The headers first, and a rebuild of what is there when Hyprland has
-    # changed under it, even by a package rebuild of the same version.
-    act hyprpm update
-    plugin dynamic-cursors https://github.com/virtcode/hypr-dynamic-cursors
-    plugin hyprglass https://github.com/hyprnux/hyprglass
-    act hyprpm reload
-    # hyprpm keys its headers on Hyprland's commit alone, so a rebuild of the
-    # same version against new libraries keeps stale ones and every plugin is
-    # refused, while `reload` still reports success. Only the list says so.
-    if (( ! DRY )) && hyprctl plugin list 2>/dev/null | grep -q '^no plugins loaded'; then
-        act hyprpm update -f
-        act hyprpm reload
-    fi
+    local built=1
+    act hold_sudo && build_plugins || built=0
     release_sudo
+    (( built )) || refuse 'hyprpm could not build them' || return
     act rm -f "$PLUGINS_PENDING"
 }
 
@@ -1041,40 +1060,13 @@ verb_plugins() {
 # every shell-only install and on `./setup report`, so nothing is found by
 # clicking a button that does nothing.
 
-# The entries of a package list as `section<TAB>package<TAB>what it is for`,
-# for those not installed. A section is a `# ── NAME ──` line.
-missing_entries() {
-    local file=$1 line section= package comment
-    local -a entries=() wanted=()
-    while IFS= read -r line; do
-        if [[ $line =~ ^#\ ──\ (.+)\ ─+$ ]]; then section=${BASH_REMATCH[1]}; continue; fi
-        [[ $line =~ ^[[:space:]]*([A-Za-z0-9@._+-]+)[[:space:]]*(#[[:space:]]*(.*))?$ ]] || continue
-        package=${BASH_REMATCH[1]} comment=${BASH_REMATCH[3]:-}
-        entries+=("$section"$'\t'"$package"$'\t'"$comment")
-        wanted+=("$package")
-    done < "$file"
-    (( ${#wanted[@]} )) || return 0
-    local -A absent=()
-    while IFS= read -r package; do absent[$package]=1; done < <(pacman -T "${wanted[@]}" || true)
-    for line in "${entries[@]}"; do
-        package=${line#*$'\t'}; package=${package%%$'\t'*}
-        if [[ -n ${absent[$package]:-} ]]; then printf '%s\n' "$line"; fi
-    done
-}
-
-# `home/` files a shell-only install skipped, counted by the program's folder.
+# The folders of the programs whose `home/` files a shell-only install skipped.
 skipped_groups() {
-    local rel group
-    local -A count=()
+    local rel
     while IFS= read -r rel; do
-        if shell_part "$rel"; then continue; fi
-        case $rel in
-            .config/hypr/custom|.config/hypr/custom/*) continue ;;
-        esac
-        group=$(printf '%s' "$rel" | awk -F/ '{ n = ($1 == ".local") ? 3 : (($1 == ".config") ? 2 : 1); out = $1; for (i = 2; i <= n && i <= NF; i++) out = out "/" $i; print out }')
-        count[$group]=$(( ${count[$group]:-0} + 1 ))
-    done < <(files_in home)
-    for group in "${!count[@]}"; do printf '%s\t%s\n' "$group" "${count[$group]}"; done | sort
+        shell_part "$rel" || [[ $rel == .config/hypr/custom/* ]] || printf '%s\n' "$rel"
+    done < <(files_in home) |
+        sed -E 's:^(\.config/[^/]+|\.local/[^/]+/[^/]+|[^/]+).*:\1:' | sort -u
 }
 
 verb_report() {
@@ -1084,18 +1076,17 @@ verb_report() {
         say "nothing  this machine has the whole of impasto, not a shell-only install"
         return 0
     fi
-    local section package comment last names
+    local list group extra
+    local -a want names
     for list in pacman aur; do
-        names=()
-        while IFS=$'\t' read -r section package comment; do
-            names+=("$package")
-        done < <(missing_entries "$REPO/packages/$list.txt")
+        mapfile -t want < <(names "$REPO/packages/$list.txt")
+        mapfile -t names < <(pacman -T "${want[@]}" || true)
         if (( ${#names[@]} )); then
             say "missing  ${#names[@]} $list package(s): ${names[*]} — ./setup packages"
         fi
     done
     names=()
-    while IFS=$'\t' read -r package comment; do names+=("~/$package"); done < <(skipped_groups)
+    while IFS= read -r group; do names+=("~/$group"); done < <(skipped_groups)
     if (( ${#names[@]} )); then
         say "left     the other programs' config: ${names[*]} — ./setup install --full"
     fi
@@ -1103,9 +1094,11 @@ verb_report() {
     if ! { command -v hyprpm >/dev/null 2>&1 && hyprpm list 2>/dev/null | grep -qi hyprglass; }; then
         say "left     the plugins: glass on the windows, shake to find the pointer — ./setup plugins"
     fi
+    # The cursor leaves its theme rather than a stamp.
     names=()
-    for package in defaults cursors spotify vscodium nautilus vesktop face camera splash; do
-        applied "$package" || names+=("$package")
+    [[ -d $CURSOR_SEED ]] || names+=(cursors)
+    for extra in defaults spotify vscodium nautilus vesktop face camera splash; do
+        applied "$extra" || names+=("$extra")
     done
     if (( ${#names[@]} )); then
         say "left     the extras: ${names[*]} — ./setup <name> for each"
@@ -1122,7 +1115,7 @@ verb_install() {
         SKIP_SYSTEM=1 SKIP_PLUGINS=1 SKIP_EXTRAS=1
     fi
     note_shell
-    if (( ! SKIP_PACKAGES )); then verb_packages; fi
+    if (( ! SKIP_PACKAGES )); then SOFT=packages; verb_packages; SOFT=; fi
     if (( ! SHELL_ONLY )); then
         folders
         omz
@@ -1131,7 +1124,7 @@ verb_install() {
     save_install_mode
     if (( SHELL_ONLY )); then verb_report; fi
     if (( ! SKIP_SYSTEM )); then verb_system; fi
-    if (( ! SKIP_PLUGINS )); then verb_plugins; fi
+    if (( ! SKIP_PLUGINS )); then soft plugins verb_plugins; fi
     if (( ! SKIP_EXTRAS )); then extras; fi
     section done "$(elapsed)"
     restore_shell
@@ -1171,7 +1164,7 @@ verb_update() {
 # Removes every installed file that is unedited; edited files are listed and
 # left. Backups are kept.
 remove_tree() {
-    local tree=$1 target=$2 manifest=$3 shown=$4 rel dst
+    local tree=$1 target=$2 manifest=$3 shown=$4 rel dst removed=0
     section "$tree"
     read_manifest "$manifest"
     if (( ! ${#BEFORE[@]} )); then say 'nothing installed'; return 0; fi
@@ -1180,12 +1173,13 @@ remove_tree() {
         if [[ -f $dst && ! -L $dst ]] && [[ $(digest "$dst") == "${BEFORE[$rel]}" ]]; then
             act $SUDO rm -f "$dst"
             tidy "$target" "$(dirname "$rel")"
+            removed=$(( removed + 1 ))
         elif [[ -e $dst ]]; then
             say "left     $shown$rel — edited here"
         fi
     done
     act rm -f "$manifest"
-    say "removed ${#BEFORE[@]} files"
+    say "removed $removed files"
 }
 
 # Puts back what was moved aside, oldest backup first, wherever the path is
@@ -1363,10 +1357,12 @@ verb_cursors() {
     command -v hyprcursor-util >/dev/null \
         || refuse 'hyprcursor-util is not installed (package: hyprcursor)' || return
     local src=${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/cursor-src
-    act rm -rf "$src"
-    act mkdir -p "$src"
-    act git clone -q --depth=1 https://github.com/javigomezo/bibata-modern-classic-hyprcursor "$src" \
+    act rm -rf "$src.new"
+    act mkdir -p "${src%/*}"
+    act git clone -q --depth=1 https://github.com/javigomezo/bibata-modern-classic-hyprcursor "$src.new" \
         || refuse 'clone failed' || return
+    act rm -rf "$src"
+    act mv "$src.new" "$src"
     say "fetched Bibata's SVGs into the state directory"
     act python3 "$COMPOSITOR" cursor palette 24 --seed || refuse 'build failed' || return
     say 'built and set impasto-cursor'
@@ -1431,7 +1427,7 @@ verb_vscodium() {
     local status=0
     act python3 "$THEME_MANAGER" apply-vscodium || status=$?
     if (( status == 3 )); then
-        say 'left alone — switched off in Settings › Appearance › Applications'
+        say 'left alone — switched off in Settings › Appearance › Wallpaper'
         return 0
     fi
     (( status == 0 )) || refuse 'settings.json was not merged' || return
@@ -1451,7 +1447,7 @@ verb_vesktop() {
     local status=0
     act python3 "$THEME_MANAGER" apply-vesktop || status=$?
     if (( status == 3 )); then
-        say 'left alone — switched off in Settings › Appearance › Applications'
+        say 'left alone — switched off in Settings › Appearance › Wallpaper'
         return 0
     fi
     (( status == 0 )) || refuse 'the theme was not ticked' || return
@@ -1469,7 +1465,7 @@ verb_nautilus() {
     local status=0
     act python3 "$THEME_MANAGER" apply-nautilus || status=$?
     if (( status == 3 )); then
-        say 'left alone — switched off in Settings › Appearance › Applications'
+        say 'left alone — switched off in Settings › Appearance › Wallpaper'
         return 0
     fi
     (( status == 0 )) || refuse 'not every setting was applied' || return
@@ -1694,7 +1690,7 @@ verb_check() {
     cd "$REPO"
 
     section python
-    mapfile -t files < <(find home -name '*.py')
+    mapfile -t files < <(find home -name '*.py' -o -path home/.local/bin/impasto)
     python3 -c 'import ast, sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' \
         "${files[@]}"
     say 'syntax ok'
@@ -1716,7 +1712,7 @@ verb_check() {
     say 'syntax ok'
 
     section bash
-    bash -n setup
+    for f in setup system/usr/lib/impasto/*; do bash -n "$f"; done
     say 'syntax ok'
 
     # Plain JSON only (the one .jsonc file is fastfetch's). A typo in the
@@ -1738,9 +1734,8 @@ verb_check() {
 #
 # `./setup` with nothing after it, at a terminal, is this: the verbs, and for
 # install a screen of what it may leave out, which is the --skip flags with
-# somewhere to press them. A script, an unattended `--noconfirm` and the first
-# boot of the install medium never see it, and choosing here only composes the
-# same command line by hand.
+# somewhere to press them. A script and an unattended `--noconfirm` never see
+# it, and choosing here only composes the same command line by hand.
 
 CURSOR_HIDDEN=0
 DRAWN=0
@@ -1958,7 +1953,7 @@ interactive() {
     trap - INT EXIT
     case $verb in
         install)   verb_install ;;
-        update)    ARGS=(update); (( DRY )) && ARGS+=(--dry-run); verb_update ;;
+        update)    ARGS+=(update); verb_update ;;
         sync)      verb_sync ;;
         uninstall) ask 'remove every file setup installed?' || return 0; verb_uninstall ;;
         check)     verb_check ;;

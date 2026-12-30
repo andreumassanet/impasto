@@ -23,6 +23,7 @@ python                       # every backend in scripts/
 git                          # setup's own clones, ./setup cursors, lazy.nvim
 grim                         # the capture's photograph, and the lock screen's
 dbus                         # dbus-monitor, which hears logind about to sleep
+inotify-tools                # who has the camera open, and ./setup sync --watch
 wl-clipboard                 # copying, and the clipboard's history
 gtk3                         # gtk-launch, which the launcher opens applications with
 libnotify                    # notify-send, which the timer rings with
@@ -35,6 +36,7 @@ xdg-desktop-portal-gtk       # every Open dialog
 xdg-user-dirs                # the folders a capture lands in
 xdg-utils                    # xdg-open, which yazi hands the rest to
 qt6ct                        # the platform theme env.lua names
+qt6-imageformats             # .webp wallpapers and pictures, which Qt alone cannot read
 qt6-multimedia               # the camera panel's preview
 qt6-multimedia-ffmpeg        # its backend, which reads the virtual camera
 papirus-icon-theme           # what the impasto icon theme inherits
@@ -96,6 +98,7 @@ fastfetch                    # the greeting, on `fa`
 btop                         # themed by the palette push
 cava                         # the same, and the bar's visualiser
 yazi                         # the file manager in the terminal
+7zip                         # what yazi opens an archive with
 imv                          # what yazi and the photo widget hand a picture to
 mpv                          # what yazi hands a video or a song to
 ffmpeg                       # an animated wallpaper's still, for its palette
@@ -176,4 +179,3 @@ qemu-desktop                 # the qemu quickemu runs · quickemu is from the AU
 # ── DEVELOPMENT ─────────────────────────────────────────────────────────────
 
 lua                          # luac, for ./setup check
-inotify-tools                # ./setup sync --watch, which copies every save

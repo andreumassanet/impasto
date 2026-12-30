@@ -19,7 +19,7 @@ bibata-cursor-theme-bin      # the XCursor env.lua names, for clients with no hy
 
 # ── ICONS ───────────────────────────────────────────────────────────────────
 
-whitesur-icon-theme          # the shell's application icons
+colloid-icon-theme-git       # the shell's application icons
 
 
 # ── WALLPAPER ───────────────────────────────────────────────────────────────
