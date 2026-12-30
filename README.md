@@ -1,139 +1,110 @@
 <p align="center">
-  <img src=".github/assets/banner.jpg" alt="impasto — the island, become the mark, over a painting of Mount Fuji" width="100%">
+  <img src=".github/assets/cover.webp" alt="The word impasto, large and white, over a painting of a tree beside a pond at dusk, with the bar along the top edge" width="100%">
 </p>
 
 <p align="center">
-  <b>A Hyprland shell whose colours come from a painting.</b><br>
-  One black island that changes shape, a desk of widgets under the windows,<br>
-  and every program around it repainted by whatever wallpaper is up.
+  <a href="https://trendshift.io/repositories/233611"><img src=".github/assets/cards/day.svg" alt="#1 QML repository of the day on Trendshift"></a>
+  <a href="https://trendshift.io/repositories/233611"><img src=".github/assets/cards/week.svg" alt="#4 QML repository of the week on Trendshift"></a>
+  <a href="https://github.com/andreumassanet/impasto/stargazers"><img src=".github/assets/cards/star.svg" alt="Star it on GitHub"></a>
+  <a href="https://github.com/andreumassanet/impasto/releases/latest"><img src=".github/assets/cards/releases.svg" alt="Releases"></a>
+  <a href="https://andreumassanet.github.io/impasto-docs/"><img src=".github/assets/cards/docs.svg" alt="Documentation"></a>
+</p>
+
+<h3 align="center">Pick a wallpaper. The whole desktop repaints itself.</h3>
+
+<p align="center">
+  A shell for Hyprland on Arch Linux, written in Quickshell.
 </p>
 
 <p align="center">
-  <a href="https://github.com/andreumassanet/impasto/actions/workflows/check.yml"><img src="https://github.com/andreumassanet/impasto/actions/workflows/check.yml/badge.svg" alt="check"></a>
-  <img src="https://img.shields.io/badge/Arch_Linux-1793d1?style=flat-square&logo=archlinux&logoColor=white" alt="Arch Linux">
-  <img src="https://img.shields.io/badge/Hyprland-Lua_config-58e1ff?style=flat-square&logo=hyprland&logoColor=white" alt="Hyprland">
-  <img src="https://img.shields.io/badge/Quickshell-0.3-000000?style=flat-square" alt="Quickshell">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-2e509e?style=flat-square" alt="GPL-3.0"></a>
+  <img src=".github/assets/repaint.webp" alt="The wallpaper changing four times, and the bar, the widgets, the terminal and the system monitor repainting with each one" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/233611"><img src="https://trendshift.io/api/badge/trendshift/repositories/233611/daily?language=QML" alt="#1 QML repository of the day on Trendshift" width="250" height="55"></a>
-  <a href="https://trendshift.io/repositories/233611"><img src="https://trendshift.io/api/badge/trendshift/repositories/233611/weekly?language=QML" alt="#4 QML repository of the week on Trendshift" width="250" height="55"></a>
+  The bar, the widgets, the terminal, the editors, the browser, the chat and the folders.<br>
+  Thirty-four paintings come with it, and any picture of yours works too.<br>
+  <b>The pictures below use sixteen of them, and nobody picked the colours.</b>
+</p>
+
+<br>
+
+<h3 align="center">One island, every shape</h3>
+
+<p align="center">
+  The black capsule that tells the time is also the launcher, the control centre,<br>
+  the calendar and everything else. It grows into what you ask for and goes back.
 </p>
 
 <p align="center">
-  <a href="https://andreumassanet.github.io/impasto-docs/"><b>Documentation</b></a> ·
-  <a href="#the-island">The island</a> ·
-  <a href="#the-bar">The bar</a> ·
-  <a href="#the-desktop">The desktop</a> ·
-  <a href="#liquid-glass">Liquid glass</a> ·
-  <a href="#installation">Installation</a> ·
-  <a href="#keys">Keys</a>
+  <img src=".github/assets/island.webp" alt="Three upright pictures of the island open: the launcher in orange over a red savanna, the control centre in teal over a bay at night, and the calendar over a tree full of oranges" width="100%">
+</p>
+
+<br>
+
+<h3 align="center">A bar in four cuts</h3>
+
+<p align="center">
+  Grouped, spread, all in one, or a bezel along the top. Drag the pieces where you want them.
 </p>
 
 <p align="center">
-  <img src=".github/assets/hero.jpg" alt="The desk: the island with a track playing, widgets down the right, a note deck on the left edge, a terminal with the lava lamp greeting, and the dock" width="100%">
+  <img src=".github/assets/bar.webp" alt="Four strips of the top of the screen, each with the bar in one of its styles: grouped round a notch, spread to the edges, in a single capsule, and as a bezel" width="100%">
 </p>
 
-The name is the technique the wallpapers are painted in: paint laid on thick
-enough to keep the mark of the brush. It is a shell first and a dotfiles
-repository second — `home/.config/quickshell` is most of the code, and the rest
-of `home/` is the desk around it: the terminal, the prompt, two editors, two
-file managers, a browser, a chat client, the login screen. **Change the
-wallpaper and all of it follows.**
+<br>
 
-## The island
+<h3 align="center">Widgets on the paint</h3>
 
 <p align="center">
-  <img src=".github/assets/island.gif" alt="The island at rest, opening a glance under the pointer, becoming the control centre, then the launcher doing a sum and listing the shell's places, then a notification arriving" width="100%">
+  Right-click the wallpaper and put anything on it. Click a widget to change it from the inside.
 </p>
-
-**The island is one object that changes shape.** A black capsule in the middle
-of the bar rests on the time and turns into everything else: the glance under
-the pointer, the control centre, the launcher, the overview, a notification, a
-game — each the size of what is in it, with no title and no close button. What
-is running sits either side of the time — a countdown, the track, or whatever
-is using the microphone, the camera or the screen — and every module on the bar
-opens into the island rather than into a popup of its own. A notification
-arrives there with its buttons, and stays in the control centre's list.
 
 <p align="center">
-  <img src=".github/assets/island-details.jpg" alt="Module details in the island: the player, the battery, Claude Code's usage, the processor and memory, the volume, the Wi-Fi list, the weather, the pet, the month with task dots, the tasks, a countdown and the GitHub wall" width="100%">
+  <img src=".github/assets/widgets.webp" alt="A desk full of widgets: a clock with digits and one with hands, the weather, a record playing, the pets, the month, the processor, the battery, the GitHub wall, tasks, notes, markets, screen time, an hourglass and the lyrics" width="100%">
 </p>
 
-## The bar
+<br>
+
+<h3 align="center">Or make it glass</h3>
 
 <p align="center">
-  <img src=".github/assets/bar-styles.jpg" alt="The same bar in its three styles: grouped round the island, spread to the two edges, and everything inside one capsule" width="100%">
+  Tinted or liquid, chosen apart for the island, the widgets, the dock and the terminal.
 </p>
-
-**Four styles, one layout.** Pieces are dragged out of a catalogue onto a
-picture of the bar, then drawn grouped round the island, spread to the edges,
-all inside one capsule, or on a bezel across the top edge that the island
-drops out of. The screen's corners can be rounded to match. A module tells you something and opens its detail; a
-button opens something — any panel the control centre does, the capture
-surface, or Settings. Each shows its symbol or its ring, with its figure
-always, never or under the pointer — two settings for the whole bar, and any
-piece can have a look of its own. The sides sit in capsules or straight on the
-wallpaper, the workspace strip is dots, bars, rings or numbers written out, and
-a tray holds the icons applications put there.
-
-**On more than one screen, every screen gets the whole bar**, and the island is
-live on the one you are typing on. Each screen keeps widgets and notes of its
-own and the dock is on all of them, a workspace number brings that workspace to
-the screen you are on, and the brightness keys dim that screen — an external
-monitor over DDC/CI.
-
-## The desktop
 
 <p align="center">
-  <img src=".github/assets/repaint.gif" alt="The wallpaper changing three times, and the bar, the widgets, the terminal and the system monitor repainting with each one" width="100%">
+  <img src=".github/assets/glass.webp" alt="The control centre twice over a painting of koi: in tinted glass, and in clear liquid glass" width="100%">
 </p>
 
-**The palette comes out of the painting.** Pick a wallpaper and its colours
-reach everything at once: the island and the widgets, the terminal, neovim,
-VSCodium, the GTK and Qt windows, Nautilus down to its folders, Vesktop, Zen
-and Spotify. Thirty-three paintings come with it, and a video can be the wallpaper
-too.
+<br>
 
-**Any module can live on the wallpaper**, on a grid, in four shapes, drawn in
-one of three themes: *Modern*, *Analogue* or *Sticker*. Right-click the
-wallpaper to arrange it.
-
-## Liquid glass
+<h3 align="center">And there is a lot more in there</h3>
 
 <p align="center">
-  <img src=".github/assets/liquid-glass.jpg" alt="The control centre three times over a painting of a rocket launch: solid black, tinted glass over the blur, and clear liquid glass lit from one side" width="100%">
+  Notes, a task board, twelve games, screen time, the weather, the markets and five pets to look after.<br>
+  Your packages, servers, virtual machines and camera effects too, and none of them is a window.
 </p>
-
-**Every layer picks its material**: the island and the bar, the dock, the
-widgets and the terminal, each classic, glass or liquid. The windows can bend
-the painting at their edges too.
-
-## Everything else, in the island
 
 <p align="center">
-  <img src=".github/assets/panels.jpg" alt="Six panels of the island: notes in handwriting on pastel paper, Tetris, the task board with three lanes, a day of screen time by app, the virtual machine catalogue, and the local servers listening with their ports" width="100%">
+  <img src=".github/assets/menus.webp" alt="Eight menus of the island, each over its own painting: the wall of notes, a note open, the twelve games, the task board, the screen time, the weather, the markets and the five pets" width="100%">
 </p>
 
-**Every tool is a panel of the island**, not a window: notes, tasks, eleven
-games, screen time, virtual machines, the servers you have running, your
-packages and effects for the webcam in any call. A pet lives on the bar, and
-<kbd>SUPER</kbd> <kbd>H</kbd> lists the key for each.
+<br>
 
-## Lock and login
+<h3 align="center">It knows your face</h3>
 
 <p align="center">
-  <img src=".github/assets/lock.gif" alt="The lock screen over the blurred cover of the track playing, the lyrics moving line by line beside the cover, then a touch: a ring turns round the padlock, closes green, and the blur lifts off the desk" width="100%">
+  With an infrared camera, touch a key and look up. The password always works too.
 </p>
 
-**The lock shows what is playing**: the cover blurred behind it and the
-lyrics in time. **With an infrared camera it opens for your face.** The login
-screen and the boot splash are the same design, before there is a session.
+<p align="center">
+  <img src=".github/assets/lock.webp" alt="The desk locking, a ring turning round the padlock while the camera looks, closing in green, and the desk coming back" width="100%">
+</p>
 
-## Installation
+<br>
 
-Arch Linux and Hyprland 0.56 or newer, from a terminal or a console:
+<h3 align="center">Installation</h3>
+
+On Arch Linux, with Hyprland 0.56 or newer:
 
 ```bash
 git clone https://github.com/andreumassanet/impasto.git ~/impasto
@@ -141,151 +112,68 @@ cd ~/impasto
 ./setup install
 ```
 
-It installs what is missing, copies `home/` and `system/` into place, and sets
-up the login screen, the plugins and the programs around the shell. Run
-`./setup` alone to pick from a menu instead.
-
-<details>
-<summary><b>Flags</b></summary>
-<br>
-
-| Flag | |
-|---|---|
-| `--skip-packages` | install nothing; copy and build only |
-| `--skip-system` | leave `/` alone — no login screen, no printing, and no password for it |
-| `--skip-plugins` | no shake to find, no glass |
-| `--skip-extras` | leave Nautilus, VSCodium, Vesktop, Spotify, GTK, face unlock, the camera and the boot splash alone |
-| `--shell-only` | only the shell and Hyprland: `~/.config/quickshell`, `~/.config/hypr` (never its `custom/` folder), the shell's data, the wallpapers and the `impasto` command. The packages are the full list, and `--skip-packages` installs none. No `/`, no plugins, no extras, no other program's config, and the palette is written to none of the other programs until you choose some in Settings › Appearance. Remembered, so `update` and `sync` keep to it, and `./setup report` says what it left out |
-| `--full` | everything again, and forget `--shell-only` |
-| `--aur-helper yay\|paru` | which helper builds the AUR half — built from the AUR if you have neither |
-| `--noconfirm` | take the default at every question |
-| `-n`, `--dry-run` | say what would happen, and do none of it |
-
-</details>
+It installs what is missing, copies the configuration into place, and sets up
+the login screen, the plugins and the programs around the shell. Your own files
+are safe: whatever was in the way is moved to a backup, and a file you have
+edited is never written over.
 
 ```bash
-./setup update       # git pull, then install again — the same flags
-./setup uninstall    # remove what it installed, and put back what it moved aside
-./setup help         # every verb and flag
+./setup update                  # bring it up to date
+./setup uninstall               # remove it, and put back what it moved aside
+./setup install --shell-only    # only the shell and Hyprland, no other program's configuration
+./setup help                    # everything else it does
 ```
 
-Nothing is linked: `setup` copies, keeps a backup of anything in the way, and
-never overwrites a file you edited.
+The [install page](https://andreumassanet.github.io/impasto-docs/start/install/) has every flag, and
+[Files](https://andreumassanet.github.io/impasto-docs/reference/files/) says where your own changes go so that an update
+keeps them. Something not working? [Open an issue](https://github.com/andreumassanet/impasto/issues).
 
-<details>
-<summary><b>Your own Hyprland changes</b></summary>
 <br>
 
-A file in `~/.config/hypr/custom/` named like a module in
-`~/.config/hypr/modules/` is loaded right after it, so it can change what the
-module set, and `setup update` never touches it. A file that is not there is
-skipped.
+<h3 align="center">Keys</h3>
 
-```lua
--- ~/.config/hypr/custom/keybinds.lua
-hl.bind("SUPER + D", hl.dsp.exec_cmd("drawio"), { description = "App: draw.io" })
-```
+Nearly everything is one key away with `Super`. The rest follow a pattern:
+`Shift` is the stronger form of the same key, `Alt` sends the window there
+instead of you, and `Ctrl` is for the shell and the screens. These are the ones
+to start with. `Super` `H` shows all the others, and Settings changes any of them.
 
-The modules are `monitors`, `autostart`, `env`, `look`, `animations`,
-`input`, `keybinds` and `windowrules`. To change an existing key, use
-Settings → Keys instead.
+<div align="center">
 
-</details>
+<table>
+<tr><td><code>Super</code> <code>Space</code></td><td>the launcher</td><td><code>Super</code> <code>Return</code></td><td>a terminal</td></tr>
+<tr><td><code>Super</code> <code>A</code></td><td>the control centre</td><td><code>Super</code> <code>Q</code></td><td>close the window</td></tr>
+<tr><td><code>Super</code> <code>Tab</code></td><td>every workspace</td><td><code>Super</code> <code>Shift</code> <code>S</code></td><td>a screenshot</td></tr>
+<tr><td><code>Super</code> <code>T</code></td><td>the wallpaper and its colours</td><td><code>Super</code> <code>V</code></td><td>the clipboard</td></tr>
+<tr><td><code>Super</code> <code>S</code></td><td>notes</td><td><code>Super</code> <code>X</code></td><td>lock, sleep or leave</td></tr>
+<tr><td><code>Super</code> <code>,</code></td><td>Settings</td><td><code>Super</code> <code>H</code></td><td>all the others</td></tr>
+</table>
 
-<details>
-<summary><b>Components</b></summary>
+</div>
+
 <br>
 
-| | | |
-|---|---|---|
-| 🪟 | Compositor | [Hyprland](https://hypr.land) |
-| 🖱️ | Shake to find | [hypr-dynamic-cursors](https://github.com/VirtCode/hypr-dynamic-cursors) |
-| 🫧 | Glass on the windows | [hyprglass](https://github.com/hyprnux/hyprglass) |
-| 🐚 | Desktop shell | [Quickshell](https://quickshell.org) |
-| 🖼️ | Wallpaper daemon | [awww](https://github.com/LGFae/swww) |
-| 🖥️ | Terminal | [kitty](https://sw.kovidgoyal.net/kitty/) |
-| ⌨️ | Interactive shell | [zsh](https://www.zsh.org) · [oh-my-zsh](https://ohmyz.sh) |
-| ❯ | Prompt | [starship](https://starship.rs) |
-| 🎨 | Greeting | [fastfetch](https://github.com/fastfetch-cli/fastfetch) |
-| 📊 | System monitor | [btop](https://github.com/aristocratos/btop) |
-| 🎵 | Audio visualiser | [cava](https://github.com/karlstav/cava) |
-| 📁 | File manager | [yazi](https://yazi-rs.github.io) |
-| 🗂️ | File manager in a window | [Nautilus](https://apps.gnome.org/Nautilus/) |
-| ✏️ | Editor | [neovim](https://neovim.io) |
-| 📝 | Editor in a window | [VSCodium](https://vscodium.com) |
-| 🖼️ | Image viewer | [imv](https://sr.ht/~exec64/imv/) |
-| 🪄 | Annotator | [satty](https://github.com/gabm/Satty) |
-| 💬 | Chat | [Vesktop](https://github.com/Vencord/Vesktop) |
-| 🎧 | Player | [Spotify](https://www.spotify.com) · [spicetify](https://spicetify.app) |
-| 🌐 | Browser | [Zen](https://zen-browser.app) |
-| 🔆 | Monitor brightness | [ddcutil](https://www.ddcutil.com) |
-| 🖨️ | Printing | [CUPS](https://openprinting.github.io/cups/) · [Avahi](https://avahi.org) |
-| 🔑 | Login screen | [SDDM](https://github.com/sddm/sddm) |
-| 🎨 | Boot splash | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth) |
-| 👤 | Face unlock | [howdy-next](https://codeberg.org/nathawat/howdy-next) |
-| 📷 | Camera effects | [MediaPipe](https://ai.google.dev/edge/mediapipe) · [v4l2loopback](https://github.com/umlaeute/v4l2loopback) |
+<h3 align="center">Credits</h3>
 
-</details>
-
-## Keys
-
-Every key belongs to a profile: Settings → Keys changes any of them, the
-compositor's included, and switching profile switches them all. A few worth
-knowing first:
-
-- <kbd>SUPER</kbd> <kbd>Return</kbd> a terminal, <kbd>SUPER</kbd> <kbd>Space</kbd>
-  the launcher, <kbd>SUPER</kbd> <kbd>Q</kbd> closes the window
-- <kbd>SUPER</kbd> <kbd>1</kbd>…<kbd>0</kbd> a workspace, on the screen you are
-  on, <kbd>SUPER</kbd> <kbd>TAB</kbd> all of them at once
-- <kbd>SUPER</kbd> <kbd>CTRL</kbd> <kbd>←</kbd> <kbd>→</kbd> the other screen
-- <kbd>SUPER</kbd> <kbd>X</kbd> the session menu, <kbd>SUPER</kbd> <kbd>L</kbd>
-  locks
-- <kbd>SUPER</kbd> <kbd>H</kbd> every other key, on the island
-
-Each modifier adds one meaning, so a key you have not learnt can be guessed
-from one you have:
-
-| Modifier | Means | For example |
-|---|---|---|
-| <kbd>SUPER</kbd> | open, go to, or act on the focused window | <kbd>T</kbd> appearance, <kbd>F</kbd> full screen, <kbd>1</kbd> workspace 1 |
-| <kbd>SHIFT</kbd> | the stronger or second form of the same key | <kbd>Q</kbd> closes, <kbd>SHIFT</kbd> <kbd>Q</kbd> kills; <kbd>SHIFT</kbd> <kbd>F</kbd> maximises; <kbd>SHIFT</kbd> <kbd>Space</kbd> floats |
-| <kbd>ALT</kbd> | the window goes there instead of you | <kbd>ALT</kbd> <kbd>1</kbd> sends it to workspace 1, <kbd>ALT</kbd> <kbd>←</kbd> <kbd>→</kbd> to the next screen |
-| <kbd>CTRL</kbd> | the shell and the screens rather than a window | <kbd>CTRL</kbd> <kbd>B</kbd> the bar, <kbd>CTRL</kbd> <kbd>R</kbd> restarts the shell, <kbd>CTRL</kbd> <kbd>←</kbd> <kbd>→</kbd> focuses a screen |
-
-They combine: <kbd>SUPER</kbd> <kbd>ALT</kbd> <kbd>SHIFT</kbd> <kbd>←</kbd>
-<kbd>→</kbd> takes the whole workspace to the next screen. <kbd>ALT</kbd>
-<kbd>Tab</kbd> and the media keys keep the meaning they have everywhere else.
-
-## Credits
-
-These are worth your time whether or not you use this repository. No code was
-copied from any of them; what carried over from the shells are ideas — one file
-per island state, one transient signal for every ephemeral event, and input
-debounced to one frame.
-
-- [pocket-dots](https://github.com/diegoMalagrida/pocket-dots) — a notch on
-  the top edge that every panel unfolds out of, coloured by the wallpaper
-- [saneAspect](https://www.youtube.com/@saneAspect) — the Hyprland setups on
-  YouTube that started all this
-- [Tide-island](https://github.com/enhaoswen/Tide-island) — the closest thing to
-  a complete dynamic island for Hyprland
-- [ChillPill-Shell](https://github.com/LUCKYS1NGHH/ChillPill-Shell) — a dynamic
-  pill bar built to stay light without a dedicated GPU
-- [k4](https://github.com/k4ditano/k4) — a dynamic island bar with a documented
-  plugin API
+The ideas of [Tide-island](https://github.com/enhaoswen/Tide-island),
+[ChillPill-Shell](https://github.com/LUCKYS1NGHH/ChillPill-Shell),
+[k4](https://github.com/k4ditano/k4) and
+[pocket-dots](https://github.com/diegoMalagrida/pocket-dots) taught this one a
+lot, and [saneAspect](https://www.youtube.com/@saneAspect) started it. No code
+was copied from any of them.
 
 Built on [Quickshell](https://quickshell.org) and [Hyprland](https://hypr.land).
-The pointer is [Bibata](https://github.com/ful1e5/Bibata_Cursor), repainted;
-the folders are [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme),
-re-pointed; the type is [Inter](https://rsms.me/inter/) and
-[JetBrains Mono](https://www.jetbrains.com/lp/mono/). Six of the nine palettes
-are other people's work, carried as they are:
-[Catppuccin](https://catppuccin.com) Mocha and Latte,
+The pointer is [Bibata](https://github.com/ful1e5/Bibata_Cursor) and the folders
+are [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), both
+recoloured. The app icons are
+[Colloid](https://github.com/vinceliuice/Colloid-icon-theme), and the type is
+[Inter](https://rsms.me/inter/) and
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/).
+[Catppuccin](https://catppuccin.com),
 [Tokyo Night](https://github.com/folke/tokyonight.nvim),
 [Gruvbox](https://github.com/morhetz/gruvbox), [Nord](https://www.nordtheme.com)
-and [Rosé Pine](https://rosepinetheme.com).
+and [Rosé Pine](https://rosepinetheme.com) are there as their authors made them.
 
-## Star history
+<br>
 
 <a href="https://star-history.com/#andreumassanet/impasto&Date">
   <picture>
@@ -294,11 +182,4 @@ and [Rosé Pine](https://rosepinetheme.com).
   </picture>
 </a>
 
-## License
-
-Copyright © 2026 Andreu Massanet — released under the [GNU GPL-3.0](LICENSE).
-
-You may use, study, change and share any of it. If you build on it and pass the
-result on, it stays under the GPL and its source stays available. Keep the
-header at the top of each file, which carries this repository's address, and a
-line of credit back here is the kind thing to do.
+<p align="center"><sub><a href="LICENSE">GPL-3.0</a> © 2026 Andreu Massanet</sub></p>
