@@ -11,6 +11,40 @@
 # at every prompt.
 
 
+# ── GREETING ────────────────────────────────────────────────────────────────
+
+# · fastfetch with the greeting scene chosen in the settings. fastfetch's
+#   config points at the chosen scene; "random" is resolved here. `fa koi`
+#   forces a scene.
+function fa() {
+    local dir="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell" choice=""
+    if [[ -n "$1" && "$1" != -* ]]; then
+        if [[ ! -f "$dir/greeting-$1.gif" ]]; then
+            print -u2 "fa: no scene called $1 — lava, critters, koi, invaders"
+            return 1
+        fi
+        fastfetch --logo "$dir/greeting-$1.gif"
+        return
+    fi
+    [[ -r "$dir/greeting" ]] && choice="$(<"$dir/greeting")"
+    local scenes=("$dir"/greeting-*.gif(N))
+    if [[ "$choice" == random ]] && (( $#scenes )); then
+        fastfetch --logo "${scenes[RANDOM % $#scenes + 1]}" "$@"
+    else
+        fastfetch "$@"
+    fi
+}
+
+# · `fa` as a terminal opens, when Settings → Appearance → Terminal says so.
+#   First, so it does not wait for the rest of this file. Only in the shell
+#   kitty started: not one nested in it, nor a `zsh -c`
+if [[ -o interactive && -n $KITTY_PID && $PPID == $KITTY_PID && -z $ZSH_EXECUTION_STRING
+    && -e "${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/greeting-on-open" ]] \
+    && (( $+commands[fastfetch] )); then
+    fa
+fi
+
+
 # ── OH MY ZSH ───────────────────────────────────────────────────────────────
 
 export ZSH="$HOME/.oh-my-zsh"
@@ -104,28 +138,6 @@ function y() {
 
 alias cls="clear"
 
-# · fastfetch with the greeting scene chosen in the settings. fastfetch's
-#   config points at the chosen scene; "random" is resolved here. `fa koi`
-#   forces a scene.
-function fa() {
-    local dir="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell" choice=""
-    if [[ -n "$1" && "$1" != -* ]]; then
-        if [[ ! -f "$dir/greeting-$1.gif" ]]; then
-            print -u2 "fa: no scene called $1 — lava, critters, koi, invaders"
-            return 1
-        fi
-        fastfetch --logo "$dir/greeting-$1.gif"
-        return
-    fi
-    [[ -r "$dir/greeting" ]] && choice="$(<"$dir/greeting")"
-    local scenes=("$dir"/greeting-*.gif(N))
-    if [[ "$choice" == random ]] && (( $#scenes )); then
-        fastfetch --logo "${scenes[RANDOM % $#scenes + 1]}" "$@"
-    else
-        fastfetch "$@"
-    fi
-}
-
 # · The terminal toys below draw in ANSI colours, so they follow the kitty
 #   palette with nothing generated. Cyan (6/14) carries the accent.
 
@@ -154,5 +166,6 @@ lava() {
 
 # ── LOCAL ───────────────────────────────────────────────────────────────────
 
-# · machine-specific settings, outside the repository
-[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+# · machine-specific settings, outside the repository. An `if` and not `&&`,
+#   which without the file leaves a failed status for the first prompt
+if [[ -r ~/.zshrc.local ]]; then source ~/.zshrc.local; fi
