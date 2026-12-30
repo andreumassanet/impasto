@@ -36,12 +36,11 @@ import sys
 #
 # `hl.monitor` rejects unknown fields by name; each field below was checked
 # against Hyprland 0.56.2. The patterns guard what reaches `hyprctl eval`: a
-# quoted value is safe as long as it has no quote, backslash or newline, and
-# every pattern is narrower than that.
+# quoted value is safe as long as it has no quote, backslash or newline.
 
-# A port name, or an EDID description to match with `desc:`, which can carry
-# spaces, dots and brackets: "Samsung Electric Company LC27G5xT HK2W200792".
-OUTPUT = re.compile(r"(desc:)?[A-Za-z0-9 ._,:+()\[\]/#-]{1,256}")
+# A port name, or an EDID description to match with `desc:`, which is whatever
+# the maker wrote: "Bang & Olufsen", "Micro-Star Int'l Co., Ltd.".
+OUTPUT = re.compile(r'[^"\\\x00-\x1f\x7f]{1,256}')
 
 # A resolution, or one of the four words Hyprland resolves for itself.
 MODE = re.compile(r"\d{1,5}x\d{1,5}(@\d{1,4}(\.\d{1,3})?)?|preferred|highres|highrr|maxwidth")

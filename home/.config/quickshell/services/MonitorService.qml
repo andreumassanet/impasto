@@ -95,14 +95,20 @@ Singleton {
     // ── MIRRORING ───────────────────────────────────────────────────────────
     //
     // Stored per arrangement, not per monitor, and only as intent: the output
-    // to mirror is resolved from the primary when the rule is built.
+    // to mirror is resolved when the rule is built. With no primary chosen it
+    // is the laptop's own panel, whatever order the screens came up in.
     readonly property bool mirroring: root.arrangement?.mirror === true
+
+    readonly property string mirrorSource: root.primaryName !== "" ? root.primaryName
+        : root.internal && !root.internal.disabled ? root.internal.name
+        : root.effectivePrimaryName
 
 
     // ── PRIMARY SCREEN ──────────────────────────────────────────────────────
     //
-    // The shell's notion, not Hyprland's: the screen that carries the island,
-    // the widgets and the note deck. Stored by description, matched to a
+    // The shell's notion, not Hyprland's: what mirroring copies, where windows
+    // return, and where the island is before any screen has the focus. Stored
+    // by description, matched to a
     // `ShellScreen` by connector name. Falls back to the first screen, which
     // also covers a primary that was just disabled, since disabled outputs
     // drop out of `Quickshell.screens`.
@@ -124,12 +130,6 @@ Singleton {
     // For rules: unlike `primaryName`, set even when no primary was chosen.
     readonly property string effectivePrimaryName: root.primaryScreen?.name ?? ""
 
-    // By name: a `ShellScreen` is recreated across a hotplug.
-    function isPrimary(screen: var): bool {
-        const chosen = root.primaryScreen
-        return !!screen && !!chosen && screen.name === chosen.name
-    }
-
 
     // ── STORE ───────────────────────────────────────────────────────────────
     //
@@ -141,17 +141,19 @@ Singleton {
         return (root.arrangement?.monitors ?? ({}))[description] ?? null
     }
 
-    // The stored rule plus mirroring. A mirrored screen gets no position,
-    // which Hyprland would ignore, so `differs` never compares one.
+    // The stored rule plus mirroring, which is the arrangement's and so holds
+    // for a screen with no rule of its own: one just plugged in has none. A
+    // mirrored screen gets no position, which Hyprland would ignore, so
+    // `differs` never compares one.
     function effectiveRule(description: string): var {
         const kept = root.ruleFor(description)
-        if (!kept)
+        if (!kept && root.arrangement?.mirror === undefined)
             return null
-        const rule = Object.assign({}, kept)
+        const rule = Object.assign({}, kept ?? ({}))
         const found = root.monitorFor(description)
-        const primary = root.effectivePrimaryName
-        if (root.mirroring && primary && found && found.name !== primary) {
-            rule.mirror = primary
+        const source = root.mirrorSource
+        if (root.mirroring && source && found && found.name !== source) {
+            rule.mirror = source
             delete rule.position
         } else {
             rule.mirror = "none"
@@ -239,9 +241,8 @@ Singleton {
     function applyProfile(): void {
         if (!root.loaded || root.settling.running)
             return
-        const screens = root.arrangement?.monitors ?? ({})
         const rules = []
-        for (const description in screens) {
+        for (const { description } of root.monitors) {
             const rule = root.effectiveRule(description)
             if (!rule || !root.differs(description, rule))
                 continue
@@ -318,7 +319,7 @@ Singleton {
         const screensChanged = root.screensChanged
         root.screensChanged = false
 
-        // Back to the primary, where the bar and the widgets are.
+        // Back to the primary.
         const home = root.effectivePrimaryName !== ""
             ? root.effectivePrimaryName : lit[0].name
         const names = lit.map(monitor => monitor.name)
