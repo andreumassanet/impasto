@@ -272,12 +272,9 @@ Card {
                     size: 72
                 }
 
-                Text {
+                Wordmark {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "impasto"
-                    font.family: Theme.fontSignature
-                    font.pixelSize: 20
-                    color: Theme.text
+                    size: Theme.fontSizeLarge
                 }
             }
 

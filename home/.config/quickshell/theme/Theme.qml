@@ -661,7 +661,11 @@ QtObject {
     readonly property string fontDisplay: root.fontFamily === "Inter"
         ? root.fontOf("Inter Display, Inter") : root.fontFamily
 
-    // Script face for the shell's own name, shipped with it.
+    // The shell's own name, which keeps its face whatever family is chosen.
+    readonly property string fontWordmark:
+        root.fontOf(`Inter Display, Inter, ${root.fontFamily}`)
+
+    // Handwriting, shipped with the shell: photo captions and notes.
     readonly property string fontSignature:
         root.fontOf(`Grape Nuts, Georgia, ${root.fontFamily}`)
 

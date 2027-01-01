@@ -428,13 +428,7 @@ Item {
                 size: 34
             }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "impasto"
-                font.family: Theme.fontSignature
-                font.pixelSize: Theme.fontSizeFigure
-                color: Theme.text
-            }
+            Wordmark { anchors.verticalCenter: parent.verticalCenter }
         }
 
         TextEntry {

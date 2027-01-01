@@ -247,13 +247,10 @@ SettingsSection {
                     size: 76
                 }
 
-                Text {
+                Wordmark {
                     anchors.horizontalCenter: parent.horizontalCenter
                     topPadding: 6
-                    text: "impasto"
-                    font.family: Theme.fontSignature
-                    font.pixelSize: Theme.fontSizeFigure
-                    color: Theme.text
+                    bottomPadding: 4
                 }
 
                 Text {
