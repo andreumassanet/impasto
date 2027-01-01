@@ -39,6 +39,14 @@ Singleton {
     readonly property bool available: SettingsService.lyrics && root.readFor === root.track
         && (root.lines.length > 0 || root.instrumental)
 
+    // Whether what plays is a song and not any other video or stream, which a
+    // browser does not say: it names an album, or its lyrics are known.
+    readonly property bool song: MediaService.available && (MediaService.album !== ""
+        || (root.available && (root.synced || root.instrumental)))
+    // Nothing tells yet, and the lyrics could.
+    readonly property bool unsure: MediaService.available && MediaService.album === ""
+        && SettingsService.lyrics && root.readFor !== root.track
+
     // The line being sung: the last one already started, -1 before the first.
     property int current: -1
     // Only timed lyrics have a line being sung.
