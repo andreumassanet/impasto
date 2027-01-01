@@ -48,7 +48,7 @@ Item {
     // Qt keeps a compiled shader by its address, so a changed one needs an
     // address it has not seen: raise `revision` with every change to
     // ground.frag.
-    readonly property int revision: 2
+    readonly property int revision: 5
 
     // ── PICTURES ────────────────────────────────────────────────────────────
     //

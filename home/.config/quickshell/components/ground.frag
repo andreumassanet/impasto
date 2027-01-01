@@ -10,7 +10,7 @@
 // Compiled to ground.frag.qsb, which is what Qt loads:
 //   /usr/lib/qt6/bin/qsb --qt6 -o ground.frag.qsb ground.frag
 // and then `revision` in LiveGround.qml goes up by one, or a running shell
-// keeps drawing the old one. The login screen has a copy of the .qsb.
+// keeps drawing the old one.
 //
 // `open` takes every style to the picture as it was painted.
 
@@ -77,13 +77,15 @@ vec3 paint(vec2 u, vec2 px, float asp) {
     return c * mix(1., .55, smoothstep(0., .6, texture(wide, u).a) * k) * mix(1., .82, k);
 }
 
-// The picture behind a pane of reeded glass.
+// The picture behind a pane of reeded glass. One reed stands in the middle and
+// everything is the same to both sides of it: an odd number of reeds, each
+// shaded alike at its two edges, and a picture that breathes from the centre.
 vec3 reeded(vec2 u, vec2 px, float asp) {
-    float n = mix(26., 18., awake), sh = 1. - open, sway = .25 * sin(time * .12);
-    float x = u.x * n + sway, f = fract(x) - .5;
-    vec2 q = vec2((floor(x) + .5 - sway + f * abs(f) * 10.4) / n, u.y + .012 * sin(time * .25 + floor(x) * .7));
+    float n = mix(27., 19., awake), sh = 1. - open;
+    float x = (u.x - .5) * n + .5, f = fract(x) - .5;
+    vec2 q = vec2(.5 + (floor(x) + f * abs(f) * 10.4) / n, u.y + .012 * sin(time * .25 + abs(floor(x)) * .7));
     q = mix(u, (q - .5) * .9 + .5, sh);
-    q.x += .03 * sh * sin(time * .17 + q.y * 3.);
+    q.x += .07 * (q.x - .5) * sh * sin(time * .17 + q.y * 3.);
     vec3 c = vec3(0);
     vec2 o = vec2(.0035 * f * sh, 0);
     for (int i = 0; i < 10; i++) {
@@ -94,8 +96,8 @@ vec3 reeded(vec2 u, vec2 px, float asp) {
     c /= 10.;
     c = mix(vec3(lum(c)), c, 1. + .25 * sh);
     float edge = smoothstep(.36, .5, abs(f));
-    c *= .88 - .42 * edge * step(0., f) - .12 * edge;
-    c += .20 * smoothstep(.42, .5, -f) * (.3 + c) + .05 * pow(max(1. - abs(f + .18) * 2., 0.), 6.);
+    c *= .90 - .32 * edge;
+    c += .12 * smoothstep(.24, .36, abs(f)) * (1. - edge) * (.3 + c) + .04 * pow(1. - abs(f) * 2., 6.);
     c *= mix(1., .62, smoothstep(0., .55, texture(wide, u).a));
     return mix(C(u), c * .86, sh);
 }
