@@ -93,11 +93,12 @@
 <h3 align="center">It knows your face</h3>
 
 <p align="center">
-  With an infrared camera, touch a key and look up. The password always works too.
+  Locked, your wallpaper is wet paint. With an infrared camera, touch a key, look up,
+  and it comes back together. The password always works too.
 </p>
 
 <p align="center">
-  <img src=".github/assets/lock.webp" alt="The desk locking, a ring turning round the padlock while the camera looks, closing in green, and the desk coming back" width="100%">
+  <img src=".github/assets/lock.webp" alt="The desk locking: the wallpaper stirred into liquid paint under a large clock, a ring turning round the picture while the camera looks, and the painting coming back together as the desk" width="100%">
 </p>
 
 <br>
