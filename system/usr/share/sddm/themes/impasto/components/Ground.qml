@@ -1,7 +1,7 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   G R O U N D                                                            │
-// │   the painting behind this screen, moving · four ways                    │
+// │   the boot's drop of paint, opened over the whole screen                 │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
@@ -12,26 +12,17 @@ import QtQuick.Effects
 
 import "."
 
-// The shell's LiveGround with one picture. The shader is the shell's
-// ground.frag, compiled.
+// Drawn by ground.frag, from nothing but a square of noise.
 Item {
     id: root
 
-    property url source: ""
-
-    // "paint", stirred on a board, or "reeded", behind a pane of ribbed glass.
-    property string style: "paint"
-
-    // 0 the style whole, 1 the picture as it was painted.
+    // 0 the drop the boot splash leaves, 1 the whole screen.
     property real open: 0
 
-    // 0 at rest, 1 awake: a little closer, a little lighter.
-    property real awake: 0
+    // The drop's radius, 0 gone to 1 as the boot left it.
+    property real size: 1
 
-    // Darkens it all, for lines of text over it.
-    property real dim: 0
-
-    // Whether it moves. Stopped, it slows to a halt and costs nothing.
+    // Whether the paint moves. Stopped, it slows to a halt and costs nothing.
     property bool moving: false
 
     // The clock's figures, and the screen as a rectangle in their own
@@ -39,38 +30,27 @@ Item {
     property Item figures: null
     property rect frame: Qt.rect(0, 0, root.width, root.height)
 
-    readonly property bool ready: picture.status === Image.Ready
+    Image {
+        id: noise
 
-    // Read before the first frame, so the screen opens on it.
-    Item {
-        id: canvas
-
-        anchors.fill: parent
         visible: false
-        layer.enabled: true
-        layer.smooth: true
-
-        Image {
-            id: picture
-
-            anchors.fill: parent
-            mipmap: true
-            fillMode: Image.PreserveAspectCrop
-            source: root.source
-            sourceSize.width: 2752
-        }
+        smooth: false
+        source: Qt.resolvedUrl("../grain.png")
     }
 
     // ── MOVEMENT ────────────────────────────────────────────────────────────
 
-    property real time: 40
+    // Radians round the loop: the splash's eight seconds while it is a drop,
+    // and most of a minute once it is the ground.
+    property real turn: 0
     property real pace: root.moving ? 1 : 0
 
     Behavior on pace { NumberAnimation { duration: 2500; easing.type: Easing.InOutSine } }
 
     FrameAnimation {
         running: root.pace > 0 && root.visible
-        onTriggered: root.time += Math.min(0.1, frameTime) * root.pace
+        onTriggered: root.turn = (root.turn + Math.min(0.1, frameTime) * root.pace
+            * 2 * Math.PI / (8 + 42 * root.open)) % (2 * Math.PI)
     }
 
     // ── FIGURES ─────────────────────────────────────────────────────────────
@@ -108,15 +88,12 @@ Item {
     ShaderEffect {
         anchors.fill: parent
 
-        readonly property real style: root.style === "reeded" ? 1 : 0
-        readonly property real time: root.time
+        readonly property real turn: root.turn
         readonly property real open: root.open
-        readonly property real awake: root.awake
-        readonly property real dim: root.dim
+        readonly property real size: root.size
+        readonly property real unit: Math.min(width / 1920, height / 1080) * Screen.devicePixelRatio
         readonly property size res: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
-        readonly property point lamp: Qt.point(0.3 + 0.18 * Math.sin(root.time * 0.23),
-            0.22 + 0.1 * Math.cos(root.time * 0.31))
-        readonly property var pic: canvas
+        readonly property var grain: noise
         readonly property var wide: wide
 
         fragmentShader: Qt.resolvedUrl("../ground.frag.qsb")

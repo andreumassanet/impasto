@@ -15,9 +15,8 @@ import "components"
 // load. `sddm`, `userModel`, `sessionModel` and `keyboard` are context
 // properties.
 
-// The lock screen before there is a desktop: the time over one of the
-// wallpapers brought to life, as the boot splash left it, and the island. A
-// key or a click wakes it: the island opens for the account, and the password,
+// The lock screen before there is a desktop: the boot splash's drop of paint,
+// opened over the screen, with the time on it and the island. A key or a click wakes it: the island opens for the account, and the password,
 // the power and the session come in at the foot. Escape or a while untouched
 // sends them away again.
 Rectangle {
@@ -30,7 +29,7 @@ Rectangle {
     property bool authenticating: false
     property bool failed: false
     property string message: ""
-    // The password was right: the painting settles while the session starts.
+    // The password was right: the paint closes while the session starts.
     property bool opened: false
 
     function attempt(password: string): void {
@@ -78,7 +77,7 @@ Rectangle {
         NumberAnimation { duration: Math.round(2.4 * Theme.durationMorph); easing.type: Easing.InOutCubic }
     }
 
-    // What is written goes before the painting has settled.
+    // What is written goes before the paint has closed.
     readonly property real said: Math.max(0, (root.held - 0.55) / 0.45)
 
     function rouse(): void {
@@ -114,10 +113,9 @@ Rectangle {
 
     // ── GROUND AND CLOCK ────────────────────────────────────────────────────
     //
-    // The lock screen's numbers. Which ground and which clock come from the
-    // desk of whoever chose last, in one line the shell has a helper write.
+    // The lock screen's numbers. Which clock comes from the desk of whoever
+    // chose last, in one word the shell has a helper write.
 
-    property string ground: "paint"
     property string clockStyle: "inline"
 
     function readLook(): void {
@@ -128,10 +126,7 @@ Rectangle {
         } catch (error) {
             return
         }
-        const look = String(request.responseText).trim().split(" ")
-        if (look[0] === "reeded")
-            root.ground = "reeded"
-        if (look[1] === "stacked")
+        if (String(request.responseText).trim() === "stacked")
             root.clockStyle = "stacked"
     }
 
@@ -145,7 +140,7 @@ Rectangle {
         onTriggered: root.now = new Date()
     }
 
-    // The boot splash leaves the painting whole, and it takes its style here.
+    // The boot splash leaves the drop grown, and it opens here.
     property real risen: 0
 
     Behavior on risen {
@@ -169,10 +164,8 @@ Rectangle {
         id: canvas
 
         anchors.fill: parent
-        source: Qt.resolvedUrl("painting.jpg")
-        style: root.ground
-        open: 1 - Math.min(root.risen, root.held)
-        awake: root.stage
+        open: Math.min(root.risen, Math.max(0, (root.held - 0.25) / 0.75))
+        size: Math.min(1, root.held / 0.25)
         moving: root.awake || fresh.running
         figures: clock.figures
         frame: Qt.rect(-clock.x, -clock.y, root.width, root.height)
@@ -189,7 +182,7 @@ Rectangle {
         unit: Math.min(root.height / 1080, root.width / 1400)
         style: root.clockStyle
         now: root.now
-        opacity: Math.min(root.said, Math.max(0, 2 * root.risen - 1))
+        opacity: Math.min(root.said, Math.max(0, 4 * root.risen - 3))
     }
 
     // ── BATTERY ─────────────────────────────────────────────────────────────

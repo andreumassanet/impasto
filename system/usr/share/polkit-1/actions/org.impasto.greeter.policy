@@ -15,7 +15,7 @@
   <vendor>impasto</vendor>
   <vendor_url>https://github.com/andreumassanet/impasto</vendor_url>
 
-  <!-- Two words out of a fixed list, about how a screen looks. -->
+  <!-- A word out of a fixed list, about how a screen looks. -->
   <action id="org.impasto.greeter.set">
     <description>Set how the login screen looks</description>
     <message>Authentication is required to set how the login screen looks</message>

@@ -483,12 +483,11 @@ Singleton {
 
     // ── LOGIN SCREEN ────────────────────────────────────────────────────────
 
-    // The login screen takes the same ground and clock, from one line in a
-    // file it can read, written by a helper where `./setup system` put it. A
-    // blurred ground has nothing to blur there, and leaves it as it was.
-    readonly property string greeterLook: `${SettingsService.lockGround} ${SettingsService.lockClock}`
+    // The login screen takes the same clock, from one word in a file it can
+    // read, written by a helper where `./setup system` put it.
+    readonly property string greeterClock: SettingsService.lockClock
 
-    onGreeterLookChanged: if (SettingsService.arrived) root.greeterPause.restart()
+    onGreeterClockChanged: if (SettingsService.arrived) root.greeterPause.restart()
 
     readonly property Timer greeterPause: Timer {
         interval: 1500
@@ -501,8 +500,8 @@ Singleton {
 
     readonly property Process greeterWriter: Process {
         command: ["sh", "-c", `helper=/usr/lib/impasto/greeter
-            test -x "$helper" && test "$(cat /var/lib/impasto/greeter 2>/dev/null)" != "$1 $2" \
-                && exec pkexec "$helper" set "$1" "$2"`,
-            "sh", SettingsService.lockGround, SettingsService.lockClock]
+            test -x "$helper" && test "$(cat /var/lib/impasto/greeter 2>/dev/null)" != "$1" \
+                && exec pkexec "$helper" set "$1"`,
+            "sh", root.greeterClock]
     }
 }
