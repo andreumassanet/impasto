@@ -62,6 +62,7 @@ Item {
 
     component Morph: NumberAnimation {
         duration: 380 * root.pace
-        easing.type: root.preset ? Theme.easingTypeOf(root.preset.curve) : Easing.OutCubic
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.moveCurves[root.preset?.curve] ?? Theme.moveCurves.OutCubic
     }
 }

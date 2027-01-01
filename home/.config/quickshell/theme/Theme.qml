@@ -699,10 +699,11 @@ QtObject {
     readonly property bool dockShadowShown: SettingsService.dockShadow && !SettingsService.gameMode
     readonly property bool widgetShadowShown: SettingsService.widgetShadow && !SettingsService.gameMode
 
+    // For what neither moves nor grows: a ring filling, a mark fading.
     readonly property var easingCurves: [
         { id: "OutCubic", label: "Smooth",  type: Easing.OutCubic },
         { id: "OutQuint", label: "Snappy",  type: Easing.OutQuint },
-        { id: "OutBack",  label: "Springy", type: Easing.OutBack },
+        { id: "OutBack",  label: "Springy", type: Easing.OutCubic },
         { id: "Linear",   label: "Flat",    type: Easing.Linear }
     ]
 
@@ -720,21 +721,17 @@ QtObject {
         { id: "off",     label: "None",    scale: 0,   curve: "Linear" }
     ]
 
-    function easingTypeOf(id: string): int {
-        const curve = root.easingCurves.find(entry => entry.id === id)
-        return curve ? curve.type : Easing.OutCubic
-    }
-
     readonly property int durationFast: Math.round(140 * root.motion)
     readonly property int durationMedium: Math.round(200 * root.motion)
     readonly property int durationMorph: Math.round(380 * root.motion)
 
     // The curve of everything that changes place, size or shape (`Move`), for
-    // each of the settings' own. Only Springy passes its mark.
+    // each of the settings' own. Snappy is most of the way there in two
+    // frames; only Springy passes its mark, once and by a little.
     readonly property var moveCurves: ({
         "OutCubic": [0.22, 1, 0.36, 1, 1, 1],
-        "OutQuint": [0.22, 1, 0.36, 1, 1, 1],
-        "OutBack": [0.42, 1.67, 0.21, 0.9, 1, 1],
+        "OutQuint": [0.1, 0.9, 0.1, 1, 1, 1],
+        "OutBack": [0.3, 1.35, 0.5, 1, 1, 1],
         "Linear": [0, 0, 1, 1, 1, 1]
     })
     readonly property var moveCurve: root.moveCurves[SettingsService.motionCurve] ?? root.moveCurves.OutCubic
