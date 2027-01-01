@@ -37,7 +37,7 @@ Item {
     readonly property var paths: Icons.drawings[root.drawing] ?? ({})
     readonly property real unit: root.size / 24
     // Thinner as it grows, so small ones hold and large ones stay light.
-    readonly property real stroke: root.size < 18 ? 2.1 : root.size < 34 ? 1.85 : 1.55
+    property real stroke: root.size < 18 ? 2.1 : root.size < 34 ? 1.85 : 1.55
 
     property real paint: root.active ? 1 : 0
     property real slash: root.off ? 1 : 0

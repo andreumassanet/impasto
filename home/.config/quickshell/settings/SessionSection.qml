@@ -17,10 +17,11 @@ import "../theme"
 import "../services"
 import "../components"
 import "../lock"
+import "stage"
 
 // The lock screen, face unlock and the idle policy, a part each. The shell
-// locks through ext-session-lock and shows the blurred desktop behind the
-// lock. The stage pictures the lock over the wallpaper, since the lock's own
+// locks through ext-session-lock and shows a ground of its own behind the
+// lock. The stage pictures the lock from the wallpaper, since the lock's own
 // capture of the screen only exists once locked.
 SettingsSection {
     id: root
@@ -75,16 +76,56 @@ SettingsSection {
         visible: root.tab === "lock"
         spacing: root.spacing
 
-        // Each tile is the lock's own clock, drawn small over the wallpaper.
+        SettingGroup {
+            SettingTiles {
+                subject: Tr.t("Background")
+
+                Repeater {
+                    model: [
+                        { id: "paint", label: "Liquid paint" },
+                        { id: "reeded", label: "Reeded glass" },
+                        { id: "desktop", label: "The desktop" },
+                        { id: "wallpaper", label: "The wallpaper" }
+                    ]
+
+                    PreviewTile {
+                        id: groundTile
+
+                        required property var modelData
+
+                        stageHeight: 100
+                        caption: Tr.t(groundTile.modelData.label)
+                        selected: SettingsService.lockGround === groundTile.modelData.id
+                        onPicked: SettingsService.set("lockGround", groundTile.modelData.id)
+
+                        LockGround {
+                            anchors.fill: parent
+                            ground: groundTile.modelData.id
+                        }
+                    }
+                }
+            }
+
+            SettingSlider {
+                visible: !LockService.live
+                label: Tr.t("Blur")
+                value: SettingsService.lockBlur
+                from: 8
+                to: 64
+                unit: " px"
+                onMoved: value => SettingsService.set("lockBlur", Math.round(value))
+            }
+        }
+
+        // Each tile is the lock's own clock, drawn small on the ground chosen.
         SettingGroup {
             SettingTiles {
                 subject: Tr.t("Clock")
 
                 Repeater {
                     model: [
-                        { id: "stacked", label: "Stacked" },
                         { id: "inline", label: "Inline" },
-                        { id: "flip", label: "Flip" }
+                        { id: "stacked", label: "Stacked" }
                     ]
 
                     PreviewTile {
@@ -92,43 +133,23 @@ SettingsSection {
 
                         required property var modelData
 
-                        stageHeight: 92
+                        stageHeight: 100
                         caption: Tr.t(clockTile.modelData.label)
                         selected: SettingsService.lockClock === clockTile.modelData.id
                         onPicked: SettingsService.set("lockClock", clockTile.modelData.id)
 
-                        Image {
-                            id: clockGround
-
+                        LockGround {
                             anchors.fill: parent
-                            source: WallpaperService.currentWallpaper
-                                ? `file://${WallpaperService.currentWallpaper}` : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: false
-                            asynchronous: true
-                            sourceSize.width: 320
-                        }
-
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: clockGround
-                            visible: clockGround.status === Image.Ready
-                            blurEnabled: true
-                            blur: 1
-                            blurMax: 16
-                        }
-
-                        LockClock {
-                            anchors.centerIn: parent
-                            style: clockTile.modelData.id
+                            clock: clockTile.modelData.id
                             at: new Date(2026, 0, 1, 9, 41)
-                            scale: clockTile.modelData.id === "stacked" ? 0.14
-                                : clockTile.modelData.id === "flip" ? 0.14 : 0.18
                         }
                     }
                 }
             }
+        }
 
+        // What plays, and what of it is shown.
+        SettingGroup {
             SettingRow {
                 label: Tr.t("Music")
                 reading: SettingsService.lockMusic === "lyrics" && !SettingsService.lyrics
@@ -146,28 +167,13 @@ SettingsSection {
             }
 
             SettingRow {
-                label: Tr.t("Background")
-                reading: SettingsService.lockMusicGround === "cover"
-                    ? Tr.t("The desktop when nothing plays") : ""
+                visible: SettingsService.lockMusic !== "off"
+                label: Tr.t("Its cover as the background")
 
-                SegmentedControl {
-                    options: [
-                        { id: "cover", label: Tr.t("The cover") },
-                        { id: "desktop", label: Tr.t("The desktop") },
-                        { id: "wallpaper", label: Tr.t("The wallpaper") }
-                    ]
-                    current: SettingsService.lockMusicGround
-                    onSelected: id => SettingsService.set("lockMusicGround", id)
+                ToggleSwitch {
+                    checked: SettingsService.lockCover
+                    onToggled: checked => SettingsService.set("lockCover", checked)
                 }
-            }
-
-            SettingSlider {
-                label: Tr.t("Blur")
-                value: SettingsService.lockBlur
-                from: 8
-                to: 64
-                unit: " px"
-                onMoved: value => SettingsService.set("lockBlur", Math.round(value))
             }
         }
 

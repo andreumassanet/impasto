@@ -78,6 +78,7 @@ Icon             1.0 components/Icon.qml
 Move             1.0 components/Move.qml
 Fade             1.0 components/Fade.qml
 Presence         1.0 components/Presence.qml
+LiveGround       1.0 components/LiveGround.qml
 Rise             1.0 components/Rise.qml
 RoundButton      1.0 components/RoundButton.qml
 LoadBar          1.0 components/LoadBar.qml

@@ -27,8 +27,8 @@ Item {
     // 0 hidden, 1 drawn: the ticks grow out from the ring as it appears.
     property real shown: 0
 
-    readonly property real tick: 7
-    readonly property int count: 48
+    property real tick: 7
+    property int count: 48
 
     // The share of a turn the tail covers behind the head.
     readonly property real tail: 0.42

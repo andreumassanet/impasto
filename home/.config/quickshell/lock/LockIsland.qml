@@ -15,10 +15,8 @@ import "../services"
 import "../components"
 
 // The bar's island, where the bar has it and at its resting size, holding a
-// padlock. While the camera looks it grows under it with the ring round the
-// padlock; a match closes the ring and opens the padlock, a miss turns both
-// red and shakes the island. As the lock lets go the padlock gives way to the
-// bar's own time, so the island left on screen is the bar's.
+// padlock. Awake, it opens into the account; a face not recognised shakes it. As the lock lets go it closes and the padlock gives way
+// to the bar's own time, so the island left on screen is the bar's.
 Item {
     id: root
 
@@ -29,18 +27,15 @@ Item {
     readonly property bool attached: SettingsService.notched
     readonly property int notchPad: root.attached ? Theme.barTopMargin : 0
 
-    readonly property bool scanning: LockService.faceScanning
-    readonly property bool matched: LockService.faceMatched
     property bool missed: false
 
     // Back to rest as the lock lets go, so the island left is the bar's.
-    readonly property bool open: !LockService.leaving
-        && (root.scanning || root.matched || root.missed)
+    readonly property bool open: !LockService.leaving && LockService.awake
 
     readonly property int restWidth: ModuleService.restWidth
     readonly property int restHeight: Theme.capsuleHeight + root.notchPad
-    readonly property int openWidth: 176
-    readonly property int openHeight: 124 + root.notchPad
+    readonly property int openWidth: 360
+    readonly property int openHeight: account.implicitHeight + 2 * Theme.panelPadding + root.notchPad
     // Where it ends when open, for the clock to stay under.
     readonly property int openBottom: root.y + root.openHeight
 
@@ -127,29 +122,10 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: root.notchPad / 2
 
-        FaceRing {
-            anchors.centerIn: parent
-            diameter: 72
-            scanning: root.scanning
-            closed: root.matched
-            hue: root.matched ? Theme.indicatorGood
-                : root.missed ? Theme.indicatorBad
-                : Theme.text
-            shown: root.open ? 1 : 0
-
-            Behavior on shown {
-                NumberAnimation { duration: Theme.durationMorph; easing.type: Easing.OutCubic }
-            }
-        }
-
         Padlock {
             anchors.centerIn: parent
-            size: root.open ? 1.5 * Theme.iconHuge : Theme.iconBar
-            opened: root.matched || LockService.leaving
-            tint: root.missed ? Theme.indicatorBad : Theme.text
-            opacity: root.held
-
-            Behavior on size { Move {} }
+            opened: LockService.leaving
+            opacity: root.held * Math.max(0, 1 - 3 * body.grown)
         }
 
         // The bar's time, drawn as the bar's clock draws it, arriving as the
@@ -162,7 +138,7 @@ Item {
         Row {
             anchors.centerIn: parent
             spacing: 8
-            opacity: 1 - root.held
+            opacity: (1 - root.held) * Math.max(0, 1 - 3 * body.grown)
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -183,6 +159,22 @@ Item {
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.textMuted
             }
+        }
+    }
+
+    // Laid out at the open size and shown as the island reaches it.
+    Item {
+        anchors.fill: parent
+        clip: true
+
+        LockAccount {
+            id: account
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Theme.panelPadding + root.notchPad
+            width: root.openWidth - 2 * Theme.panelPadding
+            opacity: root.held * Math.max(0, 2 * body.grown - 1)
+            missed: root.missed
         }
     }
 }

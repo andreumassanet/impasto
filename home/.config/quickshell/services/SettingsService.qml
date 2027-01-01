@@ -101,7 +101,8 @@ Singleton {
     readonly property alias lockBlur: config.lockBlur
     readonly property alias lockClock: config.lockClock
     readonly property alias lockMusic: config.lockMusic
-    readonly property alias lockMusicGround: config.lockMusicGround
+    readonly property alias lockGround: config.lockGround
+    readonly property alias lockCover: config.lockCover
     readonly property alias userName: config.userName
     readonly property alias userAvatar: config.userAvatar
     readonly property alias doNotDisturb: config.doNotDisturb
@@ -514,6 +515,20 @@ Singleton {
             // The dock shared the bar's shadow before it had its own.
             if (!/"dockShadow"/.test(file.text()))
                 config.dockShadow = config.barShadow
+            // The lock's ground was one setting with the cover's, and its
+            // clock was stacked unless told otherwise.
+            const ground = /"lockMusicGround":\s*"(\w+)"/.exec(file.text())
+            if (ground && !/"lockGround"/.test(file.text())) {
+                config.lockCover = ground[1] === "cover"
+                if (ground[1] !== "cover")
+                    config.lockGround = ground[1]
+                if (config.lockClock === "stacked")
+                    config.lockClock = "inline"
+            }
+            if (["paint", "reeded", "desktop", "wallpaper"].indexOf(config.lockGround) < 0)
+                config.lockGround = "paint"
+            if (config.lockClock === "flip")
+                config.lockClock = "inline"
             // One island spanning the screen is the bezel now.
             if (/"barFullWidth":\s*true/.test(file.text()) && config.barStyle === "island")
                 config.barStyle = "bezel"
@@ -685,16 +700,19 @@ Singleton {
         // Enough to make text unreadable, no more.
         property int lockBlur: 32
 
-        // "stacked", hours over minutes as the login screen draws them, or
-        // "inline".
-        property string lockClock: "stacked"
+        // "inline", on one line, or "stacked", hours over minutes.
+        property string lockClock: "inline"
+
+        // Behind the lock: the wallpaper brought to life as "paint" or
+        // "reeded" (`LiveGround`), the "desktop" (a screenshot, blurred), or
+        // the "wallpaper", blurred, so nothing that was open shows.
+        // While music plays its cover, blurred, can take the picture's place.
+        property string lockGround: "paint"
+        property bool lockCover: true
 
         // What is playing on the lock: "lyrics" (the player and its lyrics),
-        // "player" or "off". Behind the lock: the "cover" blurred while music
-        // plays and the desktop otherwise, the "desktop" (a screenshot,
-        // blurred), or the "wallpaper", so nothing that was open shows.
+        // "player" or "off".
         property string lockMusic: "lyrics"
-        property string lockMusicGround: "cover"
 
         // Empty means read from the system: the passwd full name and
         // `~/.face` (`AccountService`).

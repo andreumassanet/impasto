@@ -77,7 +77,8 @@ QtObject {
             "On-screen keyboard", "Pointer", "Sensitivity", "Cursor colour", "Cursor size",
             "Shake to find"] },
         { section: "session", tab: "lock", names: [
-            "Clock", "Music", "Background", "Blur", "You", "Picture", "Name"] },
+            "Background", "Blur", "Clock", "Music", "Its cover as the background",
+            "You", "Picture", "Name"] },
         { section: "session", tab: "face", names: ["Face unlock"] },
         { section: "session", tab: "idle", names: [
             "Lock after", "Screen off after", "Suspend after"] },

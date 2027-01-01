@@ -53,6 +53,41 @@ Singleton {
     // writes to it, so the dots are the same wherever the keyboard is.
     property string typed: ""
 
+    // A drawing for every character typed, picked at random and never twice
+    // in a row. They outlive the password: it is gone once it is sent, and
+    // they stay until it is answered.
+    readonly property ListModel signs: ListModel {}
+    readonly property var drawings: ["palette", "brush", "drop", "star", "moon",
+        "leaf", "bolt", "cloud", "paw", "music"]
+    property bool signsHeld: false
+
+    onTypedChanged: {
+        if (root.signsHeld) {
+            if (root.typed === "")
+                return
+            root.dropSigns()
+        }
+        while (root.signs.count > root.typed.length)
+            root.signs.remove(root.signs.count - 1)
+        while (root.signs.count < root.typed.length) {
+            const last = root.signs.count > 0 ? root.signs.get(root.signs.count - 1).drawing : ""
+            const rest = root.drawings.filter(name => name !== last)
+            root.signs.append({ drawing: rest[Math.floor(Math.random() * rest.length)] })
+        }
+    }
+
+    function dropSigns(): void {
+        root.signsFade.stop()
+        root.signsHeld = false
+        root.signs.clear()
+    }
+
+    // Long enough to be seen refused.
+    readonly property Timer signsFade: Timer {
+        interval: 600
+        onTriggered: root.dropSigns()
+    }
+
     // How long an awake screen waits untouched before going back to its
     // clock.
     readonly property int awakeFor: 30000
@@ -70,6 +105,7 @@ Singleton {
         root.drowse.stop()
         root.awake = false
         root.typed = ""
+        root.dropSigns()
         if (root.face.active)
             root.face.abort()
         root.faceScanning = false
@@ -105,11 +141,16 @@ Singleton {
             ? `file://${root.shotPath(output)}?v=${root.shotSerial}` : ""
     }
 
-    // With `lockMusicGround: wallpaper`, the wallpaper stands behind the lock
-    // in place of the screenshot, latched when it locks. No screenshot is
-    // taken, and a wallpaper that does not load leaves the island's black:
-    // nothing that was open ever shows.
+    // With `lockGround: wallpaper`, the wallpaper stands behind the lock in
+    // place of the screenshot. No screenshot is taken, and a wallpaper that
+    // does not load leaves the island's black: nothing that was open ever
+    // shows.
     property string wallpaperSource: ""
+
+    // The wallpaper as it was when the screen locked, for a living ground.
+    property string liveSource: ""
+    readonly property bool live: SettingsService.lockGround !== "desktop"
+        && SettingsService.lockGround !== "wallpaper"
 
     signal unlocked()
 
@@ -133,10 +174,11 @@ Singleton {
         root.faceCheck.running = true
         FaceService.refresh()
         root.shotReady = false
+        const wallpaper = WallpaperService.currentWallpaper
+        root.liveSource = wallpaper !== "" ? DesktopService.urlOf(wallpaper) : ""
         root.wallpaperSource = ""
-        if (SettingsService.lockMusicGround === "wallpaper") {
-            const wallpaper = WallpaperService.currentWallpaper
-            root.wallpaperSource = wallpaper !== "" ? DesktopService.urlOf(wallpaper) : ""
+        if (SettingsService.lockGround === "wallpaper") {
+            root.wallpaperSource = root.liveSource
             root.engage()
             return
         }
@@ -257,6 +299,7 @@ Singleton {
             return
         }
 
+        root.signsHeld = true
         root.authenticating = true
         pam.respond(password)
     }
@@ -275,6 +318,7 @@ Singleton {
             if (root.leaving || root.faceMatched)
                 return
             root.failed = true
+            root.signsFade.restart()
             root.message = result === PamResult.MaxTries
                 ? Tr.t("Too many attempts")
                 : Tr.t("Wrong password")
@@ -284,6 +328,7 @@ Singleton {
         onError: error => {
             root.authenticating = false
             root.failed = true
+            root.signsFade.restart()
             root.message = Tr.t("Authentication is unavailable")
             console.warn("PAM error while unlocking:", error)
         }
@@ -409,8 +454,11 @@ Singleton {
 
     // ── UNLOCKING ───────────────────────────────────────────────────────────
 
-    // Both conversations end here. The surface relaxes its blur while
-    // `leaving`, and the lock falls once it has.
+    // How long the surface takes to give the desktop back.
+    readonly property int leaveFor: root.live ? Math.round(2.4 * Theme.durationMorph) : Theme.durationMorph
+
+    // Both conversations end here. The surface relaxes its blur, or its
+    // picture, while `leaving`, and the lock falls once it has.
     function release(): void {
         if (root.leaving)
             return
@@ -419,7 +467,7 @@ Singleton {
     }
 
     readonly property Timer leave: Timer {
-        interval: Theme.durationMorph
+        interval: root.leaveFor
         onTriggered: {
             if (root.pam.active)
                 root.pam.abort()
@@ -431,5 +479,30 @@ Singleton {
             root.forget()
             root.unlocked()
         }
+    }
+
+    // ── LOGIN SCREEN ────────────────────────────────────────────────────────
+
+    // The login screen takes the same ground and clock, from one line in a
+    // file it can read, written by a helper where `./setup system` put it. A
+    // blurred ground has nothing to blur there, and leaves it as it was.
+    readonly property string greeterLook: `${SettingsService.lockGround} ${SettingsService.lockClock}`
+
+    onGreeterLookChanged: if (SettingsService.arrived) root.greeterPause.restart()
+
+    readonly property Timer greeterPause: Timer {
+        interval: 1500
+        running: SettingsService.arrived
+        onTriggered: {
+            if (root.live && !root.greeterWriter.running)
+                root.greeterWriter.running = true
+        }
+    }
+
+    readonly property Process greeterWriter: Process {
+        command: ["sh", "-c", `helper=/usr/lib/impasto/greeter
+            test -x "$helper" && test "$(cat /var/lib/impasto/greeter 2>/dev/null)" != "$1 $2" \
+                && exec pkexec "$helper" set "$1" "$2"`,
+            "sh", SettingsService.lockGround, SettingsService.lockClock]
     }
 }

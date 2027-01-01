@@ -1,50 +1,70 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   L O C K   C L O C K                                                    │
-// │   the lock's clock · stacked, inline or flip, the date above it          │
+// │   the lock's clock · on one line or stacked, the date above it           │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 
 import "../theme"
 import "../services"
 
-// The date above, then the time: hours over minutes with the minutes softer,
-// the two on one line, or each on a card that folds over when it changes.
-// The login screen draws the stacked one to the same numbers. Shared with
-// the setting's preview, which passes a fixed time.
+// The date above, then the time: on one line, or hours over minutes. The
+// login screen draws both to the same numbers. Shared with the setting's
+// preview, which passes a fixed time.
 Item {
     id: root
 
-    // "stacked", "inline" or "flip".
+    // "inline" or "stacked".
     property string style: SettingsService.lockClock
 
     // Empty follows the clock; the preview sets one.
     property var at: null
 
-    readonly property bool stacked: root.style !== "inline" && root.style !== "flip"
-    readonly property bool flip: root.style === "flip"
+    // One pixel of a 1080-line screen.
+    property real unit: 1
 
-    readonly property int dateSize: 26
-    readonly property int inlineSize: 212
-    readonly property int stackedSize: 300
-    readonly property int flipSize: 190
+    // A shadow under the date, over a ground with nothing to darken it.
+    property bool shaded: false
 
-    // A figure's cap height is about 0.73 of its size in Inter, and a line is
-    // about 1.21: stacked lines overlap by the difference, less a gap.
-    readonly property int stackedGap: 18
+    // Keeps the date legible while the clock is drawn small.
+    property real dateScale: 1
+
+    readonly property bool stacked: root.style === "stacked"
+
+    readonly property int dateSize: Math.round(30 * root.unit)
+    readonly property int size: Math.round((root.stacked ? 330 : 340) * root.unit)
+
+    // Inter's figures stand 0.727 of the size over the baseline, and the line
+    // starts 0.242 above them.
+    readonly property real figure: 0.727
+    readonly property real leading: 0.242
+
+    readonly property int gap: Math.round(38 * root.unit)
+    readonly property int stackedGap: Math.round(26 * root.unit)
+
+    // The top of the figures and their foot, from the top.
+    readonly property real head: day.height * root.dateScale + root.gap
+    readonly property real foot: root.head + root.size * root.figure
+        + (root.stacked ? root.size * root.figure + root.stackedGap : 0)
+    // The middle of the figures, which is what stands in the middle.
+    readonly property real middle: (root.head + root.foot) / 2
+
+    readonly property alias figures: figures
 
     readonly property date now: root.at !== null ? root.at : clock.date
     // The clock's own format, split on its separator for the stacked form.
     readonly property string time: Tr.date(root.now, SettingsService.clockFormat)
     readonly property var parts: root.time.split(":")
 
-    implicitWidth: column.implicitWidth
-    implicitHeight: column.implicitHeight
+    implicitWidth: Math.max(day.implicitWidth, root.stacked
+        ? Math.max(high.implicitWidth, low.implicitWidth) : line.implicitWidth)
+    implicitHeight: root.foot
 
     SystemClock {
         id: clock
@@ -52,83 +72,60 @@ Item {
         enabled: root.at === null
     }
 
-    Column {
-        id: column
+    Text {
+        id: day
 
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: root.stacked || root.flip ? root.stackedGap : -Math.round(root.inlineSize * 0.07)
+        scale: root.dateScale
+        transformOrigin: Item.Top
+        text: Tr.date(root.now, "dddd, d MMMM")
+        font.family: Theme.fontDisplay
+        font.pixelSize: root.dateSize
+        font.weight: Font.DemiBold
+        color: Theme.text
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Tr.date(root.now, "dddd, d MMMM")
-            font.family: Theme.fontDisplay
-            font.pixelSize: root.dateSize
-            font.weight: Font.DemiBold
-            color: Theme.text
-            opacity: 0.92
+        layer.enabled: root.shaded
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowBlur: 0.8
+            shadowOpacity: 0.5
+            shadowVerticalOffset: 1
+            shadowColor: Theme.island
         }
+    }
 
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.flip
-            spacing: Math.round(root.flipSize * 0.1)
+    // Shown and hidden by opacity: a change of `visible` never reaches a
+    // texture taken of a hidden item.
+    Item {
+        id: figures
 
-            // By count, so a new minute folds the card already there
-            // rather than building another.
-            Repeater {
-                model: root.flip ? root.parts.length : 0
+        anchors.fill: parent
 
-                FlipCard {
-                    required property int index
+        LockFigures {
+            id: line
 
-                    value: root.parts[index] ?? ""
-                    size: root.flipSize
-                }
-            }
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: !root.stacked && !root.flip
+            size: root.size
+            y: root.head - Math.round(root.size * root.leading)
+            opacity: root.stacked ? 0 : 1
             text: root.time
-            font.family: Theme.fontDisplay
-            font.pixelSize: root.inlineSize
-            font.weight: Font.DemiBold
-            font.letterSpacing: -Math.round(root.inlineSize * 0.033)
-            font.features: { "tnum": 1 }
-            color: Theme.text
         }
 
-        // The two lines overlap by their empty leading, so the figures sit a
-        // gap apart rather than a line apart.
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.stacked
-            spacing: -Math.round(root.stackedSize * 0.48) + root.stackedGap
-            topPadding: -Math.round(root.stackedSize * 0.24)
+        LockFigures {
+            id: high
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.parts[0] ?? ""
-                font.family: Theme.fontDisplay
-                font.pixelSize: root.stackedSize
-                font.weight: Font.Bold
-                font.letterSpacing: -Math.round(root.stackedSize * 0.04)
-                font.features: { "tnum": 1 }
-                color: Theme.text
-            }
+            size: root.size
+            y: root.head - Math.round(root.size * root.leading)
+            opacity: root.stacked ? 1 : 0
+            text: root.parts[0] ?? ""
+        }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.parts.slice(1).join(":")
-                font.family: Theme.fontDisplay
-                font.pixelSize: root.stackedSize
-                font.weight: Font.Bold
-                font.letterSpacing: -Math.round(root.stackedSize * 0.04)
-                font.features: { "tnum": 1 }
-                color: Theme.text
-                opacity: 0.55
-            }
+        LockFigures {
+            id: low
+
+            size: root.size
+            y: high.y + Math.round(root.size * root.figure) + root.stackedGap
+            opacity: root.stacked ? 1 : 0
+            text: root.parts.slice(1).join(":")
         }
     }
 }
