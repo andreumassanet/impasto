@@ -12,7 +12,8 @@ pragma Singleton
 import QtQuick
 
 // Fixed tokens: the greeter runs before any user's palette applies. Values
-// match the shell's fixed island colours and its default accent.
+// match the shell's fixed island colours; there is no accent, what is chosen
+// is a step lighter.
 QtObject {
     id: root
 
@@ -26,12 +27,6 @@ QtObject {
 
     readonly property color text: "#ffffff"
     readonly property color textMuted: "#9b9ba0"
-
-    // The shell's default accent, as the ground of what is chosen, a mark
-    // on that ground, and the ink over it.
-    readonly property color accentTint: "#002c58"
-    readonly property color accentTintHigh: "#003870"
-    readonly property color accentInk: "#8bc5ff"
 
     readonly property color indicatorGood: "#32d74b"
     readonly property color indicatorWarn: "#ffd60a"
@@ -87,8 +82,6 @@ QtObject {
     readonly property int fontSizeSmall: 13
     readonly property int fontSizeRegular: 14
     readonly property int fontSizeLarge: 17
-    readonly property int fontSizeDate: 26
-    readonly property int fontSizeClock: 300
 
     // ── MOTION ──────────────────────────────────────────────────────────────
 

@@ -8,7 +8,6 @@
 // ╰──────────────────────────────────────────────────────────────────────────╯
 
 import QtQuick
-import QtQuick.Effects
 
 import "components"
 
@@ -16,49 +15,23 @@ import "components"
 // load. `sddm`, `userModel`, `sessionModel` and `keyboard` are context
 // properties.
 
-// The lock screen over a painting instead of the desktop, blurred the same
-// way. At rest the clock alone; a key or a click wakes it, and the account,
-// the field and the power and session controls come in underneath. Escape or
-// a while untouched sends them away again.
+// The lock screen before there is a desktop: the time over one of the
+// wallpapers brought to life, as the boot splash left it, and the island. A
+// key or a click wakes it: the island opens for the account, and the password,
+// the power and the session come in at the foot. Escape or a while untouched
+// sends them away again.
 Rectangle {
     id: root
 
     color: Theme.island
-
-    // ── BACKGROUND ──────────────────────────────────────────────────────────
-    //
-    // Blurred like the lock screen's desktop, and darkened as a whole: the
-    // painting is bright strokes edge to edge, and black capsules on a bright
-    // ground read as holes.
-
-    Image {
-        id: painting
-
-        anchors.fill: parent
-        source: "background.jpg"
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: false
-        cache: true
-        visible: false
-        sourceSize.width: root.width
-        sourceSize.height: root.height
-    }
-
-    MultiEffect {
-        anchors.fill: parent
-        source: painting
-        blurEnabled: true
-        blur: 1
-        blurMax: 64
-        brightness: -0.28
-        saturation: -0.15
-    }
 
     // ── STATE ───────────────────────────────────────────────────────────────
 
     property bool authenticating: false
     property bool failed: false
     property string message: ""
+    // The password was right: the painting settles while the session starts.
+    property bool opened: false
 
     function attempt(password: string): void {
         if (root.authenticating)
@@ -75,6 +48,7 @@ Rectangle {
         function onLoginSucceeded(): void {
             root.authenticating = false
             root.message = ""
+            root.opened = true
         }
 
         // The field clears itself; clearing it here would fight its shake.
@@ -97,6 +71,16 @@ Rectangle {
 
     Behavior on stage { Move {} }
 
+    // 1 while the screen stands, 0 once the password is right.
+    property real held: root.opened ? 0 : 1
+
+    Behavior on held {
+        NumberAnimation { duration: Math.round(2.4 * Theme.durationMorph); easing.type: Easing.InOutCubic }
+    }
+
+    // What is written goes before the painting has settled.
+    readonly property real said: Math.max(0, (root.held - 0.55) / 0.45)
+
     function rouse(): void {
         root.awake = true
         drowse.restart()
@@ -106,7 +90,7 @@ Rectangle {
         drowse.stop()
         account.expanded = false
         session.expanded = false
-        account.clear()
+        field.clear()
         root.failed = false
         root.message = ""
         root.awake = false
@@ -124,14 +108,32 @@ Rectangle {
     TapHandler {
         onTapped: {
             root.rouse()
-            account.claim()
+            field.claim()
         }
     }
 
-    // ── CLOCK ───────────────────────────────────────────────────────────────
+    // ── GROUND AND CLOCK ────────────────────────────────────────────────────
     //
-    // The lock screen's numbers: just above the middle at rest; awake, it
-    // rises toward the top and steps back a little for the account.
+    // The lock screen's numbers. Which ground and which clock come from the
+    // desk of whoever chose last, in one line the shell has a helper write.
+
+    property string ground: "paint"
+    property string clockStyle: "inline"
+
+    function readLook(): void {
+        const request = new XMLHttpRequest()
+        try {
+            request.open("GET", "file:///var/lib/impasto/greeter", false)
+            request.send()
+        } catch (error) {
+            return
+        }
+        const look = String(request.responseText).trim().split(" ")
+        if (look[0] === "reeded")
+            root.ground = "reeded"
+        if (look[1] === "stacked")
+            root.clockStyle = "stacked"
+    }
 
     property date now: new Date()
 
@@ -143,85 +145,51 @@ Rectangle {
         onTriggered: root.now = new Date()
     }
 
-    Item {
-        id: face
+    // The boot splash leaves the painting whole, and it takes its style here.
+    property real risen: 0
 
-        readonly property real restY: Math.round((root.height - clock.height) / 2 - 40)
-        readonly property real awakeY: Math.min(face.restY, 170)
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: face.restY + (face.awakeY - face.restY) * root.stage
-        width: clock.width
-        height: clock.height
-        scale: 1 - 0.1 * root.stage
-        transformOrigin: Item.Top
-
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowBlur: 1
-            shadowOpacity: 0.45
-            shadowVerticalOffset: 3
-            shadowColor: Theme.island
-        }
-
-        Clock {
-            id: clock
-            now: root.now
-        }
+    Behavior on risen {
+        NumberAnimation { duration: 4 * Theme.durationMorph; easing.type: Easing.InOutCubic }
     }
 
-    // ── ACCOUNT ─────────────────────────────────────────────────────────────
+    Component.onCompleted: {
+        root.readLook()
+        root.risen = 1
+    }
 
-    // Invisible at rest by opacity, never `visible`: the field inside holds
-    // the keyboard from the start, so the first key is its first character.
-    AccountPill {
-        id: account
+    // It moves while the screen is awake, and for a while after it comes up.
+    Timer {
+        id: fresh
 
+        interval: 20000
+        running: true
+    }
+
+    Ground {
+        id: canvas
+
+        anchors.fill: parent
+        source: Qt.resolvedUrl("painting.jpg")
+        style: root.ground
+        open: 1 - Math.min(root.risen, root.held)
+        awake: root.stage
+        moving: root.awake || fresh.running
+        figures: clock.figures
+        frame: Qt.rect(-clock.x, -clock.y, root.width, root.height)
+    }
+
+    Clock {
+        id: clock
+
+        // The figures in the middle of the screen, and the date never under
+        // the open island.
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 60 - 24 * (1 - root.stage)
-        opacity: root.stage
-        z: 2
-
-        users: userModel
-        currentIndex: userModel.lastIndex
-        authenticating: root.authenticating
-        failed: root.failed
-        message: root.message
-        capsLock: keyboard.capsLock
-        awake: root.awake
-
-        onSubmitted: password => root.attempt(password)
-        onWoke: root.rouse()
-
-        // `failed` is bound from here, so the pill only signals; assigning it
-        // inside would break the binding.
-        onDismissed: {
-            root.failed = false
-            root.message = ""
-        }
-
-        // Switching account discards the half-typed password.
-        onChosen: {
-            account.clear()
-            root.failed = false
-            root.message = ""
-            account.claim()
-        }
-
-        // A list open closes first; otherwise the screen goes back to rest.
-        onEscaped: {
-            if (account.expanded || session.expanded) {
-                account.expanded = false
-                session.expanded = false
-                return
-            }
-            root.rest()
-        }
-
-        // Focused from the start: the first key press is the first character.
-        Component.onCompleted: account.claim()
+        y: Math.max(island.openBottom + 14, root.height / 2 - middle)
+        // A narrow screen takes smaller figures.
+        unit: Math.min(root.height / 1080, root.width / 1400)
+        style: root.clockStyle
+        now: root.now
+        opacity: Math.min(root.said, Math.max(0, 2 * root.risen - 1))
     }
 
     // ── BATTERY ─────────────────────────────────────────────────────────────
@@ -233,6 +201,78 @@ Rectangle {
         anchors.rightMargin: Theme.barTopMargin + 6
         anchors.top: parent.top
         anchors.topMargin: Theme.barTopMargin
+        opacity: root.said
+    }
+
+    // ── ISLAND ──────────────────────────────────────────────────────────────
+
+    Island {
+        id: island
+
+        z: 2
+        open: root.awake && !root.opened
+        held: root.said
+        holds: account.implicitHeight
+
+        Account {
+            id: account
+
+            anchors.fill: parent
+            users: userModel
+            currentIndex: userModel.lastIndex
+            failed: root.failed
+            opened: root.opened
+            message: root.message
+            capsLock: keyboard.capsLock
+
+            onWoke: root.rouse()
+
+            // Switching account discards the half-typed password.
+            onChosen: {
+                field.clear()
+                root.failed = false
+                root.message = ""
+                field.claim()
+            }
+        }
+    }
+
+    // ── PASSWORD ────────────────────────────────────────────────────────────
+
+    Field {
+        id: field
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - Math.max(Theme.barTopMargin + 6, 64 * root.height / 1080) - height + 16 * (1 - root.stage)
+        most: Math.min(640, root.width - 40)
+        // By opacity, never `visible`: it holds the keyboard from the start.
+        opacity: root.stage * root.said
+        authenticating: root.authenticating || root.opened
+        failed: root.failed
+        awake: root.awake
+
+        onSubmitted: password => root.attempt(password)
+        onWoke: root.rouse()
+
+        // `failed` is bound from here, so the field only signals; assigning
+        // it inside would break the binding.
+        onDismissed: {
+            root.failed = false
+            root.message = ""
+        }
+
+        // A list open closes first; otherwise the screen goes to rest.
+        onEscaped: {
+            if (account.expanded || session.expanded) {
+                account.expanded = false
+                session.expanded = false
+                return
+            }
+            root.rest()
+        }
+
+        // Focused from the start: the first key press is the first character.
+        Component.onCompleted: field.claim()
     }
 
     // ── POWER AND SESSION ───────────────────────────────────────────────────
@@ -245,7 +285,7 @@ Rectangle {
         anchors.leftMargin: Theme.barTopMargin + 6
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.barTopMargin + 6
-        opacity: root.stage
+        opacity: root.stage * root.said
         visible: opacity > 0
 
         canReboot: sddm.canReboot
@@ -262,7 +302,7 @@ Rectangle {
         anchors.rightMargin: Theme.barTopMargin + 6
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.barTopMargin + 6
-        opacity: root.stage
+        opacity: root.stage * root.said
         visible: opacity > 0
 
         sessions: sessionModel

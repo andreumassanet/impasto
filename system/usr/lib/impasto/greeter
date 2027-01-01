@@ -1,0 +1,35 @@
+#!/bin/bash
+# ╭──────────────────────────────────────────────────────────────────────────╮
+# │                                                                          │
+# │   G R E E T E R                                                          │
+# │   how the login screen looks · the ground and the clock, one line        │
+# │                                                                          │
+# │   github.com/andreumassanet/impasto                                      │
+# │                                                                          │
+# ╰──────────────────────────────────────────────────────────────────────────╯
+
+# Run as root by pkexec, never directly. The login screen runs before any
+# session and cannot read a user's settings, so the shell leaves its choice
+# here, /var/lib/impasto/greeter, for whoever sits down next. Nothing but the
+# words below is ever written.
+#
+#   set <paint|reeded> <inline|stacked>
+
+set -u
+export LANG=C LC_ALL=C
+
+if [[ -z ${PKEXEC_UID:-} ]]; then
+    echo 'run through pkexec' >&2
+    exit 2
+fi
+
+if [[ $# -ne 3 || $1 != set || ! $2 =~ ^(paint|reeded)$ || ! $3 =~ ^(inline|stacked)$ ]]; then
+    echo 'greeter set <paint|reeded> <inline|stacked>' >&2
+    exit 2
+fi
+
+install -d -m 755 /var/lib/impasto
+staged=$(mktemp /var/lib/impasto/.greeter.XXXXXX) || exit 1
+printf '%s %s\n' "$2" "$3" > "$staged"
+chmod 644 "$staged"
+mv -f "$staged" /var/lib/impasto/greeter

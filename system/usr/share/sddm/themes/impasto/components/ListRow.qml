@@ -29,7 +29,7 @@ Rectangle {
     topRightRadius: topLeftRadius
     bottomLeftRadius: root.last ? Theme.radiusMedium : Theme.radiusJoin
     bottomRightRadius: bottomLeftRadius
-    color: root.active ? Theme.accentTint
+    color: root.active ? Theme.islandRaised
         : mouse.containsMouse ? Theme.islandSurfaceHover : Theme.islandSurface
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -65,7 +65,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.active
         name: "check"
-        color: Theme.accentInk
+        color: Theme.text
     }
 
     MouseArea {

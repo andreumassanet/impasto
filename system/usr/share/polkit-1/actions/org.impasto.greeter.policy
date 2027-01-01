@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │   O R G . I M P A S T O . G R E E T E R                                  │
+  │   polkit · who may set how the login screen looks                        │
+  │                                                                          │
+  │   github.com/andreumassanet/impasto                                      │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>impasto</vendor>
+  <vendor_url>https://github.com/andreumassanet/impasto</vendor_url>
+
+  <!-- Two words out of a fixed list, about how a screen looks. -->
+  <action id="org.impasto.greeter.set">
+    <description>Set how the login screen looks</description>
+    <message>Authentication is required to set how the login screen looks</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/impasto/greeter</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set</annotate>
+  </action>
+</policyconfig>
