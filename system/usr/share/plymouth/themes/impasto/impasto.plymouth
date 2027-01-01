@@ -9,7 +9,7 @@
 
 [Plymouth Theme]
 Name=impasto
-Description=The palette, painted while the machine starts
+Description=A painting coming together as the machine starts
 ModuleName=script
 
 [script]
