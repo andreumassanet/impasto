@@ -196,6 +196,13 @@ Singleton {
         root.begin()
     }
 
+    // Asked for while locked, when it would take the lock down with it.
+    property bool reloadOwed: false
+    onLockedChanged: {
+        if (!root.locked && root.reloadOwed)
+            Quickshell.reload(false)
+    }
+
     // The compositor took the lock away; nobody has unlocked.
     function lost(): void {
         console.warn("The compositor ended the lock; the screen is not covered.")

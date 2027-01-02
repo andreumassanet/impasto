@@ -569,8 +569,10 @@ Scope {
         target: "shell"
 
         function reload(): string {
-            if (LockService.locked || LockService.pendingCapture)
-                return root.fail("the screen is locked")
+            if (LockService.locked || LockService.pendingCapture) {
+                LockService.reloadOwed = true
+                return root.ok({ waiting: "the screen is locked" })
+            }
             Quickshell.reload(false)
             return root.ok()
         }

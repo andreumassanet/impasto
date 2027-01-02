@@ -620,7 +620,11 @@ reload_shell() {
             [[ $answer == *'Not ready'* ]] || break
             sleep 0.25
         done
-        if [[ -n $answer ]]; then touch "$HOME/.config/quickshell/shell.qml"; fi
+        if [[ $answer == *'"waiting"'* ]]; then
+            say 'the shell reloads once the screen is unlocked'
+            return 0
+        fi
+        if [[ -n $answer && $answer != *'"ok"'* ]]; then touch "$HOME/.config/quickshell/shell.qml"; fi
         say 'reloaded the shell'
         return 0
     done

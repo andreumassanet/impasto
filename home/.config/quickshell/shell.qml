@@ -310,8 +310,7 @@ ShellRoot {
     LockScreen {}
 
     // A file changed under the shell reloads it, which would open a locked
-    // session without a password. What changed meanwhile is loaded once
-    // unlocked, on the next change or by hand.
+    // session without a password. `shell reload` waits for the unlock.
     Binding {
         target: Quickshell
         property: "watchFiles"
