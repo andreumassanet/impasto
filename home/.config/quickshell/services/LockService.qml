@@ -409,7 +409,7 @@ Singleton {
         interval: 1000
         repeat: true
         triggeredOnStart: true
-        running: root.locked
+        running: root.locked && root.awake
         onTriggered: root.keyboardReader.running = true
     }
 
