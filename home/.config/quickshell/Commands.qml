@@ -348,6 +348,13 @@ Scope {
             MediaService.previous()
             return root.ok()
         }
+
+        function cycle(): string {
+            if (!MediaService.several)
+                return root.fail("only one player")
+            MediaService.cycle()
+            return root.ok({ player: MediaService.identity })
+        }
     }
 
     // ── CAPTURE ─────────────────────────────────────────────────────────────

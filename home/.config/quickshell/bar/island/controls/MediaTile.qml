@@ -75,6 +75,17 @@ ClippingRectangle {
         cursorShape: Qt.PointingHandCursor
     }
 
+    // On to the next player, with more than one around.
+    IconButton {
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 6
+        visible: MediaService.several
+        quiet: !root.covered
+        icon: "swap"
+        onClicked: MediaService.cycle()
+    }
+
     Column {
         anchors.centerIn: parent
         visible: !MediaService.available

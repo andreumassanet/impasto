@@ -83,6 +83,7 @@ COMMANDS = {
         "toggle": ("media", "toggle", [], [], "play or pause"),
         "next": ("media", "next", [], [], "the next track"),
         "prev": ("media", "prev", [], [], "the previous track"),
+        "switch": ("media", "cycle", [], [], "on to the next player"),
         "": ("media", "get", [], [], "what is playing"),
     },
     "game": {

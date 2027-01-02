@@ -20,7 +20,8 @@ import "../../components"
 // shell uses (`mediaCover`) and turning with the music when round, beside the
 // track, over a seek bar, the controls and a switcher when more than one
 // player is around; and the lyrics, the line being sung large.
-// Space plays or pauses, Left and Right seek by 5 seconds.
+// Space plays or pauses, Left and Right seek by 5 seconds,
+// Tab goes to the next player.
 FocusScope {
     id: root
 
@@ -34,10 +35,9 @@ FocusScope {
     Component.onDestruction: {
         MediaService.release()
         LyricsService.release()
-        // A player picked here is picked for as long as the panel is open.
-        MediaService.choose(null)
     }
 
+    Keys.onTabPressed: MediaService.cycle()
     Keys.onSpacePressed: MediaService.toggle()
     Keys.onLeftPressed: MediaService.seek((MediaService.position - 5) / Math.max(1, MediaService.length))
     Keys.onRightPressed: MediaService.seek((MediaService.position + 5) / Math.max(1, MediaService.length))
@@ -219,23 +219,23 @@ FocusScope {
 
             // The player switcher, with more than one player around.
             Item {
-                visible: MediaService.players.length > 1
+                visible: MediaService.several
                 Layout.fillHeight: true
             }
 
             SegmentedControl {
                 Layout.fillWidth: true
-                visible: MediaService.players.length > 1
+                visible: MediaService.several
                 stretch: true
                 onCard: false
                 options: MediaService.players.map((player, index) =>
-                    ({ id: String(index), label: player.identity || Tr.t("Player") }))
+                    ({ id: String(index), label: MediaService.nameOf(player) || Tr.t("Player") }))
                 current: String(MediaService.players.indexOf(MediaService.active))
                 onSelected: id => MediaService.choose(MediaService.players[parseInt(id)])
             }
 
             Item {
-                visible: MediaService.players.length < 2
+                visible: !MediaService.several
                 Layout.fillHeight: true
             }
         }

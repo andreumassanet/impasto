@@ -81,9 +81,10 @@ Card {
 
         Item { Layout.fillHeight: true }
 
-        Row {
+        RowLayout {
             // The icon, not its hover ground, lines up with the words.
             Layout.leftMargin: -(Theme.controlSmall - Theme.iconSmall) / 2
+            Layout.fillWidth: true
             spacing: 4
 
             IconButton {
@@ -102,6 +103,15 @@ Card {
                 icon: "next"
                 available: MediaService.canNext
                 onClicked: MediaService.next()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // On to the next player, with more than one around.
+            IconButton {
+                visible: MediaService.several
+                icon: "swap"
+                onClicked: MediaService.cycle()
             }
         }
 
