@@ -38,27 +38,8 @@ Singleton {
             root.screen(true)
     }
 
-    // One monitor per value, built anew when it changes: an `IdleMonitor`
-    // whose timeout changes after it exists stops reporting (Quickshell 0.3.2
-    // asks the compositor again but listens to the old request), and every
-    // timeout changes once at startup, when the settings are read.
-    component Watch: Variants {
-        id: watch
-
-        property int minutes: 0
-        readonly property bool isIdle: watch.instances[0]?.isIdle ?? false
-
-        model: watch.minutes > 0 && !root.keepAwake ? [watch.minutes * 60] : []
-
-        IdleMonitor {
-            required property int modelData
-
-            timeout: modelData
-            respectInhibitors: true
-        }
-    }
-
-    readonly property Watch lockWatch: Watch {
+    readonly property IdleWatch lockWatch: IdleWatch {
+        held: root.keepAwake
         minutes: root.lockAfter
 
         // `lock()` is a no-op when already locked.
@@ -68,12 +49,14 @@ Singleton {
         }
     }
 
-    readonly property Watch screenWatch: Watch {
+    readonly property IdleWatch screenWatch: IdleWatch {
+        held: root.keepAwake
         minutes: root.screenAfter
         onIsIdleChanged: root.screen(!isIdle)
     }
 
-    readonly property Watch sleepWatch: Watch {
+    readonly property IdleWatch sleepWatch: IdleWatch {
+        held: root.keepAwake
         minutes: root.suspendAfter
 
         // The session action locks and waits for the compositor to confirm
