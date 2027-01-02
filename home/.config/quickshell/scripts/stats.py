@@ -244,6 +244,90 @@ def report(before, after, slow=None):
     }
 
 
+def idle_counter(card):
+    """(milliseconds the main engine has slept, unit-free) for Intel, or None."""
+    for path in ("device/tile0/gt0/gtidle/idle_residency_ms", "gt/gt0/rc6_residency_ms"):
+        value = read(f"{card}/{path}").strip()
+        if value.isdigit():
+            return int(value)
+    return None
+
+
+def graphics(before, span):
+    """The load of each graphics card, and the counters for the next turn.
+
+    A card that is powered down is reported asleep and not asked: the question
+    would wake it. `load` is None for one that does not say.
+    """
+    cards, counters_now = [], {}
+    nvidia = []
+    for card in sorted(glob.glob("/sys/class/drm/card[0-9]*")):
+        if "-" in os.path.basename(card):
+            continue
+        vendor = read(f"{card}/device/vendor").strip()
+        if not vendor:
+            continue
+        asleep = read(f"{card}/device/power/runtime_status").strip() == "suspended"
+        entry = {"id": os.path.basename(card), "asleep": asleep, "load": None}
+        if asleep:
+            pass
+        elif vendor == "0x1002":
+            busy = read(f"{card}/device/gpu_busy_percent").strip()
+            entry["load"] = float(busy) if busy.isdigit() else None
+        elif vendor == "0x8086":
+            idle = idle_counter(card)
+            if idle is not None:
+                counters_now[card] = idle
+                entry["load"] = 0.0
+                if card in before and span > 0:
+                    slept = (idle - before[card]) / (span * 1000)
+                    entry["load"] = round(max(0.0, min(1.0, 1 - slept)) * 100, 1)
+        elif vendor == "0x10de":
+            nvidia.append(entry)
+        cards.append(entry)
+    if nvidia and shutil.which("nvidia-smi"):
+        try:
+            answer = subprocess.run(
+                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=5).stdout.split()
+        except (OSError, subprocess.SubprocessError):
+            answer = []
+        for entry, load in zip(nvidia, answer):
+            entry["load"] = float(load) if load.isdigit() else None
+    return cards, counters_now
+
+
+def failed_units():
+    """The services that failed, the machine's and the session's."""
+    names = []
+    for scope in ([], ["--user"]):
+        try:
+            answer = subprocess.run(
+                ["systemctl", *scope, "list-units", "--failed", "--plain", "--no-legend", "--full"],
+                capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        names += [line.split()[0] for line in answer.splitlines() if line.split()]
+    return names
+
+
+def watch_details(interval):
+    """What only the open panel shows, one line per interval."""
+    (cards, before), last = graphics({}, 0), time.monotonic()
+    # Said at once, so the panel opens with its tiles in place.
+    print(json.dumps({"graphics": cards, "failed": []}), flush=True)
+    failed = failed_units()
+    # The first load needs two samples, close together so it is not waited for.
+    wait = SAMPLE_WINDOW
+    while True:
+        time.sleep(wait)
+        now = time.monotonic()
+        cards, before = graphics(before, now - last)
+        last = now
+        print(json.dumps({"graphics": cards, "failed": failed}), flush=True)
+        wait = interval
+
+
 def snapshot():
     """A single reading, for a caller that wants one and then goes away."""
     before = counters()
@@ -270,6 +354,8 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) > 1 and sys.argv[1] == "watch":
             watch(float(sys.argv[2]) if len(sys.argv) > 2 else 3.0)
+        elif len(sys.argv) > 1 and sys.argv[1] == "details":
+            watch_details(float(sys.argv[2]) if len(sys.argv) > 2 else 3.0)
         else:
             print(json.dumps(snapshot()))
     except (KeyboardInterrupt, BrokenPipeError):

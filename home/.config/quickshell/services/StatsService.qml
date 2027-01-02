@@ -97,6 +97,35 @@ Singleton {
         onTriggered: sampler.running = root.wanted
     }
 
+    // ── ONLY WHILE THE PANEL IS OPEN ────────────────────────────────────────
+
+    // `{ id, asleep, load }` per graphics card, the load null where the card
+    // does not say, and the names of the services that failed.
+    property var graphics: []
+    property var failed: []
+
+    property int readers: 0
+    function subscribe(): void { root.readers++ }
+    function release(): void { root.readers = Math.max(0, root.readers - 1) }
+
+    readonly property Process details: Process {
+        command: [Quickshell.shellPath("scripts/stats.py"), "details",
+                  `${root.pollInterval / 1000}`]
+        running: root.readers > 0
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                try {
+                    const data = JSON.parse(line)
+                    root.graphics = data.graphics ?? []
+                    root.failed = data.failed ?? []
+                } catch (error) {
+                    console.warn("Cannot parse the machine details:", error)
+                }
+            }
+        }
+    }
+
     function push(series: var, value: real): var {
         const next = series.concat([value])
         return next.length > root.historyLength
