@@ -18,6 +18,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 
 import "./bar"
 import "./capture"
@@ -83,6 +84,44 @@ ShellRoot {
         void ProfileService.arrived
         // Lists the virtual camera, so a call can pick it.
         void CameraService.ready
+    }
+
+    // ── HELD NOTIFICATIONS ──────────────────────────────────────────────────
+    //
+    // They wait while the screen is shared or the window in front is full
+    // screen: work on a second screen goes on hearing them. Let go a moment
+    // later, so crossing between two full screen windows does not.
+    readonly property bool occupied: SettingsService.holdNotifications
+        && (PrivacyService.sharing || (ToplevelManager.activeToplevel?.fullscreen ?? false))
+
+    onOccupiedChanged: {
+        if (root.occupied)
+            NotificationService.holding = true
+        else
+            letGo.restart()
+    }
+
+    Timer {
+        id: letGo
+
+        interval: 1500
+        onTriggered: NotificationService.holding = root.occupied
+    }
+
+    Connections {
+        target: NotificationService
+
+        function onReleased(count: int, senders: var): void {
+            NoticeService.say("held", {
+                summary: count === 1 ? Tr.t("1 notification while you were busy")
+                    : Tr.t("%1 notifications while you were busy").arg(count),
+                body: senders.slice(0, 4).join(", "),
+                icon: "impasto-bell",
+                transient: true,
+                actions: [{ id: "default", label: Tr.t("Show"),
+                            run: () => root.island?.open("controls") }]
+            })
+        }
     }
 
     // ── SCREENS ─────────────────────────────────────────────────────────────

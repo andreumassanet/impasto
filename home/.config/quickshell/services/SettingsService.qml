@@ -158,6 +158,7 @@ Singleton {
     readonly property alias powerFollowsCharger: config.powerFollowsCharger
     readonly property alias powerOnMains: config.powerOnMains
     readonly property alias powerOnBattery: config.powerOnBattery
+    readonly property alias holdNotifications: config.holdNotifications
     readonly property alias idleLockBattery: config.idleLockBattery
     readonly property alias idleScreenBattery: config.idleScreenBattery
     readonly property alias idleSuspendBattery: config.idleSuspendBattery
@@ -1052,6 +1053,10 @@ Singleton {
         property bool powerFollowsCharger: false
         property string powerOnMains: "balanced"
         property string powerOnBattery: "power-saver"
+
+        // Notifications wait while the screen is shared or the window in front
+        // is full screen.
+        property bool holdNotifications: false
 
         // The profile the power tile's press goes to from balanced: the last
         // one picked that is not balanced. Saver first, the one a laptop

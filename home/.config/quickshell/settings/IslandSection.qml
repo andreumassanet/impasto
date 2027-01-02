@@ -174,6 +174,16 @@ SettingsSection {
         }
 
         SettingRow {
+            label: Tr.t("Hold them while you share or watch")
+            reading: Tr.t("With the screen shared or a window full screen, and told together after")
+
+            ToggleSwitch {
+                checked: SettingsService.holdNotifications
+                onToggled: SettingsService.set("holdNotifications", !SettingsService.holdNotifications)
+            }
+        }
+
+        SettingRow {
             label: Tr.t("Volume and brightness")
 
             SegmentedControl {

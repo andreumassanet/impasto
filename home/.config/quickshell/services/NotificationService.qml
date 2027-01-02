@@ -548,6 +548,11 @@ Singleton {
         const isCritical = notification.urgency === NotificationUrgency.Critical
         if (rule === "silent" || (root.doNotDisturb && !isCritical))
             return
+        if (root.holding && !isCritical) {
+            if (!notification.transient)
+                root.held = root.held.concat([notification.appName || notification.summary])
+            return
+        }
 
         // Newest wins, except over a critical one. The newcomer is still
         // recorded.
@@ -556,6 +561,28 @@ Singleton {
 
         root.current = notification
         root.arrived(notification)
+    }
+
+    // ── HELD ────────────────────────────────────────────────────────────────
+
+    // While the screen is shared or full (`shell.qml`). After, what waited is
+    // told in one line.
+    property bool holding: false
+    property var held: []
+
+    signal released(int count, var senders)
+
+    onHoldingChanged: {
+        if (root.holding) {
+            if (root.current && !root.critical)
+                root.dismiss()
+            return
+        }
+        const waited = root.held
+        root.held = []
+        if (waited.length > 0)
+            root.released(waited.length, Array.from(new Set(waited.map(root.senderOf)))
+                .filter(name => name !== ""))
     }
 
     // Takes it off the island without telling the application it was acted on.

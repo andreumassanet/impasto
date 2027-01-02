@@ -33,7 +33,7 @@ QtObject {
             "Position", "A glance on hover", "Sound bars while music plays",
             "Clock", "Clock format", "Show the date", "Show seconds", "Beside the time"] },
         { section: "island", tab: "notifications", names: [
-            "Time on screen", "Do not disturb", "Volume and brightness", "Other changes",
+            "Time on screen", "Do not disturb", "Hold them while you share or watch", "Volume and brightness", "Other changes",
             "Per application"] },
         { section: "controls", tab: "", names: [
             "Edit control centre", "Volume above 100 %"] },
