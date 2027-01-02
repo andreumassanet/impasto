@@ -37,7 +37,10 @@ def is_true(section, key):
 
 
 def locale_keys():
-    """Return the locale suffixes to try, most specific first (Desktop Entry spec, "Localized values for keys")."""
+    """The locale suffixes to try, most specific first.
+
+    As the Desktop Entry spec orders them, under "Localized values for keys".
+    """
     value = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
     value, _, modifier = value.partition("@")
     value = value.split(".", 1)[0]
@@ -59,7 +62,7 @@ LOCALE_KEYS = locale_keys()
 
 
 def localized(section, key, fallback=""):
-    """Return the value of key in the user's language, or the untranslated one."""
+    """The value of key in the user's language, or the untranslated one."""
     for suffix in LOCALE_KEYS:
         value = section.get(f"{key}[{suffix}]", "").strip()
         if value:
@@ -84,15 +87,17 @@ def read_entry(path):
     if not name:
         return None
 
-    # the untranslated name and keywords stay searchable: "firefox" or "terminal" still finds the app
-    keywords = " ".join([name, section.get("Name", ""), localized(section, "Keywords"), section.get("Keywords", ""),
-                         localized(section, "GenericName")])
+    # The untranslated ones stay searchable: "files" still finds Archivos.
+    keywords = " ".join([localized(section, "Keywords"), section.get("Keywords", ""),
+                         localized(section, "GenericName"), section.get("GenericName", "")])
     return {
         "kind": "app",
         "id": os.path.basename(path),
         "name": name,
+        # What some windows are classed by, whatever the language.
+        "original": section.get("Name", "").strip() or name,
         "subtitle": localized(section, "Comment") or localized(section, "GenericName", "Application"),
-        "keywords": keywords.lower(),
+        "keywords": keywords,
         # The desktop entry's own icon name, resolved against the icon theme by
         # the shell. Empty is fine: the launcher falls back to a glyph.
         "icon": section.get("Icon", "").strip(),

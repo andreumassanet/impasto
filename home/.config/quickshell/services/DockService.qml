@@ -164,7 +164,7 @@ Singleton {
         for (const app of root.applications) {
             const base = app.id.replace(/\.desktop$/, "")
             const wmclass = app.wmclass ?? ""
-            claim(app.name, app.id, 1)
+            claim(app.original, app.id, 1)
             claim(root.binaryOf(app.exec), app.id, 2)
             // `org.kde.okular` often has the window class `okular`.
             claim(base.split(".").pop(), app.id, 3)

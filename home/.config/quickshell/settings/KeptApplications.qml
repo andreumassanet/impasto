@@ -23,7 +23,7 @@ import "../components"
 ColumnLayout {
     id: root
 
-    readonly property string term: search.text.trim().toLowerCase()
+    readonly property string term: LauncherService.fold(search.text.trim())
 
     // Every application the launcher indexes, minus those already kept.
     readonly property var offered: {
@@ -33,10 +33,8 @@ ColumnLayout {
         for (const app of LauncherService.applications) {
             if (DockService.isPinned(app.id))
                 continue
-            if (!app.name.toLowerCase().includes(root.term)
-                    && !app.keywords.includes(root.term))
-                continue
-            list.push(app)
+            if (LauncherService.matches(app, root.term))
+                list.push(app)
         }
         return list
     }

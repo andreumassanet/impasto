@@ -222,7 +222,10 @@ QtObject {
                 if (!text || text.trim() === "")
                     return
                 try {
-                    root.applications = JSON.parse(text)
+                    root.applications = JSON.parse(text).map(app => Object.assign(app, {
+                        names: [root.fold(app.name), root.fold(app.original)],
+                        keywords: root.fold(app.keywords)
+                    }))
                 } catch (error) {
                     console.warn("Cannot parse the application list:", error)
                 }
@@ -232,6 +235,16 @@ QtObject {
 
     // Launches use execDetached, not Process: a Process child dies with a
     // config reload, and gtk-launch run that way exits 0 without launching.
+
+    // Accents and case aside, so "camara" finds Cámara.
+    function fold(text: string): string {
+        return (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    }
+
+    // By either name or a keyword. The term is already folded.
+    function matches(app: var, term: string): bool {
+        return app.names.some(name => name.includes(term)) || app.keywords.includes(term)
+    }
 
     function refresh(): void {
         root.applicationsProcess.running = true
@@ -313,22 +326,21 @@ QtObject {
     //   4. name
     //
     // With `order` set to alphabetical only 1 and 4 apply.
-    function rank(term: string): var {
+    function rank(query: string): var {
+        const term = root.fold(query)
+        const leads = app => app.names.some(name => name.startsWith(term)) ? 0 : 1
         const found = []
         for (const app of root.applications) {
-            if (term !== "" && !app.name.toLowerCase().includes(term)
-                    && !app.keywords.includes(term))
-                continue
-            found.push(app)
+            if (root.matches(app, term))
+                found.push(app)
         }
 
         const byUse = root.order !== "alphabetical"
         found.sort((a, b) => {
             if (term !== "") {
-                const leadA = a.name.toLowerCase().startsWith(term) ? 0 : 1
-                const leadB = b.name.toLowerCase().startsWith(term) ? 0 : 1
-                if (leadA !== leadB)
-                    return leadA - leadB
+                const lead = leads(a) - leads(b)
+                if (lead !== 0)
+                    return lead
             }
             if (byUse) {
                 const weight = root.weightOf(b) - root.weightOf(a)
