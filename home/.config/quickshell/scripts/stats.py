@@ -141,29 +141,34 @@ def disks():
         return []
     try:
         result = subprocess.run(
-            ["df", "-B1", "--output=size,used,fstype,target"],
+            ["df", "-B1", "--output=size,used,avail,fstype,target"],
             capture_output=True, text=True, timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return []
 
-    skip = {"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs"}
+    skip = {"tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs",
+            "iso9660", "udf", "erofs"}
     devices = mounted_from()
     entries = {}
     for line in result.stdout.splitlines()[1:]:
         # The mount point last, since it can hold spaces.
-        fields = line.split(None, 3)
-        if len(fields) < 4:
+        fields = line.split(None, 4)
+        if len(fields) < 5:
             continue
-        size, used, fstype, target = fields
+        size, used, available, fstype, target = fields
         if fstype in skip or not size.isdigit() or int(size) == 0 or not used.isdigit():
+            continue
+        # An AppImage mounts itself, always full.
+        if target.startswith("/tmp/.mount_"):
             continue
         # Every btrfs subvolume reports the whole disk: one line a device,
         # under its shortest path.
         device = devices.get(target, target)
         if device in entries and len(entries[device]["target"]) <= len(target):
             continue
-        entries[device] = {"target": target, "total": int(size), "used": int(used)}
+        entries[device] = {"target": target, "total": int(size), "used": int(used),
+                           "available": int(available) if available.isdigit() else 0}
     return sorted(entries.values(), key=lambda entry: -entry["total"])
 
 

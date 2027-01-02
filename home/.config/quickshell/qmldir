@@ -30,6 +30,8 @@ singleton SessionService     1.0 services/SessionService.qml
 singleton NetworkService     1.0 services/NetworkService.qml
 singleton FontService        1.0 services/FontService.qml
 singleton IconService        1.0 services/IconService.qml
+singleton NoticeService      1.0 services/NoticeService.qml
+singleton WarningService     1.0 services/WarningService.qml
 singleton StatsService       1.0 services/StatsService.qml
 singleton KeyboardService    1.0 services/KeyboardService.qml
 singleton TimerService       1.0 services/TimerService.qml

@@ -473,13 +473,15 @@ Singleton {
     readonly property int buttonPad: 28
     readonly property int buttonHeight: Theme.controlHeight
 
-    // Labels short enough, together, to sit beside the text.
+    // Labels short enough, together and with the title, to sit beside it.
     readonly property int inlineLetters: 20
+    readonly property int inlineLine: 34
 
     function inlineButtons(notification: var): bool {
         const buttons = root.buttonsOf(notification)
-        return buttons.length <= 2
-            && buttons.reduce((sum, action) => sum + action.text.length, 0) <= root.inlineLetters
+        const letters = buttons.reduce((sum, action) => sum + action.text.length, 0)
+        return letters === 0 || (buttons.length <= 2 && letters <= root.inlineLetters
+            && letters + (notification?.summary ?? "").length <= root.inlineLine)
     }
 
     readonly property int toastHeight: 2 * root.toastPadding + root.toastRow
