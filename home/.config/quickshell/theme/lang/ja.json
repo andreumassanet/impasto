@@ -1225,5 +1225,9 @@
     "This network asks you to sign in": "このネットワークはログインが必要です",
     "Sign in": "ログイン",
     "Sign in to reach the internet": "ログインするとインターネットに接続できます",
-    "Every night": "毎晩"
+    "Every night": "毎晩",
+    "Other times on battery": "バッテリー時は別の時間",
+    "Lock after, on battery": "ロックまで（バッテリー時）",
+    "Screen off after, on battery": "画面オフまで（バッテリー時）",
+    "Suspend after, on battery": "スリープまで（バッテリー時）"
 }

@@ -1225,5 +1225,9 @@
     "This network asks you to sign in": "Эта сеть требует входа",
     "Sign in": "Войти",
     "Sign in to reach the internet": "Войдите, чтобы получить доступ к интернету",
-    "Every night": "Каждую ночь"
+    "Every night": "Каждую ночь",
+    "Other times on battery": "Другое время от батареи",
+    "Lock after, on battery": "Блокировка через, от батареи",
+    "Screen off after, on battery": "Отключение экрана через, от батареи",
+    "Suspend after, on battery": "Сон через, от батареи"
 }

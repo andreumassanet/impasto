@@ -12,22 +12,43 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 
-// Idle lock, screen off and suspend, in place of hypridle.
+// Idle dim, lock, screen off and suspend, in place of hypridle.
 //
 // Quickshell's `IdleMonitor` speaks `ext-idle-notify` directly, so timeouts
 // follow the settings live with no daemon to restart. A timeout of zero means
-// never. `respectInhibitors` lets video players hold all three off.
+// never. `respectInhibitors` lets video players hold all of them off.
 Singleton {
     id: root
 
     // Minutes; `IdleMonitor` takes seconds.
-    readonly property int lockAfter: SettingsService.idleLock
-    readonly property int screenAfter: SettingsService.idleScreen
-    readonly property int suspendAfter: SettingsService.idleSuspend
+    readonly property int lockAfter: root.timeFor(SettingsService.idleLock, SettingsService.idleLockBattery)
+    readonly property int screenAfter: root.timeFor(SettingsService.idleScreen, SettingsService.idleScreenBattery)
+    readonly property int suspendAfter: root.timeFor(SettingsService.idleSuspend, SettingsService.idleSuspendBattery)
 
-    // Keeps the screen on: while set, none of the three acts. Not stored, so
+    function timeFor(onCharger: int, onBattery: int): int {
+        return UPower.onBattery && onBattery >= 0 ? onBattery : onCharger
+    }
+
+    // The screen dims this many seconds before the first of the three: time to
+    // move the pointer and keep it.
+    readonly property int warning: 30
+    readonly property int firstAfter: {
+        const set = [root.lockAfter, root.screenAfter, root.suspendAfter].filter(minutes => minutes > 0)
+        return set.length > 0 ? Math.min(...set) : 0
+    }
+
+    // Drawn by `SunsetService` as a lower gamma: it covers every screen and
+    // stays out of the lock's picture of the desktop.
+    readonly property bool dimmed: root.dimWatch.isIdle
+    readonly property IdleWatch dimWatch: IdleWatch {
+        held: root.keepAwake
+        seconds: Math.max(0, root.firstAfter * 60 - root.warning)
+    }
+
+    // Keeps the screen on: while set, none of them acts. Not stored, so
     // a new session starts as the settings say, but kept over a reload.
     property alias keepAwake: kept.keepAwake
 
@@ -48,7 +69,7 @@ Singleton {
 
     readonly property IdleWatch lockWatch: IdleWatch {
         held: root.keepAwake
-        minutes: root.lockAfter
+        seconds: root.lockAfter * 60
 
         // `lock()` is a no-op when already locked.
         onIsIdleChanged: {
@@ -59,13 +80,13 @@ Singleton {
 
     readonly property IdleWatch screenWatch: IdleWatch {
         held: root.keepAwake
-        minutes: root.screenAfter
+        seconds: root.screenAfter * 60
         onIsIdleChanged: root.screen(!isIdle)
     }
 
     readonly property IdleWatch sleepWatch: IdleWatch {
         held: root.keepAwake
-        minutes: root.suspendAfter
+        seconds: root.suspendAfter * 60
 
         // The session action locks and waits for the compositor to confirm
         // before suspending.

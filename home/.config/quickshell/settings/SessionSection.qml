@@ -426,6 +426,9 @@ SettingsSection {
         }
     }
 
+    readonly property bool idleApart: SettingsService.idleLockBattery >= 0
+        || SettingsService.idleScreenBattery >= 0 || SettingsService.idleSuspendBattery >= 0
+
     // ── WHEN YOU LEAVE ──────────────────────────────────────────────────────
 
     SettingGroup {
@@ -468,6 +471,41 @@ SettingsSection {
             figure: SettingsService.idleSuspend === 0
                 ? Tr.t("Never") : `${SettingsService.idleSuspend} min`
             onMoved: value => SettingsService.set("idleSuspend", Math.round(value))
+        }
+
+        SettingRow {
+            visible: BatteryService.available
+            label: Tr.t("Other times on battery")
+
+            ToggleSwitch {
+                checked: root.idleApart
+                onToggled: {
+                    const apart = root.idleApart
+                    for (const key of ["idleLock", "idleScreen", "idleSuspend"])
+                        SettingsService.set(`${key}Battery`, apart ? -1 : SettingsService[key])
+                }
+            }
+        }
+
+        Repeater {
+            model: BatteryService.available && root.idleApart ? [
+                { key: "idleLockBattery", label: Tr.t("Lock after, on battery") },
+                { key: "idleScreenBattery", label: Tr.t("Screen off after, on battery") },
+                { key: "idleSuspendBattery", label: Tr.t("Suspend after, on battery") }
+            ] : []
+
+            SettingSlider {
+                required property var modelData
+                readonly property int minutes: Math.max(0, SettingsService[modelData.key])
+
+                label: modelData.label
+                value: minutes
+                from: 0
+                to: 60
+                unit: " min"
+                figure: minutes === 0 ? Tr.t("Never") : `${minutes} min`
+                onMoved: value => SettingsService.set(modelData.key, Math.round(value))
+            }
         }
     }
 }

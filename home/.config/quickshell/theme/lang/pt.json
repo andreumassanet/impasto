@@ -1225,5 +1225,9 @@
     "This network asks you to sign in": "Esta rede pede que você entre",
     "Sign in": "Entrar",
     "Sign in to reach the internet": "Entre para acessar a internet",
-    "Every night": "Toda noite"
+    "Every night": "Toda noite",
+    "Other times on battery": "Outros tempos na bateria",
+    "Lock after, on battery": "Bloquear após, na bateria",
+    "Screen off after, on battery": "Desligar a tela após, na bateria",
+    "Suspend after, on battery": "Suspender após, na bateria"
 }

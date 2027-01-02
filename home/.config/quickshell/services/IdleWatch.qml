@@ -17,11 +17,11 @@ import Quickshell.Wayland
 Variants {
     id: root
 
-    property int minutes: 0
+    property int seconds: 0
     property bool held: false
     readonly property bool isIdle: root.instances[0]?.isIdle ?? false
 
-    model: root.minutes > 0 && !root.held ? [root.minutes * 60] : []
+    model: root.seconds > 0 && !root.held ? [root.seconds] : []
 
     IdleMonitor {
         required property int modelData

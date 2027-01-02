@@ -1225,5 +1225,9 @@
     "This network asks you to sign in": "Dieses Netzwerk verlangt eine Anmeldung",
     "Sign in": "Anmelden",
     "Sign in to reach the internet": "Melde dich an, um ins Internet zu kommen",
-    "Every night": "Jede Nacht"
+    "Every night": "Jede Nacht",
+    "Other times on battery": "Andere Zeiten im Akkubetrieb",
+    "Lock after, on battery": "Sperren nach, im Akkubetrieb",
+    "Screen off after, on battery": "Bildschirm aus nach, im Akkubetrieb",
+    "Suspend after, on battery": "Bereitschaft nach, im Akkubetrieb"
 }

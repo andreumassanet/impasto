@@ -81,7 +81,7 @@ QtObject {
             "You", "Picture", "Name"] },
         { section: "session", tab: "face", names: ["Face unlock"] },
         { section: "session", tab: "idle", names: [
-            "Lock after", "Screen off after", "Suspend after"] },
+            "Lock after", "Screen off after", "Suspend after", "Other times on battery"] },
         { section: "system", tab: "profiles", names: ["Reset this profile"] },
         { section: "system", tab: "machine", names: [
             "Language", "Version", "Processor", "Memory", "Uptime"] },

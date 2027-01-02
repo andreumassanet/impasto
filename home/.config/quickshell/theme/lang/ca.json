@@ -1225,5 +1225,9 @@
     "This network asks you to sign in": "Aquesta xarxa demana iniciar sessió",
     "Sign in": "Inicia la sessió",
     "Sign in to reach the internet": "Inicia la sessió per tenir internet",
-    "Every night": "Cada nit"
+    "Every night": "Cada nit",
+    "Other times on battery": "Altres temps amb bateria",
+    "Lock after, on battery": "Bloqueja després de, amb bateria",
+    "Screen off after, on battery": "Apaga la pantalla després de, amb bateria",
+    "Suspend after, on battery": "Suspèn després de, amb bateria"
 }

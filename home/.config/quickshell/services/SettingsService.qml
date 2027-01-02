@@ -155,6 +155,9 @@ Singleton {
     readonly property alias nightSchedule: config.nightSchedule
     readonly property alias nightFrom: config.nightFrom
     readonly property alias nightTo: config.nightTo
+    readonly property alias idleLockBattery: config.idleLockBattery
+    readonly property alias idleScreenBattery: config.idleScreenBattery
+    readonly property alias idleSuspendBattery: config.idleSuspendBattery
     readonly property alias powerTileProfile: config.powerTileProfile
     readonly property alias brightnessBelowFloor: config.brightnessBelowFloor
     readonly property alias lidPolicy: config.lidPolicy
@@ -1024,6 +1027,10 @@ Singleton {
         // Idle timeouts in minutes, 0 = never; all off by default.
         // `IdleService` runs one monitor per value.
         property int idleLock: 0
+        // The same on battery; -1 is as on the charger.
+        property int idleLockBattery: -1
+        property int idleScreenBattery: -1
+        property int idleSuspendBattery: -1
         property int idleScreen: 0
         property int idleSuspend: 0
 

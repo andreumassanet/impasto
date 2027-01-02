@@ -19,8 +19,9 @@ import "../theme"
 // shader, that stays out of screenshots and survives `hyprctl reload`.
 //
 // The same process darkens the picture past the backlight's floor
-// (`BrightnessService.dim`), as a gamma below 100 %, so it runs while either
-// is wanted, at the identity when only the dim is. The compositor restores
+// (`BrightnessService.dim`) and before the idle lock (`IdleService.dimmed`), as
+// a gamma below 100 %, so it runs while any of them is wanted, at the identity
+// when only a dim is. The compositor restores
 // the ramp when the client disconnects. Changes go through `hyprctl
 // hyprsunset` rather than a restart, which would flash daylight, coalesced
 // to 120 ms while a slider is dragged.
@@ -40,7 +41,8 @@ Singleton {
 
     readonly property bool on: SettingsService.nightLight && root.filter.running
 
-    readonly property int gamma: Math.round(100 * (1 - BrightnessService.dim))
+    readonly property int gamma: Math.round(100 * (1 - Math.max(BrightnessService.dim,
+        IdleService.dimmed ? 0.5 : 0)))
 
     readonly property string detail: {
         if (!root.available)
