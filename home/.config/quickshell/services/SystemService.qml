@@ -52,10 +52,12 @@ Singleton {
         && root.powerProfile !== "balanced"
 
     // The power page, declared since the island takes its size before the
-    // panel exists: a header and one row per profile.
+    // panel exists: a header, one row per profile and, on a
+    // laptop, the charger's switch.
     readonly property int panelWidth: Theme.panelWidth
     readonly property int panelHeight: Theme.detailBase + Theme.detailGap
         + root.powerProfiles.length * (Theme.rowTall + Theme.joinGap) - Theme.joinGap
+        + (root.portable ? Theme.detailTitle + Theme.panelGap : 0)
 
     readonly property Process statusProcess: Process {
         command: [root.script, "status"]
@@ -113,6 +115,29 @@ Singleton {
     function setPowerProfile(id: string): void {
         if (id !== "balanced")
             SettingsService.set("powerTileProfile", id)
+        if (SettingsService.powerFollowsCharger)
+            SettingsService.set(UPower.onBattery ? "powerOnBattery" : "powerOnMains", id)
+        root.applyPowerProfile(id)
+    }
+
+    readonly property bool portable: BatteryService.available
+
+    // The profile kept for the source in use, when it changes or when this is
+    // switched on. Not at the start, where it may be one picked since.
+    function followCharger(): void {
+        if (!SettingsService.powerFollowsCharger || !root.powerAvailable)
+            return
+        const kept = UPower.onBattery ? SettingsService.powerOnBattery : SettingsService.powerOnMains
+        if (root.powerProfiles.some(profile => profile.id === kept))
+            root.applyPowerProfile(kept)
+    }
+
+    readonly property Connections charger: Connections {
+        target: UPower
+        function onOnBatteryChanged(): void { root.followCharger() }
+    }
+
+    function applyPowerProfile(id: string): void {
         PowerProfiles.profile = id === "power-saver" ? PowerProfile.PowerSaver
             : id === "performance" ? PowerProfile.Performance : PowerProfile.Balanced
     }

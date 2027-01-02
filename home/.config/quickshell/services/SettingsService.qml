@@ -155,6 +155,9 @@ Singleton {
     readonly property alias nightSchedule: config.nightSchedule
     readonly property alias nightFrom: config.nightFrom
     readonly property alias nightTo: config.nightTo
+    readonly property alias powerFollowsCharger: config.powerFollowsCharger
+    readonly property alias powerOnMains: config.powerOnMains
+    readonly property alias powerOnBattery: config.powerOnBattery
     readonly property alias idleLockBattery: config.idleLockBattery
     readonly property alias idleScreenBattery: config.idleScreenBattery
     readonly property alias idleSuspendBattery: config.idleSuspendBattery
@@ -386,7 +389,8 @@ Singleton {
         "userName", "userAvatar", "language", "keyboard", "weatherPlace", "githubUser", "markets",
         "emojiTone",
         "doNotDisturb", "nightLight", "nightTemperature", "nightSchedule", "nightFrom", "nightTo", "barHidden", "desktopHidden",
-        "gameMode", "powerTileProfile", "brightnessBelowFloor", "themeTargets", "calendarLinks",
+        "gameMode", "powerTileProfile", "powerFollowsCharger", "powerOnMains", "powerOnBattery",
+        "brightnessBelowFloor", "themeTargets", "calendarLinks",
         "cameraEnabled", "cameraEffect", "cameraReactions", "wallpaperFavourites",
         "recorderAudio", "captureShape", "captureKind"
     ]
@@ -1042,6 +1046,12 @@ Singleton {
         property bool nightSchedule: false
         property int nightFrom: 20
         property int nightTo: 7
+
+        // A power profile for the charger and one for the battery. Picking one
+        // by hand keeps it for the source in use.
+        property bool powerFollowsCharger: false
+        property string powerOnMains: "balanced"
+        property string powerOnBattery: "power-saver"
 
         // The profile the power tile's press goes to from balanced: the last
         // one picked that is not balanced. Saver first, the one a laptop

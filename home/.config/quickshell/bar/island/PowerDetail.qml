@@ -54,4 +54,24 @@ DetailPage {
             }
         }
     }
+
+    // On, the charger and the battery each keep the profile picked with them.
+    Rise {
+        order: 2
+        width: parent.width
+        visible: SystemService.portable
+
+        DetailSection {
+            y: Theme.panelGap
+            title: Tr.t("Change with the charger")
+
+            aside: ToggleSwitch {
+                checked: SettingsService.powerFollowsCharger
+                onToggled: {
+                    SettingsService.set("powerFollowsCharger", !SettingsService.powerFollowsCharger)
+                    SystemService.followCharger()
+                }
+            }
+        }
+    }
 }

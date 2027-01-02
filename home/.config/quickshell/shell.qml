@@ -71,6 +71,8 @@ ShellRoot {
         void LockService.session
         // Says when a network wants a login before it lets anything through.
         void NetworkService.portal
+        // Changes the power profile with the charger.
+        void SystemService.powerAvailable
         // Restores the night light and follows its hours.
         void SunsetService.available
         // Arms the idle monitors.
