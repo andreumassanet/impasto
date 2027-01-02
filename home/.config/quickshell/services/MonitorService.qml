@@ -266,9 +266,8 @@ Singleton {
     }
 
     // The rules last sent, cleared when the arrangement, the screens or the
-    // config change. Hyprland can refuse a value (VRR on a panel without it):
-    // the read after applying still differs, and sending it again re-applied
-    // every settling round, forever, bouncing empty workspaces each time.
+    // config change. Hyprland can refuse a value (VRR on a panel without it),
+    // and the read after applying then still differs.
     property string lastApplied: ""
 
     // ── RECOVERY ────────────────────────────────────────────────────────────
