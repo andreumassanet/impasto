@@ -47,7 +47,7 @@ Singleton {
     readonly property int panelWidth: Theme.panelWidth
     readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailLead
         + Math.max(0, root.dimmable.length * (Theme.centreLevel + Theme.panelGap) - Theme.panelGap)
-        + (SunsetService.available ? Theme.detailLevels(1) + Theme.panelGap + Theme.segmentHeight : 0)
+        + (SunsetService.available ? Theme.detailLevels(1) + 2 * Theme.panelGap + Theme.segmentHeight + Theme.detailTitle : 0)
 
     function iconFor(percent: int): string {
         if (percent < 34)

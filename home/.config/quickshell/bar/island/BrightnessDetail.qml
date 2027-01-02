@@ -92,6 +92,42 @@ DetailPage {
                 current: String(SunsetService.temperature)
                 onSelected: id => SunsetService.setTemperature(Number(id))
             }
+
+            // On and off by itself: from the first hour to the second.
+            DetailSection {
+                title: Tr.t("Every night")
+
+                aside: [
+                    Stepper {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: SettingsService.nightSchedule
+                        maximum: 23
+                        unit: "h"
+                        value: SettingsService.nightFrom
+                        onChanged: value => SettingsService.set("nightFrom", value)
+                    },
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: SettingsService.nightSchedule
+                        name: "right"
+                        size: Theme.iconSmall
+                        color: Theme.textMuted
+                    },
+                    Stepper {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: SettingsService.nightSchedule
+                        maximum: 23
+                        unit: "h"
+                        value: SettingsService.nightTo
+                        onChanged: value => SettingsService.set("nightTo", value)
+                    },
+                    ToggleSwitch {
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: SettingsService.nightSchedule
+                        onToggled: SettingsService.set("nightSchedule", !SettingsService.nightSchedule)
+                    }
+                ]
+            }
         }
     }
 }

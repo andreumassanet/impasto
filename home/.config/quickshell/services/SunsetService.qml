@@ -60,6 +60,32 @@ Singleton {
         SettingsService.set("nightTemperature", Math.round(kelvin / 100) * 100)
     }
 
+    // ── SCHEDULE ────────────────────────────────────────────────────────────
+
+    // The switch is thrown as the hour comes, not held: turned off by hand at
+    // night, it stays off until the next evening.
+    readonly property SystemClock clock: SystemClock {
+        precision: SystemClock.Minutes
+        enabled: SettingsService.nightSchedule
+    }
+
+    // A night that crosses midnight, or a span within the day.
+    function isNight(hour: int, from: int, to: int): bool {
+        return from <= to ? hour >= from && hour < to : hour >= from || hour < to
+    }
+
+    readonly property bool night: root.isNight(root.clock.hours, SettingsService.nightFrom, SettingsService.nightTo)
+    onNightChanged: root.follow()
+
+    // At the start as well: the hour may have come with the shell off.
+    readonly property bool scheduled: SettingsService.arrived && SettingsService.nightSchedule && root.available
+    onScheduledChanged: root.follow()
+
+    function follow(): void {
+        if (root.scheduled && SettingsService.nightLight !== root.night)
+            SettingsService.set("nightLight", root.night)
+    }
+
     readonly property Process probe: Process {
         command: ["sh", "-c", "command -v hyprsunset"]
         running: true
