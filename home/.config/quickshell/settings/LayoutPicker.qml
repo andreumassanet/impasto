@@ -15,25 +15,20 @@ import "../theme"
 import "../services"
 import "../components"
 
-// Hyprland passes the comma-separated list to xkb, which loads the layouts as
-// groups in order: the first is the starting layout and the switch key cycles
-// through the rest. Shows only the chosen layouts until Edit is pressed.
+// xkb loads the layouts as groups in order: the first is the starting layout
+// and the switch key cycles through the rest. Shows only the chosen layouts
+// until Edit is pressed.
 SettingBlock {
     id: root
 
     subject: Tr.t("Layouts, in order")
 
-    // The stored value: a comma-separated list, possibly empty.
-    property string current: ""
+    // Ids as the catalogue has them, "us" or "us(intl)".
+    property var chosen: []
 
     property bool expanded: false
 
-    signal changed(string value)
-
-    readonly property var chosen: root.current
-        .split(",")
-        .map(entry => entry.trim())
-        .filter(entry => entry !== "")
+    signal changed(var ids)
 
     property string filter: ""
 
@@ -57,7 +52,7 @@ SettingBlock {
         } else {
             next.push(id)
         }
-        root.changed(next.join(","))
+        root.changed(next)
     }
 
     RowLayout {

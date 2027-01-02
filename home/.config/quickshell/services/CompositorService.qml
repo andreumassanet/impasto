@@ -101,9 +101,15 @@ Singleton {
     // Controls only write the store; the push follows from the store change,
     // so live changes and reloads share one path.
     function remember(option: string, value: var): void {
-        const key = root.keyboardOptions.indexOf(option) >= 0 ? "keyboard" : "compositor"
+        root.rememberAll({ [option]: value })
+    }
+
+    // Several at once, all of them the keyboard's or none.
+    function rememberAll(values: var): void {
+        const key = root.keyboardOptions.indexOf(Object.keys(values)[0]) >= 0 ? "keyboard" : "compositor"
         const next = Object.assign({}, (key === "keyboard" ? root.keyboard : root.store) ?? ({}))
-        next[option] = String(value)
+        for (const option of Object.keys(values))
+            next[option] = String(values[option])
         SettingsService.set(key, next)
     }
 
@@ -248,8 +254,8 @@ Singleton {
 
     // ── KEYBOARD LAYOUTS ────────────────────────────────────────────────────
     //
-    // Every layout in the xkb rules list. Loaded on demand: only the input
-    // page needs it, and the file is ~47 KB.
+    // Every layout in the xkb rules list, with its variants as `us(intl)`.
+    // Loaded on demand: only the input page needs it, and the file is ~47 KB.
     property var layouts: []
 
     function loadLayouts(): void {
@@ -275,6 +281,29 @@ Singleton {
     function labelForLayout(id: string): string {
         const found = root.layouts.find(entry => entry.id === id)
         return found ? found.label : id
+    }
+
+    // The layouts loaded, each with its variant. Hyprland takes them as two
+    // lists in step.
+    readonly property var chosenLayouts: {
+        const variants = String(root.value("input:kb_variant", "")).split(",")
+        return String(root.value("input:kb_layout", "us")).split(",")
+            .map((entry, at) => ({ layout: entry.trim(), variant: (variants[at] ?? "").trim() }))
+            .filter(entry => entry.layout !== "")
+            .map(entry => entry.variant !== "" ? `${entry.layout}(${entry.variant})` : entry.layout)
+    }
+
+    function chooseLayouts(ids: var): void {
+        const pairs = ids.map(id => /^([^(]+)(?:\((.+)\))?$/.exec(id)).filter(pair => pair)
+        // A second layout is no use unseen, so the bar names it from then on.
+        if (pairs.length > 1 && root.chosenLayouts.length <= 1 && !SettingsService.onBar("keyboard"))
+            SettingsService.setBarZone("right", [{ id: "keyboard", when: "running" }]
+                .concat(SettingsService.barItems("right")))
+        root.rememberAll({
+            "input:kb_layout": pairs.map(pair => pair[1]).join(","),
+            "input:kb_variant": pairs.some(pair => pair[2])
+                ? pairs.map(pair => pair[2] ?? "").join(",") : ""
+        })
     }
 
     // xkb group-switch options, passed through by Hyprland. Without one, a

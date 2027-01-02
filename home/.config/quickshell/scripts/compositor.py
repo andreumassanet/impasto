@@ -50,6 +50,7 @@ OPTIONS = [
     ("decoration:blur:size", "int"),
     ("decoration:blur:passes", "int"),
     ("input:kb_layout", "str"),
+    ("input:kb_variant", "str"),
     # The layout-switch key; without one a second layout is unreachable.
     ("input:kb_options", "str"),
     ("input:repeat_rate", "int"),
@@ -132,7 +133,10 @@ def get(option, kind):
 
 
 def layouts():
-    """Every keyboard layout xkb knows, as {id, label}, from the rules list."""
+    """Every keyboard layout xkb knows, as {id, label}, from the rules list.
+
+    A layout is followed by its variants, written `us(intl)`.
+    """
     for path in XKB_RULES:
         try:
             with open(path, encoding="utf-8", errors="replace") as handle:
@@ -141,20 +145,27 @@ def layouts():
             continue
 
         found = []
-        inside = False
+        variants = {}
+        section = ""
         for line in lines:
             # The file is sections introduced by "! <name>"; everything until
             # the next "!" belongs to the one before it.
             if line.startswith("!"):
-                inside = line.strip() == "! layout"
-                continue
-            if not inside or not line.strip():
+                section = line[1:].strip()
                 continue
             parts = line.strip().split(None, 1)
-            if len(parts) == 2:
+            if len(parts) != 2:
+                continue
+            if section == "layout":
                 found.append({"id": parts[0], "label": parts[1]})
+            elif section == "variant":
+                # "intl    us: English (US, intl., with dead keys)"
+                layout, _, label = parts[1].partition(": ")
+                variants.setdefault(layout, []).append(
+                    {"id": f"{layout}({parts[0]})", "label": label})
         if found:
-            return found
+            return [entry for base in found
+                    for entry in [base, *variants.get(base["id"], [])]]
     return []
 
 

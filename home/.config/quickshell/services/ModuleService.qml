@@ -350,8 +350,9 @@ Singleton {
     //
     // A placed piece always shows; the player says "Nothing playing" rather
     // than disappearing. The timer and the player can instead be set to show
-    // only while running (`when: "running"`).
-    readonly property var runners: ["timer", "media"]
+    // only while running (`when: "running"`), and the keyboard's layout only
+    // while there is another to change to.
+    readonly property var runners: ["timer", "media", "keyboard"]
 
     function runs(id: string): bool {
         switch (id) {
@@ -359,6 +360,8 @@ Singleton {
             return TimerService.running
         case "media":
             return MediaService.playing
+        case "keyboard":
+            return KeyboardService.layoutList.length > 1
         }
         return false
     }

@@ -30,19 +30,19 @@ SettingsSection {
         CompositorService.loadShake()
     }
 
-    readonly property string switchOption:
-        CompositorService.value("input:kb_options", "")
+    // The `grp:` one is the switch key's; any other came from a file of the
+    // user's and is kept.
+    readonly property var keyboardOptions:
+        CompositorService.value("input:kb_options", "").split(",").filter(entry => entry !== "")
 
-    readonly property int layoutCount:
-        CompositorService.value("input:kb_layout", "us")
-            .split(",").filter(entry => entry.trim() !== "").length
+    readonly property int layoutCount: CompositorService.chosenLayouts.length
 
     SettingGroup {
         title: Tr.t("Keyboard")
 
         LayoutPicker {
-            current: CompositorService.value("input:kb_layout", "us")
-            onChanged: value => CompositorService.remember("input:kb_layout", value)
+            chosen: CompositorService.chosenLayouts
+            onChanged: ids => CompositorService.chooseLayouts(ids)
         }
 
         // Locked rather than hidden while only one layout is loaded.
@@ -54,8 +54,10 @@ SettingsSection {
             SegmentedControl {
                 options: CompositorService.layoutSwitches.map(
                     entry => ({ id: entry.id, label: Tr.t(entry.label) }))
-                current: root.switchOption
-                onSelected: id => CompositorService.remember("input:kb_options", id)
+                current: root.keyboardOptions.find(entry => entry.startsWith("grp:")) ?? ""
+                onSelected: id => CompositorService.remember("input:kb_options",
+                    root.keyboardOptions.filter(entry => !entry.startsWith("grp:"))
+                        .concat(id !== "" ? [id] : []).join(","))
             }
         }
 

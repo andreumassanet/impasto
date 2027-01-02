@@ -211,7 +211,7 @@ Singleton {
     // a module. The tray is not drawn while it is empty.
     readonly property var barDefaults: ({
         left: ["workspaces"],
-        right: ["tray", "notifications", "network", "bluetooth", "volume", "battery"]
+        right: ["tray", { id: "keyboard", when: "running" }, "notifications", "network", "bluetooth", "volume", "battery"]
     })
 
     // An entry is a bare id, or `{ id, shape, figure, when }` when the piece
@@ -483,6 +483,9 @@ Singleton {
         if (!layout)
             return ({})
         const found = { "input:kb_layout": layout[1] }
+        const variant = /^\s*Option\s+"XkbVariant"\s+"([^"]+)"/m.exec(text)
+        if (variant)
+            found["input:kb_variant"] = variant[1]
         const options = /^\s*Option\s+"XkbOptions"\s+"([^"]*)"/m.exec(text)
         const switches = options ? options[1].split(",").filter(o => o.startsWith("grp:")) : []
         if (switches.length > 0)

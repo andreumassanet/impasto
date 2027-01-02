@@ -99,6 +99,11 @@ Singleton {
         }
     }
 
+    // No event says a layout was added, so the list read back after a change
+    // does.
+    readonly property string loaded: CompositorService.chosenLayouts.join(",")
+    onLoadedChanged: root.refresh()
+
     // `KEYBOARD,LAYOUT`, sent whenever any keyboard changes layout, a key
     // bind's included. Another device's change is not the main keyboard's.
     Connections {
