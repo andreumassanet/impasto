@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
+import "../theme"
+
 // Session actions as data, rendered from one list. `destructive` marks the
 // ones that end the session; the session block (`ButtonsBlock`) and the top
 // row (`TopRow`) ask for confirmation, not this service.
@@ -113,7 +115,55 @@ Singleton {
         LockService.lock()
     }
 
+    // ── PACKAGES ────────────────────────────────────────────────────────────
+
+    // Ending the session under a running pacman can leave the system without a
+    // kernel. Its lock file also outlives a pacman that crashed, so this asks
+    // and does not refuse. The lock screen shows no notification: there, the
+    // same button again does it.
+    property string guarded: ""
+
+    readonly property Timer insist: Timer { interval: 8000 }
+
+    readonly property Process pacmanLock: Process {
+        command: ["test", "-e", "/var/lib/pacman/db.lck"]
+        onExited: code => {
+            const wanted = root.guarded
+            if (code !== 0 || (LockService.locked && root.insist.running)) {
+                root.perform(wanted)
+                return
+            }
+            const summary = Tr.t("Packages are being installed")
+            if (LockService.locked) {
+                LockService.message = summary
+                root.insist.restart()
+                return
+            }
+            NoticeService.say("packages", {
+                summary: summary,
+                body: Tr.t("Stopping now can leave the system unable to start."),
+                icon: "software-update",
+                critical: true,
+                transient: true,
+                actions: [
+                    { id: "wait", label: Tr.t("Wait"), run: () => {} },
+                    { id: "anyway", label: Tr.t(root.actions.find(entry => entry.id === wanted).label),
+                      run: () => root.perform(wanted) }
+                ]
+            })
+        }
+    }
+
     function run(actionId: string): void {
+        if (!root.actions.find(entry => entry.id === actionId)?.destructive) {
+            root.perform(actionId)
+            return
+        }
+        root.guarded = actionId
+        root.pacmanLock.running = true
+    }
+
+    function perform(actionId: string): void {
         switch (actionId) {
         case "lock":
             LockService.lock()
