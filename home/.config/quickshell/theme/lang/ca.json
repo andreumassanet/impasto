@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Encara no està a punt: torna a prémer Retorn",
     "Too many attempts": "Massa intents",
     "Wrong password": "Contrasenya incorrecta",
+    "Could not connect": "No s’ha pogut connectar",
     "Authentication is unavailable": "L'autenticació no està disponible",
     "Video": "Vídeo",
     "Save": "Desa",

@@ -91,10 +91,7 @@ Item {
             root.dismissed()
     }
 
-    Presence {
-        service: SystemService
-        onBegan: NetworkService.refresh()
-    }
+    Presence { service: SystemService }
 
     Repeater {
         model: ScriptModel {

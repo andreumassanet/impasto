@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Pas prêt : appuyez encore sur Entrée",
     "Too many attempts": "Trop d’essais",
     "Wrong password": "Mot de passe incorrect",
+    "Could not connect": "Connexion impossible",
     "Authentication is unavailable": "Authentification indisponible",
     "Video": "Vidéo",
     "Save": "Enregistrer",

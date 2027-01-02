@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Ещё не готово: нажмите Enter снова",
     "Too many attempts": "Слишком много попыток",
     "Wrong password": "Неверный пароль",
+    "Could not connect": "Не удалось подключиться",
     "Authentication is unavailable": "Аутентификация недоступна",
     "Video": "Видео",
     "Save": "Сохранить",

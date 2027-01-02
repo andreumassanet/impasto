@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Non ancora pronto — premi di nuovo Invio",
     "Too many attempts": "Troppi tentativi",
     "Wrong password": "Password errata",
+    "Could not connect": "Connessione non riuscita",
     "Authentication is unavailable": "Autenticazione non disponibile",
     "Video": "Video",
     "Save": "Salva",

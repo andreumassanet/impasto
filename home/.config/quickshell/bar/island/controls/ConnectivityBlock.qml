@@ -21,8 +21,6 @@ Column {
 
     spacing: Theme.joinGap
 
-    Presence { onBegan: NetworkService.refresh() }
-
     Repeater {
         model: ["wifi", "bluetooth"]
 

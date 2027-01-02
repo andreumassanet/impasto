@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Aún no está listo: pulsa Intro otra vez",
     "Too many attempts": "Demasiados intentos",
     "Wrong password": "Contraseña incorrecta",
+    "Could not connect": "No se ha podido conectar",
     "Authentication is unavailable": "La autenticación no está disponible",
     "Video": "Vídeo",
     "Save": "Guardar",

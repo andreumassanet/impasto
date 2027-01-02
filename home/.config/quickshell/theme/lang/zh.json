@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "尚未就绪，请再按回车",
     "Too many attempts": "尝试次数过多",
     "Wrong password": "密码错误",
+    "Could not connect": "无法连接",
     "Authentication is unavailable": "无法进行身份验证",
     "Video": "视频",
     "Save": "保存",

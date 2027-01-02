@@ -45,13 +45,20 @@ ColumnLayout {
             return
         if (network.active)
             NetworkService.disconnect(network.ssid)
-        else if (network.known || !network.secure)
+        else if (!network.secure || (network.known && !root.refused(network.ssid)))
             NetworkService.connect(network.ssid)
         else
             root.expanded = root.expanded === network.ssid ? "" : network.ssid
     }
 
+    function refused(ssid: string): bool {
+        return NetworkService.refused && NetworkService.failedSsid === ssid
+    }
+
     spacing: 0
+
+    // A failure is news once, not the next time the page opens.
+    Component.onDestruction: NetworkService.failedSsid = ""
 
     Component.onCompleted: {
         NetworkService.scan(false)
@@ -164,6 +171,8 @@ ColumnLayout {
                     iconLevel: entry.modelData.signal / 100
                     title: entry.modelData.ssid
                     note: entry.busy ? Tr.t("Working…")
+                        : root.refused(entry.modelData.ssid) ? Tr.t("Wrong password")
+                        : NetworkService.failedSsid === entry.modelData.ssid ? Tr.t("Could not connect")
                         : entry.modelData.known ? Tr.t("Saved")
                         : entry.modelData.secure ? "" : Tr.t("Open network")
                     onClicked: root.activate(entry.index)
@@ -209,7 +218,10 @@ ColumnLayout {
                             id: password
 
                             function send(): void {
-                                NetworkService.connect(entry.modelData.ssid, password.text)
+                                // The field stays, password and all, while
+                                // another action runs.
+                                if (!NetworkService.connect(entry.modelData.ssid, password.text))
+                                    return
                                 root.expanded = ""
                                 root.forceActiveFocus()
                             }

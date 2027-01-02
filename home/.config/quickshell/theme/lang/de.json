@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "Noch nicht bereit — erneut Eingabe drücken",
     "Too many attempts": "Zu viele Versuche",
     "Wrong password": "Falsches Passwort",
+    "Could not connect": "Verbindung fehlgeschlagen",
     "Authentication is unavailable": "Anmeldung nicht verfügbar",
     "Video": "Video",
     "Save": "Sichern",

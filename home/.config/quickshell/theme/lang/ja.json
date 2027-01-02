@@ -1154,6 +1154,7 @@
     "Not ready — press Enter again": "準備中です。もう一度Enterを押してください",
     "Too many attempts": "試行回数が多すぎます",
     "Wrong password": "パスワードが違います",
+    "Could not connect": "接続できませんでした",
     "Authentication is unavailable": "認証を利用できません",
     "Video": "ビデオ",
     "Save": "保存",
