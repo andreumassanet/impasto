@@ -20,9 +20,10 @@ import "../components"
 // fallback and is never written.
 //
 // The canvas picks the screen the group under it is about, so there is one
-// group and not one per screen. Changes apply on release with no confirmation;
-// Forget hands the set back to Hyprland's `auto` placement. Rows for a
-// disabled screen are locked, not hidden.
+// group and not one per screen. Changes apply on release and go back
+// unless they are kept, except a screen's place; Forget hands the set back to
+// Hyprland's `auto` placement. Rows for a disabled screen are locked, not
+// hidden.
 SettingsSection {
     id: root
 
@@ -52,7 +53,7 @@ SettingsSection {
     // Merges fields into the selected screen's stored rule.
     function change(fields: var): void {
         if (root.current)
-            MonitorService.remember(root.current.description, fields)
+            MonitorService.tryOut(() => MonitorService.remember(root.current.description, fields))
     }
 
     readonly property var screenOptions: root.monitors.map(m => ({
@@ -361,7 +362,7 @@ SettingsSection {
                     { id: "mirror", label: Tr.t("Mirror") }
                 ]
                 current: root.mirrored ? "mirror" : "extend"
-                onSelected: id => MonitorService.rememberMirror(id === "mirror")
+                onSelected: id => MonitorService.tryOut(() => MonitorService.rememberMirror(id === "mirror"))
             }
         }
 
@@ -398,7 +399,10 @@ SettingsSection {
             PillButton {
                 text: Tr.t("Forget")
                 confirm: true
-                onClicked: MonitorService.forget()
+                onClicked: {
+                    MonitorService.settle()
+                    MonitorService.forget()
+                }
             }
         }
     }
