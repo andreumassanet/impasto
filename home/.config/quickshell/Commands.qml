@@ -261,6 +261,14 @@ Scope {
             return root.ok({ panel: name })
         }
 
+        // For a key of the user's own: the same one opens and closes.
+        function toggle(name: string): string {
+            if (names.indexOf(name) < 0)
+                return root.fail(`not a panel: "${name}" (${names.join(", ")})`)
+            root.island?.toggle(name)
+            return root.ok({ panel: name })
+        }
+
         function close(): string {
             root.island?.close()
             return root.ok()

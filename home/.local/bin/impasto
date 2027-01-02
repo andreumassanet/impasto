@@ -59,6 +59,9 @@ COMMANDS = {
     "open": {
         "": ("panel", "open", ["panel"], [], "open a panel of the island (impasto panels lists them)"),
     },
+    "toggle": {
+        "": ("panel", "toggle", ["panel"], [], "open a panel, or close it if it is the one open"),
+    },
     "close": {
         "": ("panel", "close", [], [], "close the island"),
     },
@@ -424,7 +427,7 @@ def complete(words):
             single = verbs.get("", (0, 0, []))[2]
             if single and "|" in single[0]:
                 choices += single[0].split("|")
-            if noun == "open":
+            if noun in ("open", "toggle"):
                 choices += call("panel", "list").get("panels", [])
         else:
             verb = rest[0]
