@@ -85,10 +85,13 @@ Singleton {
     // Watts, unsigned; the direction is in `stateWord`.
     readonly property real watts: root.available ? Math.abs(root.device.changeRate) : 0
 
-    // Remaining capacity versus design, only when the battery reports it.
-    readonly property bool healthKnown: root.available && root.device.healthSupported
+    // Remaining capacity versus design, only when the battery reports it. The
+    // display device is a sum UPower makes up, without one: the cell knows.
+    readonly property var cell: UPower.devices.values
+        .find(device => device.isLaptopBattery && device.healthSupported) ?? null
+    readonly property bool healthKnown: root.available && root.cell !== null
     readonly property int health: root.healthKnown
-        ? Math.round(root.device.healthPercentage) : 0
+        ? Math.round(root.cell.healthPercentage) : 0
 
     readonly property string stateWord: {
         if (!root.available)
