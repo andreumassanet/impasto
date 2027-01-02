@@ -127,6 +127,7 @@ ColumnLayout {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: chip.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -165,6 +166,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: nudge.label
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
@@ -183,6 +185,7 @@ ColumnLayout {
         Text {
             Layout.preferredWidth: 56
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: `${nudge.value}${nudge.unit}`
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
@@ -315,6 +318,7 @@ ColumnLayout {
                         spacing: 6
 
                         Text {
+                            textFormat: Text.PlainText
                             text: VmService.fetching?.title ?? ""
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeRegular
@@ -341,6 +345,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: `${Tr.t("Downloading")} · ${Math.round((VmService.fetching?.progress ?? 0) * 100)}%`
                             font.family: Theme.fontFamily
                             font.features: ({ "tnum": 1 })
@@ -413,6 +418,7 @@ ColumnLayout {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: machine.modelData.title
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeRegular
@@ -421,6 +427,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: [root.cores(machine.modelData.cores),
                                    machine.modelData.ram ? machine.modelData.ram.replace("G", " GB") : "",
                                    machine.modelData.disk ? `${machine.modelData.disk.replace("G", " GB")} ${Tr.t("disk")}`
@@ -447,6 +454,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: !machine.on ? (machine.modelData.snapshots.length > 0
                                     ? `${Tr.t("Off")} · ${machine.modelData.snapshots.length} ${Tr.t(machine.modelData.snapshots.length === 1 ? "snapshot" : "snapshots")}` : Tr.t("Off"))
                                 : machine.paused ? Tr.t("Paused")
@@ -711,6 +719,7 @@ ColumnLayout {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         text: chosen.system?.name ?? ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLarge
@@ -822,6 +831,7 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: VmService.error
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

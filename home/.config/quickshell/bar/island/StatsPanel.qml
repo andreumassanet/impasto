@@ -131,6 +131,7 @@ Item {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 horizontalAlignment: Text.AlignRight
+                                textFormat: Text.PlainText
                                 text: Tr.t("Swap %1").arg(StatsService.bytes(StatsService.swapUsed))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeLabel
@@ -264,6 +265,7 @@ Item {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: drive.verticalCenter
                         elide: Text.ElideMiddle
+                        textFormat: Text.PlainText
                         text: disk.modelData.target
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeRegular
@@ -278,6 +280,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.rowPadding
                         anchors.verticalCenter: drive.verticalCenter
+                        textFormat: Text.PlainText
                         text: Tr.t("%1 free").arg(StatsService.bytes(disk.modelData.total - disk.modelData.used))
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

@@ -249,6 +249,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: EmojiService.toneMarks[EmojiService.tone]
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLarge
@@ -314,6 +315,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: group.modelData.mark
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLarge
@@ -353,6 +355,7 @@ Item {
                 height: LauncherService.rowHeight
                 verticalAlignment: Text.AlignVCenter
                 visible: root.results.length === 0 && LauncherService.query !== ""
+                textFormat: Text.PlainText
                 text: root.mode.empty
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
@@ -410,6 +413,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: cell.modelData.glyph ?? ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.iconHuge
@@ -590,6 +594,7 @@ Item {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: row.modelData.name
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -601,6 +606,7 @@ Item {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: row.modelData.subtitle ?? ""
                             visible: text !== ""
                             elide: Text.ElideRight
@@ -679,6 +685,7 @@ Item {
                         height: letterStrip.cell
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
                         text: letter.modelData.letter
                         font.family: Theme.fontFamily
                         font.pixelSize: letter.lit ? Theme.fontSizeLarge : Theme.fontSizeLabel

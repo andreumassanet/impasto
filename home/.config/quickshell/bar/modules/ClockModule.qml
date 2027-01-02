@@ -50,6 +50,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: Tr.date(clock.date, root.format)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeRegular
@@ -60,6 +61,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: SettingsService.clockShowsDate
+                    textFormat: Text.PlainText
                     text: Tr.date(clock.date, "ddd d MMM")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall

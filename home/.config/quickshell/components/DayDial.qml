@@ -152,6 +152,7 @@ Item {
 
             x: root.width / 2 + distance * Math.sin(index * Math.PI / 2) - width / 2
             y: root.height / 2 - distance * Math.cos(index * Math.PI / 2) - height / 2
+            textFormat: Text.PlainText
             text: modelData
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel

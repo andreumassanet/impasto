@@ -106,6 +106,7 @@ Item {
                         id: tip
 
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: round.isArmed ? Tr.t("%1?").arg(Tr.t(round.modelData.label)) : Tr.t(round.modelData.label)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

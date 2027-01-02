@@ -67,6 +67,7 @@ Rectangle {
         anchors.right: arrows.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: root.label
         elide: Text.ElideRight
         font.family: Theme.fontFamily

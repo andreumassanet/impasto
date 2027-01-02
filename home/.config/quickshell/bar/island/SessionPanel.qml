@@ -150,6 +150,7 @@ FocusScope {
                         x: mark.x + mark.width + name.gap
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, tiles.opened - mark.width - name.gap - 2 * 14)
+                        textFormat: Text.PlainText
                         text: tile.isArmed ? Tr.t("%1?").arg(Tr.t(tile.modelData.label)) : Tr.t(tile.modelData.label)
                         elide: Text.ElideRight
                         opacity: tile.share

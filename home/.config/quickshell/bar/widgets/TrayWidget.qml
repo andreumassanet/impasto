@@ -137,6 +137,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: !root.unfolded
+                textFormat: Text.PlainText
                 text: `+${root.items.length - root.fold + 1}`
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel

@@ -36,6 +36,7 @@ ColumnLayout {
         spacing: 6
 
         Text {
+            textFormat: Text.PlainText
             text: root.title
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
@@ -70,6 +71,7 @@ ColumnLayout {
         Layout.rightMargin: 20
         Layout.bottomMargin: 4
         visible: root.opened && root.told !== ""
+        textFormat: Text.PlainText
         text: root.told
         wrapMode: Text.WordWrap
         lineHeight: 1.15

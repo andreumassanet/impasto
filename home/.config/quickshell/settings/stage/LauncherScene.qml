@@ -81,6 +81,7 @@ Item {
                     Text {
                         x: 52
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: root.tab === "clipboard" ? Tr.t("Clipboard") : Tr.t("Search applications")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeMedium
@@ -95,6 +96,7 @@ Item {
                     width: root.wide
                     horizontalAlignment: Text.AlignHCenter
                     visible: root.tab === "clipboard" && root.rows.length === 0
+                    textFormat: Text.PlainText
                     text: SettingsService.clipboardHistory ? Tr.t("Nothing has been copied yet") : Tr.t("Nothing kept")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLarge
@@ -144,6 +146,7 @@ Item {
                             x: 60
                             width: parent.width - 120
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: row.modelData.name
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -164,6 +167,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: row.modelData.sigil ?? ""
                                 font.family: Theme.fontMono
                                 font.pixelSize: Theme.fontSizeLarge

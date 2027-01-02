@@ -79,6 +79,7 @@ Item {
 
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: `+${ModuleService.overflow}`
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
@@ -188,6 +189,7 @@ Item {
             id: recorderFigure
 
             Text {
+                textFormat: Text.PlainText
                 text: RecorderService.display
                 font.family: Theme.fontFamily
                 font.features: ({ "tnum": 1 })
@@ -231,6 +233,7 @@ Item {
             Text {
                 width: Math.min(implicitWidth, ModuleService.privacyNameLimit,
                                 ModuleService.activitySide - 2 * ModuleService.activityInset)
+                textFormat: Text.PlainText
                 text: PrivacyService.who
                 elide: Text.ElideRight
                 // The time's type, muted: the name is the lesser of the two.
@@ -259,6 +262,7 @@ Item {
             id: timerFigure
 
             Text {
+                textFormat: Text.PlainText
                 text: TimerService.display
                 font.family: Theme.fontFamily
                 font.features: ({ "tnum": 1 })
@@ -335,6 +339,7 @@ Item {
             Text {
                 width: Math.min(implicitWidth, ModuleService.activitySide - 2 * ModuleService.activityInset)
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: VmService.running.length > 1 ? VmService.running.length
                     : VmService.clock(VmService.running[0]?.started ?? 0)
                 font.family: Theme.fontFamily
@@ -419,6 +424,7 @@ Item {
                     visible: shown.travel !== 0
                     y: (shown.travel - Math.sign(shown.travel)) * shown.height
                     width: shown.width
+                    textFormat: Text.PlainText
                     text: shown.leaving
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -432,6 +438,7 @@ Item {
 
                     y: shown.travel * shown.height
                     width: shown.width
+                    textFormat: Text.PlainText
                     text: shown.label
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

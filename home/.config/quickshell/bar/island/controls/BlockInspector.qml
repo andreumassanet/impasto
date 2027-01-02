@@ -101,6 +101,7 @@ Item {
                     x: 4
                     height: Theme.controlSmall
                     verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
                     text: root.entry ? Tr.t(root.entry.name) : ""
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeMedium
@@ -164,6 +165,7 @@ Item {
                     x: 4
                     visible: root.listed
                     topPadding: 4
+                    textFormat: Text.PlainText
                     text: root.onShortcuts ? Tr.t("Shortcuts") : Tr.t("Toggles")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall

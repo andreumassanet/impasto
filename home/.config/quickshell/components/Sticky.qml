@@ -57,6 +57,7 @@ Item {
             anchors.right: age.visible ? age.left : parent.right
             anchors.rightMargin: age.visible ? 8 : 0
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.title
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -71,6 +72,7 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: root.showAge && root.note !== null
+            textFormat: Text.PlainText
             text: root.note ? NotesService.ageOf(root.note.edited) : ""
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel

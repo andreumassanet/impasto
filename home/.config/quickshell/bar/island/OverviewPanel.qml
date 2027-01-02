@@ -590,6 +590,7 @@ Item {
                                 id: chipText
 
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: HyprlandService.overviewBlocks[Math.floor(cell.index / 10)]?.label ?? ""
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeLabel
@@ -604,6 +605,7 @@ Item {
                         // when a cell empties.
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: HyprlandService.numberOn(cell.workspaceId, HyprlandService.overviewBlocks[Math.floor(cell.index / 10)]?.screen ?? "")
                             font.family: Theme.fontDisplay
                             font.pixelSize: Math.round(cell.height * 0.44)
@@ -829,6 +831,7 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: pad.windows.length > 4
+                            textFormat: Text.PlainText
                             text: `+${pad.windows.length - 4}`
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -840,6 +843,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, pad.width / 3)
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: pad.entry.name === "scratchpad" ? Tr.t("Scratchpad")
                             : (pad.entry.label || pad.entry.name)
                         font.family: Theme.fontFamily

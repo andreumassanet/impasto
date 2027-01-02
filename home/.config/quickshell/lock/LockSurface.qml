@@ -326,6 +326,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: `${BatteryService.percent}%`
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

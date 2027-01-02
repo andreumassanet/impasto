@@ -50,6 +50,7 @@ Card {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: PetService.titleOf(PetService.pet)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -60,6 +61,7 @@ Card {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: PetService.statusLine
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

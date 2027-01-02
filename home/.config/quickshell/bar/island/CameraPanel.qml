@@ -113,6 +113,7 @@ Item {
             visible: mark !== null
             x: (mark?.at.x ?? 0) * sample.width - width / 2
             y: (mark?.at.y ?? 0) * sample.height - height / 2
+            textFormat: Text.PlainText
             text: mark?.glyph ?? ""
             font.pixelSize: Math.round((mark?.size ?? 0.3) * sample.width)
         }
@@ -145,6 +146,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: pill.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -273,6 +275,7 @@ Item {
                 visible: !root.live || CameraService.state !== "live"
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: !CameraService.checked ? ""
                     : !CameraService.ready
                       ? (CameraService.missing.indexOf("camera") >= 0
@@ -391,6 +394,7 @@ Item {
 
                         x: 12
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: reaction.modelData.gesture
                         font.pixelSize: Theme.iconMedium
                         opacity: reaction.on ? 1 : Theme.disabled
@@ -405,6 +409,7 @@ Item {
                         anchors.rightMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: Tr.t(reaction.modelData.label)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -499,6 +504,7 @@ Item {
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: Tr.t(effect.modelData.label)
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

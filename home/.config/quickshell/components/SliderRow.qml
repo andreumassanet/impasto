@@ -129,6 +129,7 @@ Item {
             Text {
                 visible: text !== ""
                 width: Math.min(implicitWidth, track.width - 130)
+                textFormat: Text.PlainText
                 text: root.label
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -138,6 +139,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.dimmed && root.dimmedText !== "" ? root.dimmedText : `${root.value}${root.unit}`
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

@@ -69,6 +69,7 @@ Item {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: AccountService.name
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -83,6 +84,7 @@ Item {
             readonly property bool wrong: LockService.message !== "" || root.missed
 
             width: parent.width
+            textFormat: Text.PlainText
             text: LockService.capsLock ? Tr.t("Caps Lock is on")
                 : LockService.faceMatched ? Tr.t("Recognised")
                 : LockService.message !== "" ? LockService.message

@@ -122,6 +122,7 @@ FocusScope {
             anchors.right: parent.right
             anchors.rightMargin: 12
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: root.nested
                 ? TrayService.stack[TrayService.stack.length - 1]
                 : (root.item ? (root.item.tooltipTitle || root.item.title || root.item.id) : "")
@@ -191,6 +192,7 @@ FocusScope {
                 elide: Text.ElideRight
                 // As sent: a mnemonic underscore and one in a network's name
                 // arrive alike, and a name is worse to lose.
+                textFormat: Text.PlainText
                 text: row.modelData.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular

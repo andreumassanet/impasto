@@ -107,6 +107,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: Tr.t(root.label)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -209,6 +210,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: {
                             if (keyInput.activeFocus)
                                 return Tr.t("Press a key…")
@@ -253,6 +255,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: {
                         if (root.key === "")
                             return Tr.t("Pick the key, and any modifiers to hold with it.")

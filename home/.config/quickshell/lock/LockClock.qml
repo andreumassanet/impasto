@@ -78,6 +78,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         scale: root.dateScale
         transformOrigin: Item.Top
+        textFormat: Text.PlainText
         text: Tr.date(root.now, "dddd, d MMMM")
         font.family: Theme.fontDisplay
         font.pixelSize: root.dateSize

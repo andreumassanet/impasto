@@ -101,6 +101,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: named.text === ""
+                                textFormat: Text.PlainText
                                 text: PetService.speciesInfo.label
                                 font: named.font
                                 color: named.activeFocus ? Theme.textFaint : Theme.text
@@ -126,6 +127,7 @@ Item {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: PetService.statusLine
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

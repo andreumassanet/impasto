@@ -78,6 +78,7 @@ Item {
         width: root.hasLevel ? Math.max(root.slim ? 36 : 44, implicitWidth)
             : Math.min(implicitWidth, root.width - mark.width - 12 - 2 * root.inset)
         horizontalAlignment: root.hasLevel ? Text.AlignRight : Text.AlignLeft
+        textFormat: Text.PlainText
         text: root.label
         elide: Text.ElideRight
         font.family: Theme.fontFamily

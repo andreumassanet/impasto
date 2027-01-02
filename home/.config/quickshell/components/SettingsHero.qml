@@ -46,6 +46,7 @@ RowLayout {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.title
             elide: Text.ElideRight
             font.family: Theme.fontDisplay
@@ -56,6 +57,7 @@ RowLayout {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.detail
             elide: Text.ElideRight
             font.family: Theme.fontFamily

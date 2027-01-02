@@ -126,6 +126,7 @@ ColumnLayout {
                 Layout.leftMargin: 6
                 Layout.fillWidth: true
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: root.periodName.charAt(0).toUpperCase() + root.periodName.slice(1)
                 font.family: Theme.fontDisplay
                 font.pixelSize: Theme.fontSizeTitle
@@ -193,6 +194,7 @@ ColumnLayout {
                             Text {
                                 id: figure
 
+                                textFormat: Text.PlainText
                                 text: root.report
                                     ? ScreenTimeService.duration(root.daily ? root.report.total : root.report.average)
                                     : " "
@@ -438,6 +440,7 @@ ColumnLayout {
                 Text {
                     anchors.centerIn: parent
                     visible: !usage.group
+                    textFormat: Text.PlainText
                     text: (usage.entry.name ?? "?").charAt(0).toUpperCase()
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
@@ -454,6 +457,7 @@ ColumnLayout {
             anchors.rightMargin: 10
             y: parent.height / 2 - height + 1
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: usage.group ? Tr.t(usage.entry.name) : usage.entry.name
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular

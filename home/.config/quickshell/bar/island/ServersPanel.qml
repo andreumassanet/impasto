@@ -134,6 +134,7 @@ ColumnLayout {
 
                     Text {
                         anchors.right: parent.right
+                        textFormat: Text.PlainText
                         text: `:${server.port}`
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLarge
@@ -144,6 +145,7 @@ ColumnLayout {
 
                     Text {
                         anchors.right: parent.right
+                        textFormat: Text.PlainText
                         text: Tr.t(server.modelData.network ? "the network too" : "this machine")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel

@@ -253,6 +253,7 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: tile.value !== 0
+                    textFormat: Text.PlainText
                     text: String(tile.value)
                     color: root.ink(tile.value)
                     font.family: Theme.fontDisplay

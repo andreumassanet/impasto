@@ -83,6 +83,7 @@ ColumnLayout {
 
                     Text {
                         Layout.preferredWidth: row.width * 0.45
+                        textFormat: Text.PlainText
                         text: row.modelData
                         elide: Text.ElideRight
                         font.family: row.modelData
@@ -93,6 +94,7 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.sample
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight

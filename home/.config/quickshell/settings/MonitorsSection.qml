@@ -120,6 +120,7 @@ SettingsSection {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 6
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: root.mirrored ? Tr.t("Every screen shows the main one's")
                     : Tr.t("Drag a screen to move it, or click one to change it below")
                 elide: Text.ElideRight
@@ -160,6 +161,7 @@ SettingsSection {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: Tr.t("%1 — off, and still plugged in").arg(dark.modelData.name)
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -279,6 +281,7 @@ SettingsSection {
 
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: `${line.modelData.width} × ${line.modelData.height}`
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeRegular
@@ -288,6 +291,7 @@ SettingsSection {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: `${line.modelData.refreshes[0]} Hz`
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall

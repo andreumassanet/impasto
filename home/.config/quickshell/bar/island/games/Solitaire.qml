@@ -356,6 +356,7 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: slot.entry.pile >= root.foundationPile
+                    textFormat: Text.PlainText
                     text: root.rankLabels[0]
                     color: Theme.textMuted
                     opacity: 0.5
@@ -460,6 +461,7 @@ FocusScope {
                         x: root.cardInset
                         y: Math.round(root.cardInset / 2)
                         visible: card.face.faceUp
+                        textFormat: Text.PlainText
                         text: root.rankLabels[card.face.rank - 1] + root.suitGlyphs[card.face.suit]
                         color: card.ink
                         font.family: Theme.fontFamily
@@ -470,6 +472,7 @@ FocusScope {
                     Text {
                         anchors.centerIn: parent
                         visible: card.face.faceUp
+                        textFormat: Text.PlainText
                         text: root.suitGlyphs[card.face.suit]
                         color: card.ink
                         font.family: Theme.fontFamily
@@ -485,6 +488,7 @@ FocusScope {
                         y: parent.height - height - Math.round(root.cardInset / 2)
                         visible: card.face.faceUp
                         rotation: 180
+                        textFormat: Text.PlainText
                         text: root.rankLabels[card.face.rank - 1] + root.suitGlyphs[card.face.suit]
                         color: card.ink
                         font.family: Theme.fontFamily

@@ -207,6 +207,7 @@ PanelWindow {
                 id: readingText
 
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: `${Math.round(root.selection.width)} × ${Math.round(root.selection.height)}`
                 font.family: Theme.fontFamily
                 font.features: ({ "tnum": 1 })

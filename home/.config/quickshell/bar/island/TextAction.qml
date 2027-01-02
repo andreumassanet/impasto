@@ -52,6 +52,7 @@ Item {
             id: label
 
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

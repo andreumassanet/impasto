@@ -555,6 +555,7 @@ Item {
                             anchors.verticalCenter: entry.heading ? undefined : parent.verticalCenter
                             anchors.bottom: entry.heading ? parent.bottom : undefined
                             anchors.bottomMargin: 7
+                            textFormat: Text.PlainText
                             text: entry.modelData.label
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

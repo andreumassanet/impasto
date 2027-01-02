@@ -38,6 +38,7 @@ Text {
         anchors.rightMargin: 6
         height: root.height
         verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
         text: root.action !== "" ? root.action : root.note
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall

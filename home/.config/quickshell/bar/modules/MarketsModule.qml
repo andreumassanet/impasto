@@ -69,6 +69,7 @@ Item {
                     anchors.left: symbol.right
                     anchors.leftMargin: 8
                     anchors.verticalCenter: symbol.verticalCenter
+                    textFormat: Text.PlainText
                     text: root.lead ? `${root.lead.name} · ${root.lead.base}/${root.lead.quote}`
                         : MarketsService.pairs.length === 0 ? Tr.t("Nothing on the list") : Tr.t("No prices")
                     font.family: Theme.fontFamily
@@ -82,6 +83,7 @@ Item {
                     anchors.rightMargin: Theme.rowPadding
                     anchors.verticalCenter: symbol.verticalCenter
                     // Old prices say so in place of the span.
+                    textFormat: Text.PlainText
                     text: MarketsService.age !== "" ? MarketsService.age : root.lead?.span ?? ""
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
@@ -93,6 +95,7 @@ Item {
 
                     x: Theme.rowPadding
                     y: 38
+                    textFormat: Text.PlainText
                     text: root.lead ? MarketsService.price(root.lead) : "—"
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontSizeFigure
@@ -105,6 +108,7 @@ Item {
                     anchors.left: price.right
                     anchors.leftMargin: 12
                     anchors.baseline: price.baseline
+                    textFormat: Text.PlainText
                     text: root.lead ? MarketsService.change(root.lead) : ""
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeRegular
@@ -148,6 +152,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 84
                         horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
                         text: MarketsService.price(line.modelData)
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -161,6 +166,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 62
                         horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
                         text: MarketsService.change(line.modelData)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

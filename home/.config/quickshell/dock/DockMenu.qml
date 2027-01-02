@@ -176,6 +176,7 @@ Item {
                     // workspace. A minimized window has none to name.
                     Text {
                         visible: !window.modelData.minimized
+                        textFormat: Text.PlainText
                         text: `${window.modelData.workspace}`
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

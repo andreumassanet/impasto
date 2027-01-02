@@ -131,6 +131,7 @@ ColumnLayout {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -Theme.detailTitle / 2
             visible: root.others.length === 0
+            textFormat: Text.PlainText
             text: !NetworkService.radioOn ? Tr.t("Turn Wi-Fi on to see what is around")
                 : Tr.t(NetworkService.scanning ? "Looking for networks…" : "Nothing in range")
             font.family: Theme.fontFamily

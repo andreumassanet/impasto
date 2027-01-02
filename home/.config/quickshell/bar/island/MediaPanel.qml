@@ -94,6 +94,7 @@ FocusScope {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: MediaService.title
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
@@ -106,6 +107,7 @@ FocusScope {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: [MediaService.artist, MediaService.album].filter(part => part !== "").join(" · ")
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -145,6 +147,7 @@ FocusScope {
 
                 Text {
                     anchors.bottom: parent.bottom
+                    textFormat: Text.PlainText
                     text: root.clock(MediaService.position)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel
@@ -155,6 +158,7 @@ FocusScope {
                 Text {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
+                    textFormat: Text.PlainText
                     text: root.clock(MediaService.length)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel
@@ -253,6 +257,7 @@ FocusScope {
                 visible: !words.timed
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: LyricsService.available && !LyricsService.instrumental
                     ? LyricsService.lines.slice(0, 10).map(line => line.text).join("\n")
                     : Tr.t(LyricsService.status !== "" ? LyricsService.status : "No lyrics")
@@ -281,6 +286,7 @@ FocusScope {
 
                     width: ListView.view.width
                     wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
                     text: modelData.text || "♪"
                     font.family: Theme.fontFamily
                     font.pixelSize: current ? Theme.fontSizeLarge : Theme.fontSizeRegular

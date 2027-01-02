@@ -31,6 +31,7 @@ Rectangle {
 
         anchors.centerIn: parent
         visible: !root.drawn
+        textFormat: Text.PlainText
         text: root.drawn ? "" : root.label
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel

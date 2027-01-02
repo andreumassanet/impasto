@@ -60,6 +60,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.lastEntry
                         ? Tr.t("%1 · best %2").arg(root.lastEntry.name).arg(GamesService.bestText(root.last))
                         : Tr.t("Nothing played yet")

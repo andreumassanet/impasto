@@ -132,6 +132,7 @@ SettingsSection {
         property string value: ""
 
         Text {
+            textFormat: Text.PlainText
             text: fact.value
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
@@ -359,6 +360,7 @@ SettingsSection {
                         spacing: 10
 
                         Text {
+                            textFormat: Text.PlainText
                             text: entry.modelData.hash
                             font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeSmall
@@ -367,6 +369,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: entry.modelData.subject
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -378,6 +381,7 @@ SettingsSection {
 
                 Text {
                     visible: VersionService.behind > VersionService.commits.length
+                    textFormat: Text.PlainText
                     text: `+${VersionService.behind - VersionService.commits.length} `
                         + Tr.t("more")
                     font.family: Theme.fontFamily
@@ -435,6 +439,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: folder.modelData.paths.length === 1
                                 ? `~/${folder.modelData.paths[0]}` : `~/${folder.modelData.folder}/`
                             elide: Text.ElideMiddle
@@ -445,6 +450,7 @@ SettingsSection {
 
                         Text {
                             visible: folder.modelData.paths.length > 1
+                            textFormat: Text.PlainText
                             text: `${folder.modelData.paths.length} ${Tr.t("files")}`
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -488,6 +494,7 @@ SettingsSection {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: `~/${file.modelData.path}`
                             elide: Text.ElideMiddle
                             font.family: Theme.fontMono
@@ -521,6 +528,7 @@ SettingsSection {
 
                 Text {
                     visible: VersionService.edited.length > root.shownEdits
+                    textFormat: Text.PlainText
                     text: root.everyEdit ? Tr.t("Show fewer")
                         : `${Tr.t("Show all")} ${VersionService.edited.length}`
                     font.family: Theme.fontFamily

@@ -71,6 +71,7 @@ Rectangle {
         y: root.beside ? (root.height - height) / 2
             : stage.y + stage.height + (root.height - stage.y - stage.height - height) / 2
         horizontalAlignment: root.beside ? Text.AlignLeft : Text.AlignHCenter
+        textFormat: Text.PlainText
         text: root.caption
         elide: Text.ElideRight
         font.family: Theme.fontFamily

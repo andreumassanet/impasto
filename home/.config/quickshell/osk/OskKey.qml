@@ -58,6 +58,7 @@ Rectangle {
     Text {
         anchors.centerIn: parent
         visible: root.icon === ""
+        textFormat: Text.PlainText
         text: root.keyData.text ?? OskService.label(root.code)
         font.family: Theme.fontFamily
         font.pixelSize: root.fn || root.kind === "latch" ? Theme.fontSizeSmall : Theme.fontSizeLarge
@@ -69,6 +70,7 @@ Rectangle {
     Text {
         anchors { top: parent.top; right: parent.right; margins: Theme.oskGap; rightMargin: Theme.oskGap + 2 }
         visible: root.kind === "key" && !root.keyData.icon && !root.keyData.text
+        textFormat: Text.PlainText
         text: OskService.third(root.code)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeLabel

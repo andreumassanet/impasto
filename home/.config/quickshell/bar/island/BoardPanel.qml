@@ -256,6 +256,7 @@ FocusScope {
 
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: lane.modelData.label
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
@@ -264,6 +265,7 @@ FocusScope {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: `${lane.cards.length}`
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
@@ -425,6 +427,7 @@ FocusScope {
 
                                             Text {
                                                 Layout.fillWidth: true
+                                                textFormat: Text.PlainText
                                                 text: card.task.text
                                                 wrapMode: Text.Wrap
                                                 maximumLineCount: 2
@@ -440,6 +443,7 @@ FocusScope {
                                             Text {
                                                 Layout.fillWidth: true
                                                 visible: card.more !== ""
+                                                textFormat: Text.PlainText
                                                 text: card.more
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
@@ -459,6 +463,7 @@ FocusScope {
                                                 }
 
                                                 Text {
+                                                    textFormat: Text.PlainText
                                                     text: {
                                                         const day = TasksService.dueLabel(card.task.due)
                                                         return day.charAt(0).toUpperCase() + day.slice(1)
@@ -533,6 +538,7 @@ FocusScope {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 12
+                        textFormat: Text.PlainText
                         text: ghost.task ? ghost.task.text : ""
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -627,6 +633,7 @@ FocusScope {
 
                     Text {
                         Layout.rightMargin: 4
+                        textFormat: Text.PlainText
                         text: TasksService.ageLine(root.task)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

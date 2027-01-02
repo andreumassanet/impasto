@@ -158,6 +158,7 @@ ColumnLayout {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: option.modelData.name
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

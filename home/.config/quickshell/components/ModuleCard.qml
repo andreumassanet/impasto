@@ -74,6 +74,7 @@ Column {
                 Text {
                     width: parent.width
                     visible: root.figure !== ""
+                    textFormat: Text.PlainText
                     text: root.figure
                     elide: Text.ElideRight
                     font.family: Theme.fontDisplay
@@ -87,6 +88,7 @@ Column {
 
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: root.title
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -98,6 +100,7 @@ Column {
                 Text {
                     width: parent.width
                     visible: text !== ""
+                    textFormat: Text.PlainText
                     text: root.subtitle
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
@@ -128,6 +131,7 @@ Column {
                 x: 6
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, parent.width - x - actionRow.width - Theme.panelGap)
+                textFormat: Text.PlainText
                 text: root.title
                 elide: Text.ElideRight
                 font.family: Theme.fontDisplay
@@ -142,6 +146,7 @@ Column {
                 anchors.right: actionRow.left
                 anchors.rightMargin: actionRow.width > 0 ? 10 : 6
                 anchors.baseline: heading.baseline
+                textFormat: Text.PlainText
                 text: root.subtitle
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

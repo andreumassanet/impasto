@@ -279,6 +279,7 @@ Item {
 
                 x: root.size / 2 - (box.x + box.width / 2) * fit
                 y: root.size / 2 - (baselineOffset + (box.y + box.height / 2) * fit)
+                textFormat: Text.PlainText
                 text: root.name
                 font.family: Theme.fontMono
                 font.pixelSize: Math.max(1, Math.round(100 * fit))

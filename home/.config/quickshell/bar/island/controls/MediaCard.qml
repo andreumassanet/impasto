@@ -60,6 +60,7 @@ Card {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: MediaService.title
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -70,6 +71,7 @@ Card {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: MediaService.artist
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -110,6 +112,7 @@ Card {
             spacing: 8
 
             Text {
+                textFormat: Text.PlainText
                 text: root.clock(MediaService.position)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel
@@ -124,6 +127,7 @@ Card {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.clock(MediaService.length)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel

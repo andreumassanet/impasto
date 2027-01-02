@@ -84,6 +84,7 @@ Item {
                     x: 40
                     width: parent.width - x - 12
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: row.modelData.label
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

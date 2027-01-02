@@ -64,6 +64,7 @@ Item {
 
             Text {
                 visible: root.label !== ""
+                textFormat: Text.PlainText
                 text: root.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -80,6 +81,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.said
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

@@ -89,6 +89,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             visible: input.text === ""
+            textFormat: Text.PlainText
             text: root.placeholder
             elide: Text.ElideRight
             font: input.font

@@ -153,6 +153,7 @@ SettingRow {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !readingSlot.editing
+                textFormat: Text.PlainText
                 text: root.figure
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

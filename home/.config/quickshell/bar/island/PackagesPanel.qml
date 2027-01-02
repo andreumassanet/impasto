@@ -136,6 +136,7 @@ ColumnLayout {
             visible: PackagesService.listing && root.rows.length === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
             text: {
                 const term = PackagesService.term
                 if (root.view === "updates")
@@ -253,6 +254,7 @@ ColumnLayout {
 
                             Text {
                                 Layout.maximumWidth: 320
+                                textFormat: Text.PlainText
                                 text: row.modelData.name
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -264,6 +266,7 @@ ColumnLayout {
                             Text {
                                 Layout.maximumWidth: 140
                                 visible: !row.update && text !== ""
+                                textFormat: Text.PlainText
                                 text: row.modelData.version ?? ""
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -277,6 +280,7 @@ ColumnLayout {
                             // before installing.
                             Text {
                                 visible: text !== ""
+                                textFormat: Text.PlainText
                                 text: row.aur ? "AUR" : (root.view === "find" ? (row.modelData.source ?? "") : "")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeLabel
@@ -298,6 +302,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             visible: text !== ""
+                            textFormat: Text.PlainText
                             text: row.modelData.description ?? ""
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -312,6 +317,7 @@ ColumnLayout {
                         spacing: 6
 
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.from ?? ""
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -326,6 +332,7 @@ ColumnLayout {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: row.modelData.to ?? ""
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -340,6 +347,7 @@ ColumnLayout {
                         visible: !row.update && !action.visible && text !== ""
                         // Meta packages have no size, and "0.00 B" would look
                         // like an error.
+                        textFormat: Text.PlainText
                         text: root.view === "installed"
                             ? ((row.modelData.size ?? "").startsWith("0.00") ? "" : (row.modelData.size ?? ""))
                             : (row.aur ? Tr.t("%1 votes").arg(row.modelData.votes ?? 0) : "")
@@ -410,6 +418,7 @@ ColumnLayout {
             Layout.fillWidth: true
             leftPadding: 6
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: {
                 if (root.view === "installed")
                     return ""

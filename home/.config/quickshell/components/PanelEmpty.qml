@@ -38,6 +38,7 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
             text: root.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

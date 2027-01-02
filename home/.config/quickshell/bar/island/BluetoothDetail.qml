@@ -127,6 +127,7 @@ ColumnLayout {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -Theme.detailTitle / 2
             visible: root.listed.length === 0
+            textFormat: Text.PlainText
             text: BluetoothService.enabled ? Tr.t("Nothing found yet") : Tr.t("Turn Bluetooth on to see devices")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

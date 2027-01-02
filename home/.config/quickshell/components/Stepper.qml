@@ -41,6 +41,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 12
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: `${root.value < 10 ? "0" : ""}${root.value} ${root.unit}`
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall

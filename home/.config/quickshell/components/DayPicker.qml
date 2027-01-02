@@ -99,6 +99,7 @@ FocusScope {
             spacing: 6
 
             Text {
+                textFormat: Text.PlainText
                 text: Tr.date(root.shown, "MMMM")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeMedium
@@ -109,6 +110,7 @@ FocusScope {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.year
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -140,6 +142,7 @@ FocusScope {
                     height: 22
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
                     text: modelData
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLabel
@@ -195,6 +198,7 @@ FocusScope {
                     Text {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: day.tasks > 0 ? -2 : 0
+                        textFormat: Text.PlainText
                         text: day.number
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -270,6 +274,7 @@ FocusScope {
 
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: pick.modelData.label
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

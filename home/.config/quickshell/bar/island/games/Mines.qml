@@ -301,6 +301,7 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: tile.open && tile.near > 0
+                    textFormat: Text.PlainText
                     text: `${tile.near}`
                     font.family: Theme.fontDisplay
                     font.pixelSize: Math.round(root.cell * 0.48)

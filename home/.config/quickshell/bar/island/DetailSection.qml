@@ -34,6 +34,7 @@ Column {
             anchors.right: tail.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.title
             elide: Text.ElideRight
             font.family: Theme.fontFamily

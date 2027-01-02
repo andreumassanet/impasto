@@ -59,6 +59,7 @@ RowLayout {
 
         visible: root.page === ""
         Layout.leftMargin: 2
+        textFormat: Text.PlainText
         text: root.title
         font.family: Theme.fontDisplay
         font.pixelSize: Theme.fontSizeTitle
@@ -71,6 +72,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 5
         Layout.leftMargin: 2
+        textFormat: Text.PlainText
         text: root.detail
         elide: Text.ElideRight
         font.family: Theme.fontFamily

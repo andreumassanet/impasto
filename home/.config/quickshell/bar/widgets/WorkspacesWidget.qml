@@ -291,6 +291,7 @@ Rectangle {
 
                         visible: root.written
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: root.written ? root.glyphOf(root.preview ? slot.workspaceId
                             : HyprlandService.numberOn(slot.workspaceId, root.screenName)) : ""
                         font.family: Theme.fontFamily
@@ -371,6 +372,7 @@ Rectangle {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     // The label Settings › Scratchpads gives it, else its name.
+                    textFormat: Text.PlainText
                     text: special.short === "scratchpad" ? Tr.t("Scratchpad")
                         : (Array.from(SettingsService.overviewScratchpads ?? [])
                             .find(pad => pad.name === special.short)?.label || special.short)

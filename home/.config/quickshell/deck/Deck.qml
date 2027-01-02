@@ -459,6 +459,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             width: DeckService.tabLength - 16
                             rotation: deck.edge === "right" ? 90 : (deck.edge === "left" ? -90 : 0)
+                            textFormat: Text.PlainText
                             text: tab.note ? NotesService.titleOf(tab.note) : ""
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignHCenter

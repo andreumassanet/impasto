@@ -439,6 +439,7 @@ Item {
                         id: peekText
 
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: root.peeked ? root.peeked.said : ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -1166,6 +1167,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: root.nameOf(entry.entryId)
             elide: Text.ElideRight
             font.family: Theme.fontFamily

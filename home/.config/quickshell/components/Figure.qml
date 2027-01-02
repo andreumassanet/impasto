@@ -24,6 +24,7 @@ ColumnLayout {
     spacing: 1
 
     Text {
+        textFormat: Text.PlainText
         text: root.label
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
@@ -33,6 +34,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: root.value
         elide: Text.ElideRight
         font.family: Theme.fontFamily
@@ -45,6 +47,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: root.note !== ""
+        textFormat: Text.PlainText
         text: root.note
         elide: Text.ElideRight
         font.family: Theme.fontFamily

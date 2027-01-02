@@ -72,6 +72,7 @@ Card {
             spacing: 0
 
             Text {
+                textFormat: Text.PlainText
                 text: `${root.pending}`
                 font.family: Theme.fontDisplay
                 font.pixelSize: Theme.fontSizeWidget
@@ -81,6 +82,7 @@ Card {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.pending === 0
                     ? (TasksService.count === 0 ? Tr.t("nothing yet") : Tr.t("all done"))
                     : TasksService.summary
@@ -132,6 +134,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.pending === 0
                         ? (TasksService.count === 0 ? Tr.t("Nothing on the board") : Tr.t("All done"))
                         : Tr.t("%1 to do · %2").arg(root.pending).arg(TasksService.summary)

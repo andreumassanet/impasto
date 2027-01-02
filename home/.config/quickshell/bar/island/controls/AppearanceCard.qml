@@ -87,6 +87,7 @@ ClippingRectangle {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: Tr.t(Theme.activeName)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

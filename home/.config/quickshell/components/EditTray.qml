@@ -290,6 +290,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: root.title
                 font.family: Theme.fontDisplay
                 font.pixelSize: Theme.fontSizeTitle
@@ -346,6 +347,7 @@ Item {
                         required property var modelData
 
                         y: root.lead + modelData.y + (root.headingHeight - height) / 2
+                        textFormat: Text.PlainText
                         text: Tr.t(modelData.label)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -640,6 +642,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: root.dropLabel
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular

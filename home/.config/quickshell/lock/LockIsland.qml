@@ -142,6 +142,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: Tr.date(clock.date, SettingsService.clockShowsSeconds
                     ? SettingsService.clockFormat.replace("mm", "mm:ss")
                     : SettingsService.clockFormat)
@@ -154,6 +155,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: SettingsService.clockShowsDate
+                textFormat: Text.PlainText
                 text: Tr.date(clock.date, "ddd d MMM")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

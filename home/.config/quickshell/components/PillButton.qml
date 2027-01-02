@@ -75,6 +75,7 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.text !== ""
+            textFormat: Text.PlainText
             text: root.armed ? Tr.t("%1?").arg(root.text) : root.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

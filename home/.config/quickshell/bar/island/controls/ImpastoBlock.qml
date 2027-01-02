@@ -81,6 +81,7 @@ Card {
         }
 
         Text {
+            textFormat: Text.PlainText
             text: `${line.key.padEnd(6)}  `
             font.family: Theme.fontMono
             font.pixelSize: root.type
@@ -92,6 +93,7 @@ Card {
             // Rounded up, or a fractional layout width elides the last
             // character.
             Layout.maximumWidth: Math.ceil(implicitWidth)
+            textFormat: Text.PlainText
             text: line.value
             elide: Text.ElideRight
             font.family: Theme.fontMono
@@ -101,6 +103,7 @@ Card {
 
         Text {
             visible: line.note !== ""
+            textFormat: Text.PlainText
             text: `  ${line.note}`
             font.family: Theme.fontMono
             font.pixelSize: root.type
@@ -183,6 +186,7 @@ Card {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.uptime
                 font.family: Theme.fontMono
                 font.pixelSize: root.type
@@ -236,6 +240,7 @@ Card {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     text: `${"colors".padEnd(6)}  `
                     font.family: Theme.fontMono
                     font.pixelSize: root.type
@@ -348,6 +353,7 @@ Card {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: `${"colors".padEnd(6)}  `
                 font.family: Theme.fontMono
                 font.pixelSize: root.type

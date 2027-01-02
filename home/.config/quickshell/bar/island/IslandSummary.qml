@@ -227,6 +227,7 @@ Item {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.title(root.face)
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -241,6 +242,7 @@ Item {
 
             width: parent.width
             visible: text !== ""
+            textFormat: Text.PlainText
             text: root.lyric !== "" ? root.lyric : root.value(root.face)
             elide: Text.ElideRight
             wrapMode: root.lyric !== "" ? Text.Wrap : Text.NoWrap
@@ -413,6 +415,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: day.today ? day.name.charAt(0).toUpperCase() + day.name.slice(1)
                         : day.name.charAt(0).toUpperCase()
                     font.family: Theme.fontFamily
@@ -423,6 +426,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: day.date.getDate()
                     font.family: Theme.fontDisplay
                     font.pixelSize: day.today ? Theme.fontSizeFigure : Theme.fontSizeTitle
@@ -525,6 +529,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, 150)
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: root.title(chip.modelData)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeRegular
@@ -539,6 +544,7 @@ Item {
                             || chip.modelData === "recorder" || chip.modelData === "timer"
                         width: Math.min(implicitWidth, 110)
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: chip.modelData === "recorder" ? RecorderService.display
                             : root.value(chip.modelData)
                         font.family: Theme.fontFamily
@@ -567,6 +573,7 @@ Item {
         Text {
             id: hour
             anchors.right: parent.right
+            textFormat: Text.PlainText
             text: Tr.date(clock.date, SettingsService.clockFormat)
             font.family: Theme.fontDisplay
             font.pixelSize: Theme.fontSizeDisplay
@@ -581,6 +588,7 @@ Item {
 
             visible: face.dated
             anchors.right: parent.right
+            textFormat: Text.PlainText
             text: date.words.charAt(0).toUpperCase() + date.words.slice(1)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeMedium

@@ -154,6 +154,7 @@ FocusScope {
                                 Text {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
+                                    textFormat: Text.PlainText
                                     text: slot.modelData.name
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
@@ -167,6 +168,7 @@ FocusScope {
                                 Text {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
+                                    textFormat: Text.PlainText
                                     text: GamesService.played(slot.modelData.id)
                                         ? Tr.t("Best %1").arg(GamesService.bestText(slot.modelData.id))
                                         : Tr.tIn("games", "New")
@@ -292,6 +294,7 @@ FocusScope {
                             id: figure
 
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: GamesService.say(root.playing, reading.value)
                             font.family: Theme.fontDisplay
                             font.pixelSize: Theme.fontSizeTitle
@@ -312,6 +315,7 @@ FocusScope {
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: reading.label
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel
@@ -423,6 +427,7 @@ FocusScope {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: round.beaten ? Tr.t("New best")
                                     : round.solved ? Tr.t("Solved") : Tr.t("Game over")
                                 font.family: Theme.fontFamily
@@ -433,6 +438,7 @@ FocusScope {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: GamesService.say(root.playing, round.score)
                                 font.family: Theme.fontDisplay
                                 font.pixelSize: Theme.fontSizeFigure
@@ -443,6 +449,7 @@ FocusScope {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: round.unit
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall

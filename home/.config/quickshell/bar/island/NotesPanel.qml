@@ -574,6 +574,7 @@ FocusScope {
 
                     Text {
                         Layout.rightMargin: 6
+                        textFormat: Text.PlainText
                         text: root.note ? NotesService.ageOf(root.note.edited) : ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel

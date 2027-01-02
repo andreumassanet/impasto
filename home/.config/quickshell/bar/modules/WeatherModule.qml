@@ -78,6 +78,7 @@ Item {
                             // Tomorrow's hours are fainter.
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: `${`${block.modelData.hour}`.padStart(2, "0")}:00`
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
@@ -97,6 +98,7 @@ Item {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: `${block.modelData.temperature}°`
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeRegular

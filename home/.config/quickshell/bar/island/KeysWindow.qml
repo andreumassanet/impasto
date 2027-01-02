@@ -138,6 +138,7 @@ FloatingWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height / 3
                     visible: root.groups.length === 0
+                    textFormat: Text.PlainText
                     text: HyprlandService.binds.length === 0 ? Tr.t("Reading the keys…") : Tr.t("No key does that.")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeRegular
@@ -180,6 +181,7 @@ FloatingWindow {
 
                                         Text {
                                             Layout.bottomMargin: 2
+                                            textFormat: Text.PlainText
                                             text: Tr.t(card.modelData.name)
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontSizeSmall
@@ -200,6 +202,7 @@ FloatingWindow {
 
                                                 Text {
                                                     Layout.fillWidth: true
+                                                    textFormat: Text.PlainText
                                                     text: keyRow.modelData.action
                                                     wrapMode: Text.WordWrap
                                                     font.family: Theme.fontFamily

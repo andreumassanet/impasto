@@ -108,6 +108,7 @@ ColumnLayout {
         Text {
             anchors.centerIn: parent
             visible: root.entries.length === 0
+            textFormat: Text.PlainText
             text: HyprlandService.binds.length === 0 ? Tr.t("Reading the keys…") : Tr.t("No key does that.")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
@@ -175,6 +176,7 @@ ColumnLayout {
                                                 x: 6
                                                 anchors.bottom: parent.bottom
                                                 anchors.bottomMargin: 8
+                                                textFormat: Text.PlainText
                                                 text: Tr.t(entry.modelData.name)
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.fontSizeSmall

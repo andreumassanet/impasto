@@ -102,6 +102,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: Tr.date(clock.date, SettingsService.clockFormat)
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fontSizeFigure
@@ -112,6 +113,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: Tr.date(clock.date, "dddd d MMMM")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
@@ -158,6 +160,7 @@ Item {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         text: Tr.t("It stays for %1 seconds")
                             .arg(Math.round(SettingsService.notificationTimeout / 1000))
                         font.family: Theme.fontFamily

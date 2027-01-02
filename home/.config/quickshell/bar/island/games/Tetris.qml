@@ -313,6 +313,7 @@ FocusScope {
         property string value
 
         Text {
+            textFormat: Text.PlainText
             text: reading.value
             color: Theme.text
             font.family: Theme.fontDisplay
@@ -321,6 +322,7 @@ FocusScope {
             font.features: ({ "tnum": 1 })
         }
         Text {
+            textFormat: Text.PlainText
             text: reading.caption
             color: Theme.textMuted
             font.family: Theme.fontFamily

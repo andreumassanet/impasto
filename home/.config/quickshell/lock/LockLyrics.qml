@@ -66,6 +66,7 @@ Item {
             readonly property int away: verse.index - LyricsService.current
 
             width: lines.width
+            textFormat: Text.PlainText
             text: verse.modelData.text !== "" ? verse.modelData.text : "♪"
             horizontalAlignment: root.aside ? Text.AlignLeft : Text.AlignHCenter
             wrapMode: Text.Wrap

@@ -152,6 +152,7 @@ Item {
                     id: title
 
                     width: parent.width - (meta.visible ? meta.implicitWidth + 10 : 0)
+                    textFormat: Text.PlainText
                     text: root.notification ? root.notification.summary : ""
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -168,6 +169,7 @@ Item {
                     anchors.right: parent.right
                     anchors.baseline: title.baseline
                     visible: !actions.visible
+                    textFormat: Text.PlainText
                     text: [NotificationService.senderOf(root.notification?.appName ?? ""), Tr.t("now")]
                         .filter(part => part !== "").join(" · ")
                     font.family: Theme.fontFamily

@@ -166,6 +166,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 visible: !card.naming
+                                textFormat: Text.PlainText
                                 text: card.modelData.name
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -219,6 +220,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: card.asking ? Tr.t("Deleted for good — there is no undo")
                                     : card.naming ? Tr.t("Enter to keep the name · Esc to leave it")
                                     : root.summary(ProfileService.settingsOf(card.key),

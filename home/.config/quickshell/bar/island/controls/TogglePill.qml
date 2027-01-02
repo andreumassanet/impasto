@@ -64,6 +64,7 @@ Item {
         height: Theme.fontSizeLabel + 5
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
         text: root.label
         elide: Text.ElideRight
         font.family: Theme.fontFamily

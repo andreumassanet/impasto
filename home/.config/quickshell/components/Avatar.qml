@@ -52,6 +52,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: !picture.visible
+            textFormat: Text.PlainText
             text: root.initials
             font.family: Theme.fontFamily
             font.pixelSize: Math.round(root.height * 0.36)

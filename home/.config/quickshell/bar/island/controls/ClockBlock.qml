@@ -47,6 +47,7 @@ Card {
         // than a square.
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: Tr.date(clock.date, root.format)
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
@@ -60,6 +61,7 @@ Card {
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: Tr.date(clock.date, root.wide || root.tall ? "dddd d MMMM" : "ddd d MMM")
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight

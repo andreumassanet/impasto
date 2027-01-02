@@ -86,6 +86,7 @@ Row {
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: rise.found ? PetService.titleOf(rise.record) : Tr.t("Next egg")
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -97,6 +98,7 @@ Row {
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: rise.egg ? Tr.tIn("pet", "New")
                             : rise.found ? Tr.t("Lv %1").arg(rise.record.level)
                             : PetService.levelsToNextEgg === 1 ? Tr.t("1 level")

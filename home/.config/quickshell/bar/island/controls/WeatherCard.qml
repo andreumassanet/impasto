@@ -63,6 +63,7 @@ Card {
         }
 
         Text {
+            textFormat: Text.PlainText
             text: WeatherService.available ? `${WeatherService.temperature}°` : "—"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLarge
@@ -73,6 +74,7 @@ Card {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: WeatherService.available
                 ? Tr.t("%1  ·  feels %2°").arg(WeatherService.description).arg(WeatherService.feelsLike)
                 : Tr.t("No reading")
@@ -84,6 +86,7 @@ Card {
 
         Text {
             visible: WeatherService.available
+            textFormat: Text.PlainText
             text: `${WeatherService.high}° / ${WeatherService.low}°`
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeLabel
@@ -131,6 +134,7 @@ Card {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         text: WeatherService.available
                             ? `${WeatherService.temperature}°`
                             : "—"
@@ -148,6 +152,7 @@ Card {
                         Layout.alignment: Qt.AlignBottom
                         Layout.bottomMargin: 5
                         visible: WeatherService.available
+                        textFormat: Text.PlainText
                         text: `${WeatherService.high}° / ${WeatherService.low}°`
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -158,6 +163,7 @@ Card {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: WeatherService.available
                         ? Tr.t("%1  ·  feels %2°").arg(WeatherService.description).arg(WeatherService.feelsLike)
                         : Tr.t("No reading")
@@ -172,6 +178,7 @@ Card {
                 Text {
                     Layout.fillWidth: true
                     visible: WeatherService.available
+                    textFormat: Text.PlainText
                     text: [WeatherService.place, WeatherService.region, WeatherService.age]
                         .filter(part => part !== "").join(" · ")
                     elide: Text.ElideRight
@@ -224,6 +231,7 @@ Card {
                             anchors.horizontalCenter: parent.horizontalCenter
                             // Tomorrow's hours are fainter, so 21, 0, 3, 6
                             // doesn't read as a broken sort.
+                            textFormat: Text.PlainText
                             text: `${`${block.modelData.hour}`.padStart(2, "0")}:00`
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel
@@ -244,6 +252,7 @@ Card {
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: `${block.modelData.temperature}°`
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
@@ -256,6 +265,7 @@ Card {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             visible: block.modelData.rain >= 20
+                            textFormat: Text.PlainText
                             text: `${block.modelData.rain}%`
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeLabel

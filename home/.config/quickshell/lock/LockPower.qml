@@ -70,6 +70,7 @@ Row {
 
                 anchors.verticalCenter: parent.verticalCenter
                 visible: chip.isArmed
+                textFormat: Text.PlainText
                 text: chip.caption
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

@@ -624,6 +624,7 @@ PanelWindow {
                 id: name
 
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: label.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

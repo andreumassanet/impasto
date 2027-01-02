@@ -98,6 +98,7 @@ Rectangle {
             visible: input.text === ""
             width: parent.width
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: root.placeholder
             font: input.font
             color: Theme.textFaint

@@ -27,6 +27,7 @@ JoinedRow {
     Text {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.note !== ""
+        textFormat: Text.PlainText
         text: root.note
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall

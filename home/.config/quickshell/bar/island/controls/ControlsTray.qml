@@ -178,6 +178,7 @@ EditTray {
                             id: tip
 
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: Tr.t(button.entry?.label ?? "")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall

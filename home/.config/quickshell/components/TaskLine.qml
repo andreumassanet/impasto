@@ -38,6 +38,7 @@ JoinedRow {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - (day.visible ? day.width + 12 : 0)
+            textFormat: Text.PlainText
             text: root.task?.text ?? ""
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -53,6 +54,7 @@ JoinedRow {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: root.dated && (root.task?.due ?? "") !== ""
+            textFormat: Text.PlainText
             text: visible ? TasksService.dueLabel(root.task.due) : ""
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

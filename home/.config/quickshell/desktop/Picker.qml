@@ -119,6 +119,7 @@ Item {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.trail
                 elide: Text.ElideLeft
                 font.family: Theme.fontFamily
@@ -255,6 +256,7 @@ Item {
                 width: root.thumb + 4
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideMiddle
+                textFormat: Text.PlainText
                 text: tile.fileName
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeLabel

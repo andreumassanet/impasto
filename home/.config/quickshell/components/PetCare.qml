@@ -57,6 +57,7 @@ Row {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: care.label
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular

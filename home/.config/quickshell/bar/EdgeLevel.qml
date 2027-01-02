@@ -135,6 +135,7 @@ PanelWindow {
 
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: root.level ? "" : root.label
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -154,6 +155,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 14
                 // The sign does not fit upright.
+                textFormat: Text.PlainText
                 text: root.label.replace("%", "")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

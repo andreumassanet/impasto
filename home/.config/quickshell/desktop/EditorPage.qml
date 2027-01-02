@@ -95,6 +95,7 @@ Item {
             x: 40
             anchors.verticalCenter: parent.verticalCenter
             width: buttons.x - x - 8
+            textFormat: Text.PlainText
             text: !root.entry ? "" : root.deck ? Tr.t("Notes on the edge") : Tr.t(root.entry.name)
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -233,6 +234,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 y: picture.height + 9
                                 width: Math.min(implicitWidth, parent.width)
+                                textFormat: Text.PlainText
                                 text: Tr.t(tile.modelData.label)
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -317,6 +319,7 @@ Item {
 
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
+                                    textFormat: Text.PlainText
                                     text: place.modelData.label
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeLabel
@@ -836,6 +839,7 @@ Item {
             Text {
                 visible: section.title !== ""
                 x: 4
+                textFormat: Text.PlainText
                 text: section.title
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

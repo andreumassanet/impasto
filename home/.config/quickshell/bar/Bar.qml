@@ -1191,6 +1191,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: (peek.fullHeight - height) / 2 - 1
             opacity: Math.min(1, peek.height / peek.fullHeight)
+            textFormat: Text.PlainText
             text: peek.label
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

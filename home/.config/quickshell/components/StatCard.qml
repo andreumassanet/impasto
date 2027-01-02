@@ -75,6 +75,7 @@ ClippingRectangle {
         anchors.left: mark.right
         anchors.leftMargin: 8
         anchors.verticalCenter: mark.verticalCenter
+        textFormat: Text.PlainText
         text: root.title
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
@@ -90,6 +91,7 @@ ClippingRectangle {
         anchors.verticalCenter: mark.verticalCenter
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: root.detail
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
@@ -102,6 +104,7 @@ ClippingRectangle {
 
         x: Theme.rowPadding
         y: 42
+        textFormat: Text.PlainText
         text: root.reading
         font.family: Theme.fontDisplay
         font.pixelSize: Theme.fontSizeFigure

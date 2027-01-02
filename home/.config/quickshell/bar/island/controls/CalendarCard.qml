@@ -107,6 +107,7 @@ Card {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: dayPage.date ? Tr.date(dayPage.date, "dddd d MMMM") : ""
                 elide: Text.ElideRight
                 font.family: root.roomy ? Theme.fontDisplay : Theme.fontFamily
@@ -150,6 +151,7 @@ Card {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: root.weekdays[weekday.index]
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel
@@ -170,6 +172,7 @@ Card {
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: weekday.date.getDate()
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeRegular
@@ -210,6 +213,7 @@ Card {
                     x: 12
                     width: parent.width - 24
                     anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
                     text: `${whole.modelData.title}  ·  ${Tr.t("All day")}`
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -313,6 +317,7 @@ Card {
                         // Out of the way of the time it is now.
                         visible: !hours.today || Math.abs(parent.minutes - hours.now) > 16
                         horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
                         text: `${String(Math.floor(parent.minutes / 60)).padStart(2, "0")}:00`
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel
@@ -362,6 +367,7 @@ Card {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: block.modelData.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -374,6 +380,7 @@ Card {
                         Text {
                             width: parent.width
                             visible: block.tall && text !== ""
+                            textFormat: Text.PlainText
                             text: block.modelData.location
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -385,6 +392,7 @@ Card {
                         Text {
                             width: parent.width
                             visible: block.height >= 62
+                            textFormat: Text.PlainText
                             text: `${block.modelData.time} – ${block.modelData.endTime}`
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -424,6 +432,7 @@ Card {
                         id: nowText
 
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: Qt.formatDateTime(root.today, "HH:mm")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeLabel
@@ -474,6 +483,7 @@ Card {
 
             x: root.roomy ? 6 : 0
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: Tr.date(root.shown, "MMMM")
             font.family: Theme.fontDisplay
             font.pixelSize: root.roomy ? Theme.fontSizeTitle : Theme.fontSizeLarge
@@ -485,6 +495,7 @@ Card {
             anchors.left: name.right
             anchors.leftMargin: 8
             anchors.baseline: name.baseline
+            textFormat: Text.PlainText
             text: root.year
             font.family: Theme.fontFamily
             font.pixelSize: root.roomy ? Theme.fontSizeMedium : Theme.fontSizeSmall
@@ -576,6 +587,7 @@ Card {
                 height: grid.weekHeader
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+                textFormat: Text.PlainText
                 text: modelData
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -657,6 +669,7 @@ Card {
                         id: figure
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: cell.marked && !grid.tight ? -2 : 0
+                        textFormat: Text.PlainText
                         text: cell.day
                         font.family: Theme.fontFamily
                         font.pixelSize: root.roomy ? Theme.fontSizeMedium : Theme.fontSizeSmall

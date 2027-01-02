@@ -75,6 +75,7 @@ Item {
                     onClicked: root.openOn(row.modelData.key)
 
                     Text {
+                        textFormat: Text.PlainText
                         text: NotesService.ageOf(row.modelData.edited)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

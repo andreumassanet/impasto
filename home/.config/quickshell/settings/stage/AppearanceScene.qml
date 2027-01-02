@@ -93,6 +93,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         leftPadding: 4
+                        textFormat: Text.PlainText
                         text: Tr.t(Theme.activeName)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
@@ -144,6 +145,7 @@ Item {
 
                                 Text {
                                     width: 50
+                                    textFormat: Text.PlainText
                                     text: fact.modelData[0]
                                     font.family: Theme.fontMono
                                     font.pixelSize: Theme.fontSizeSmall
@@ -151,6 +153,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: fact.modelData[1]
                                     font.family: Theme.fontMono
                                     font.pixelSize: Theme.fontSizeSmall
@@ -207,6 +210,7 @@ Item {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: root.first(SettingsService.fontFamily)
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -235,6 +239,7 @@ Item {
                             required property int index
 
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: modelData
                             elide: Text.ElideRight
                             font.family: Theme.fontMono

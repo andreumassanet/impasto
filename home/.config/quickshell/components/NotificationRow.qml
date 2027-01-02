@@ -82,6 +82,7 @@ JoinedRow {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: root.entry?.summary ?? ""
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -120,6 +121,7 @@ JoinedRow {
 
                 Text {
                     width: Math.min(implicitWidth, 90)
+                    textFormat: Text.PlainText
                     text: root.sender
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -128,6 +130,7 @@ JoinedRow {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     text: (root.sender !== "" ? " · " : "") + root.ago
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall

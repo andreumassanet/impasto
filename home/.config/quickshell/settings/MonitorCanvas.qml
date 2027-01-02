@@ -179,6 +179,7 @@ Item {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: plate.modelData.name
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeMedium
@@ -188,6 +189,7 @@ Item {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: `${plate.modelData.width} × ${plate.modelData.height}`
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall

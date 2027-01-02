@@ -124,6 +124,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: face.status !== Loader.Ready
+                    textFormat: Text.PlainText
                     text: Tr.t(ModuleService.entry(widget.modelData.id)?.name ?? "")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeLarge

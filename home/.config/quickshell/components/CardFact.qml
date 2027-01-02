@@ -28,6 +28,7 @@ JoinedRow {
     Text {
         visible: root.beside
         width: visible ? Math.min(implicitWidth, root.width / 2) : 0
+        textFormat: Text.PlainText
         text: root.value
         elide: Text.ElideRight
         font.family: Theme.fontFamily

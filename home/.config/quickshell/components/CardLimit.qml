@@ -73,6 +73,7 @@ JoinedRow {
         Text {
             x: line.start
             width: parent.width - x - share.width - (note.width > 0 ? note.width + 10 : 0) - 10
+            textFormat: Text.PlainText
             text: root.name
             elide: Text.ElideRight
             font.family: Theme.fontFamily
@@ -87,6 +88,7 @@ JoinedRow {
             anchors.right: share.left
             anchors.rightMargin: 10
             anchors.baseline: share.baseline
+            textFormat: Text.PlainText
             text: root.note !== "" ? root.note : root.when
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
@@ -98,6 +100,7 @@ JoinedRow {
             id: share
 
             anchors.right: parent.right
+            textFormat: Text.PlainText
             text: root.known ? `${Math.round(root.fraction * 100)}%` : "—"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular

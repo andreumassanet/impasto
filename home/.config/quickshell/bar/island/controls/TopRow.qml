@@ -274,6 +274,7 @@ Item {
 
                 anchors.centerIn: parent
                 visible: piece.isArmed
+                textFormat: Text.PlainText
                 text: Tr.t("%1?").arg(Tr.t(piece.entry?.label ?? ""))
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -316,6 +317,7 @@ Item {
                 id: tipText
 
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: Tr.t(piece.entry?.label ?? "")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -401,6 +403,7 @@ Item {
             Text {
                 id: time
 
+                textFormat: Text.PlainText
                 text: Tr.date(clock.date, SettingsService.clockShowsSeconds
                     ? SettingsService.clockFormat.replace("mm", "mm:ss")
                     : SettingsService.clockFormat)
@@ -416,6 +419,7 @@ Item {
 
                 anchors.baseline: time.baseline
                 visible: root.dated
+                textFormat: Text.PlainText
                 text: Tr.date(clock.date, "ddd d MMM")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -444,6 +448,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: `${BatteryService.percent}%`
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
