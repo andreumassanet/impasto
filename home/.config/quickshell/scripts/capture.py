@@ -27,6 +27,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from xml.etree import ElementTree
 
 # Saved file names; sorts chronologically as text.
 STAMP = "%Y-%m-%d-%H%M%S"
@@ -110,12 +111,41 @@ def copy_image(path):
         return False
 
 
+def spoken_languages():
+    """The three-letter codes of the locales and the keyboard layouts in use.
+
+    xkb's catalogue names the languages each layout types, and has the short
+    code a locale starts with beside them.
+    """
+    try:
+        layouts = ElementTree.parse("/usr/share/X11/xkb/rules/evdev.xml").iter("configItem")
+    except (OSError, ElementTree.ParseError):
+        return set()
+    by_name, by_locale = {}, {}
+    for item in layouts:
+        codes = [code.text for code in item.iter("iso639Id")]
+        if codes:
+            by_name.setdefault(item.findtext("name"), codes)
+            by_locale.setdefault(item.findtext("shortDescription"), codes[0])
+    locales = run(["locale", "-a"])
+    short = {line[:2] for line in (locales.stdout.splitlines() if locales else [])}
+    found = {by_locale[code] for code in short if code in by_locale}
+    option = run(["hyprctl", "getoption", "input:kb_layout", "-j"])
+    try:
+        for name in json.loads(option.stdout)["str"].split(","):
+            found.update(by_name.get(name.strip(), []))
+    except (AttributeError, KeyError, ValueError):
+        pass
+    # Tesseract's name for Chinese is the older one.
+    return {"chi" if code == "zho" else code for code in found}
+
+
 def languages():
     """Every language installed for tesseract, English last.
 
     Language packs are separate packages, and requesting a missing one fails.
     `osd` and `equ` are not languages. Each one is another pass over the
-    picture, so with the whole group installed only two are used.
+    picture, so with the whole group installed only the user's own are used.
     """
     result = run(["tesseract", "--list-langs"])
     if result is None or result.returncode != 0:
@@ -125,7 +155,8 @@ def languages():
                      if name and "/" not in name and name not in ("osd", "equ")),
                     key=lambda name: (name == "eng", name))
     if len(wanted) > 6:
-        wanted = [name for name in ("spa", "eng") if name in installed]
+        spoken = spoken_languages()
+        wanted = [name for name in wanted if name.split("_")[0] in spoken or name == "eng"][-6:]
     return "+".join(wanted) if wanted else "eng"
 
 
