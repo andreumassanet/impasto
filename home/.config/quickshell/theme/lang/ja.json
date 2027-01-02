@@ -1220,5 +1220,9 @@
     "Nothing to read there": "読み取れるものがありません",
     "Liquid paint": "流れる絵の具",
     "Reeded glass": "モールガラス",
-    "Its cover as the background": "そのジャケットを背景に"
+    "Its cover as the background": "そのジャケットを背景に",
+    "No internet": "インターネットなし",
+    "This network asks you to sign in": "このネットワークはログインが必要です",
+    "Sign in": "ログイン",
+    "Sign in to reach the internet": "ログインするとインターネットに接続できます"
 }

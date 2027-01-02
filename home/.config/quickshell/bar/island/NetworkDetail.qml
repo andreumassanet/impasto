@@ -91,10 +91,16 @@ ColumnLayout {
             title: root.current ? root.current.ssid : "Wi-Fi"
             detail: !NetworkService.radioOn ? Tr.t("Radio off")
                 : root.current && NetworkService.busySsid === root.current.ssid ? Tr.t("Working…")
-                : root.current ? Tr.t("Connected")
+                : root.current && NetworkService.portal ? Tr.t("Sign in to reach the internet")
+                : root.current ? Tr.t(NetworkService.offline ? "No internet" : "Connected")
                 : NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName
-            action: root.current ? Tr.t("Disconnect") : ""
-            onActed: root.activate(-1)
+            action: !root.current ? "" : NetworkService.portal ? Tr.t("Sign in") : Tr.t("Disconnect")
+            onActed: {
+                if (NetworkService.portal)
+                    NetworkService.signIn()
+                else
+                    root.activate(-1)
+            }
             onToggled: NetworkService.setWifi(!NetworkService.radioOn)
         }
     }

@@ -69,6 +69,8 @@ ShellRoot {
         void WarningService.told
         // Locks again if the shell died while locked.
         void LockService.session
+        // Says when a network wants a login before it lets anything through.
+        void NetworkService.portal
         // Restores the night light.
         void SunsetService.available
         // Arms the idle monitors.

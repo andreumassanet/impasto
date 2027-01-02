@@ -329,6 +329,10 @@ Singleton {
                     return Theme.indicatorWarn
             }
             break
+        case "network":
+            if (NetworkService.portal || NetworkService.offline)
+                return Theme.indicatorWarn
+            break
         case "stats":
             if (StatsService.cpu >= 90)
                 return Theme.indicatorBad

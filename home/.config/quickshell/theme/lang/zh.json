@@ -1220,5 +1220,9 @@
     "Nothing to read there": "那里没有可读取的内容",
     "Liquid paint": "流动颜料",
     "Reeded glass": "长虹玻璃",
-    "Its cover as the background": "以其封面作背景"
+    "Its cover as the background": "以其封面作背景",
+    "No internet": "无互联网",
+    "This network asks you to sign in": "此网络需要登录",
+    "Sign in": "登录",
+    "Sign in to reach the internet": "登录后才能访问互联网"
 }

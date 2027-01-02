@@ -39,6 +39,34 @@ Singleton {
 
     readonly property bool online: Networking.connectivity === NetworkConnectivity.Full
 
+    // Connected to a network that wants a login page first (a hotel, a
+    // campus), or with nothing behind the router. Unknown, where
+    // NetworkManager does not check, is no fault.
+    readonly property bool linked: root.wiredConnected || root.wifiConnected
+    readonly property bool portal: root.linked && Networking.connectivity === NetworkConnectivity.Portal
+    readonly property bool offline: root.linked && (Networking.connectivity === NetworkConnectivity.None
+        || Networking.connectivity === NetworkConnectivity.Limited)
+
+    // Any page over plain HTTP brings the login page up in its place; this is
+    // the one NetworkManager asks for. Opened only by a click.
+    function signIn(): void {
+        Quickshell.execDetached(["xdg-open", "http://ping.archlinux.org/nm-check.txt"])
+    }
+
+    onPortalChanged: {
+        if (!root.portal) {
+            NoticeService.retract("portal")
+            return
+        }
+        NoticeService.say("portal", {
+            summary: Tr.t("This network asks you to sign in"),
+            body: root.connectionName,
+            icon: "network-wireless",
+            actions: [{ id: "default", label: Tr.t("Sign in"), run: () => root.signIn() },
+                      { id: "signin", label: Tr.t("Sign in"), run: () => root.signIn() }]
+        })
+    }
+
     // The name of whatever is actually carrying traffic. A cable outranks
     // wifi, which is the order NetworkManager routes them in anyway.
     readonly property string connectionName: {
@@ -68,6 +96,8 @@ Singleton {
     // Link type and state, shown under `connectionName`, so it never repeats
     // it. Shared by the bar detail and the desktop widget.
     readonly property string stateLine: {
+        if (root.portal)
+            return Tr.t("Sign in to reach the internet")
         if (root.wiredConnected)
             return root.online ? Tr.t("Ethernet · online") : Tr.t("Ethernet · no internet")
         if (root.wifiConnected)
