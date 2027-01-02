@@ -165,6 +165,19 @@ Singleton {
     function lock(): void {
         if (root.locked)
             return
+        root.prepare()
+        if (SettingsService.lockGround === "wallpaper") {
+            root.wallpaperSource = root.liveSource
+            root.engage()
+            return
+        }
+        // Capture first, surface second — and only once the island has
+        // closed, or the screenshot shows the panel the lock came from.
+        root.pendingCapture = true
+        root.attemptCapture()
+    }
+
+    function prepare(): void {
         root.message = ""
         root.failed = false
         root.leaving = false
@@ -177,23 +190,52 @@ Singleton {
         const wallpaper = WallpaperService.currentWallpaper
         root.liveSource = wallpaper !== "" ? DesktopService.urlOf(wallpaper) : ""
         root.wallpaperSource = ""
-        if (SettingsService.lockGround === "wallpaper") {
-            root.wallpaperSource = root.liveSource
-            root.engage()
-            return
-        }
-        // Capture first, surface second — and only once the island has
-        // closed, or the screenshot shows the panel the lock came from.
-        root.pendingCapture = true
-        root.attemptCapture()
     }
 
     // The screen is covered and the password is asked for.
     function engage(): void {
         root.locked = true
+        root.marker.setText(root.session)
         root.faceMisses = 0
         root.faceQuietUntil = 0
         root.begin()
+    }
+
+    // ── AFTER A CRASH ───────────────────────────────────────────────────────
+    //
+    // The compositor keeps the screens covered when the shell dies while
+    // locked, with nothing to type in. A shell started again finds its mark
+    // and locks at once. The mark names the compositor's session, since the
+    // directory can outlive it.
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
+
+    readonly property FileView marker: FileView {
+        path: `${root.shotDirectory}/locked`
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
+
+    property bool recovered: false
+
+    Component.onCompleted: {
+        if (root.marker.text().trim() !== root.session)
+            return
+        console.warn("The shell ended while the screen was locked; locking it again.")
+        root.recovered = true
+        root.prepare()
+        root.engage()
+    }
+
+    // The wallpaper is not known yet when a new shell locks. There is no
+    // desktop to photograph, so it is the ground whatever the setting.
+    readonly property Connections recoveredGround: Connections {
+        target: root.recovered && root.locked ? WallpaperService : null
+        function onCurrentWallpaperChanged(): void {
+            root.liveSource = DesktopService.urlOf(WallpaperService.currentWallpaper)
+            if (!root.live)
+                root.wallpaperSource = root.liveSource
+        }
     }
 
     // Asked for while locked, when it would take the lock down with it.
@@ -275,6 +317,8 @@ Singleton {
 
     function forget(): void {
         root.typed = ""
+        root.recovered = false
+        root.marker.setText("")
         root.shotReady = false
         root.wallpaperSource = ""
         root.eraser.running = true
