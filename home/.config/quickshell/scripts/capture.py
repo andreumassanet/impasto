@@ -69,13 +69,12 @@ def runtime():
 def directory():
     """Where saved captures go.
 
-    $IMPASTO_CAPTURES or $HYPRSHOT_DIR (both set in `env.lua`), then the XDG
-    pictures directory, then $HOME.
+    $IMPASTO_CAPTURES (set in `env.lua`), then the XDG pictures directory,
+    then $HOME.
     """
-    for key in ("IMPASTO_CAPTURES", "HYPRSHOT_DIR"):
-        value = os.environ.get(key)
-        if value:
-            return Path(value).expanduser()
+    value = os.environ.get("IMPASTO_CAPTURES")
+    if value:
+        return Path(value).expanduser()
     if shutil.which("xdg-user-dir"):
         result = run(["xdg-user-dir", "PICTURES"])
         if result is not None and result.stdout.strip():

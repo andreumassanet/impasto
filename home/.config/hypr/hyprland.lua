@@ -7,7 +7,7 @@
 -- │                                                                          │
 -- ╰──────────────────────────────────────────────────────────────────────────╯
 
--- Lua config (Hyprland 0.55+); hyprlang is deprecated.
+-- Lua config (Hyprland 0.56+); hyprlang is deprecated.
 -- https://wiki.hypr.land/Configuring/Start/
 --
 -- This file only loads the modules in modules/, in order. Hyprland runs each
@@ -15,7 +15,8 @@
 --
 -- After each module, ~/.config/hypr/custom/<module>.lua is loaded if it
 -- exists, so a local change can override the module without editing a file
--- that `setup update` installs. Nothing installs into custom/.
+-- that `setup update` installs. custom/programs.lua returns a table instead
+-- (modules/programs.lua). Nothing installs into custom/.
 
 local function load(name)
     require("modules." .. name)

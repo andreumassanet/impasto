@@ -24,8 +24,9 @@ import "../theme"
 // an action. Detail sizes are declared here because the island has to reach
 // that size before the detail exists.
 //
-// Adding a module: a file in bar/modules, a row in `catalogue` and a line in
-// Module.qml. Adding a button: a door in ControlsService, or a row here.
+// Adding a module: a file in bar/modules, a row in `catalogue`, a case in
+// `has` (an unknown id counts as unavailable) and a line in Module.qml; one
+// whose data is polled also needs a branch in `watch`. Adding a button: a door in ControlsService, or a row here.
 Singleton {
     id: root
 

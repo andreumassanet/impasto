@@ -12,7 +12,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 
 -- · cursor theme: a vector hyprcursor so shake-to-find (input.lua) magnifies
 -- · it cleanly. The shell rebuilds it in the chosen colour; Bibata is the
--- · XCursor fallback. `./setup cursors` fetches both.
+-- · XCursor fallback, from its package. `./setup cursors` fetches the first.
 hl.env("HYPRCURSOR_THEME", "impasto-cursor")
 hl.env("XCURSOR_THEME",    "Bibata-Modern-Classic")
 
@@ -40,7 +40,7 @@ local function user_dirs()
     return dirs
 end
 
--- · capture folders, shared by the shell and hyprshot. XDG_SCREENSHOTS_DIR,
+-- · capture folders, read by the shell. XDG_SCREENSHOTS_DIR,
 -- · XDG_SCREENCASTS_DIR and XDG_CAMERA_DIR in user-dirs.dirs override the
 -- · defaults; the camera's is where GNOME's camera puts its photos.
 local dirs       = user_dirs()
@@ -48,6 +48,5 @@ local captures   = dirs.SCREENSHOTS or (dirs.PICTURES or home) .. "/Screenshots"
 local recordings = dirs.SCREENCASTS or (dirs.VIDEOS or home) .. "/Screencasts"
 local camera     = dirs.CAMERA or (dirs.PICTURES or home) .. "/Camera"
 hl.env("IMPASTO_CAPTURES",   captures)
-hl.env("HYPRSHOT_DIR",       captures)
 hl.env("IMPASTO_RECORDINGS", recordings)
 hl.env("IMPASTO_CAMERA",     camera)
